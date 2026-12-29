@@ -290,16 +290,8 @@ for (const ref of refs) for (const existing of [false, true]) for (const uncerta
     await openPhone(page, context, world, uid, ref, existing ? JSON.stringify([oldEntry]) : raw);
     if (existing) {
       await page.evaluate(async () => { await accountingCoordinator().drain(); await forceSyncNow(); });
-      // The clock stands still here, so waiting work is ordered by its id. The reload cuts off a refresh of this page that sorts last:
-      // the order in which the phone stood still (TASK-133), never left to chance. The other orders: legacy-phone-stuck-read.
-      await page.evaluate(async ({ owner, raw }) => {
-        await new Promise(granted => navigator.locks.request(`${TimeAckCore.STORAGE_BASE}:${owner}`, () => { granted(); return new Promise(() => {}); }));
-        localStorage.setItem(`ta3-entries:${owner}`, raw); // under the lock: this page takes nothing in any more
-        const random = crypto.getRandomValues.bind(crypto);
-        crypto.getRandomValues = bytes => { random(bytes); if (bytes.length === 16) bytes[0] = 255; return bytes; };
-      }, { owner: `uid_${uid}`, raw });
+      await page.evaluate(({ uid, raw }) => localStorage.setItem(`ta3-entries:uid_${uid}`, raw), { uid, raw });
       await world.seed(`rooms/uid_${uid}/entries`, serverEntries);
-      await page.waitForFunction(room => accountingCoordinator().captures(room).some(item => item.captured.input.name === 'hydrate-accounting'), `uid_${uid}`);
       await page.reload();
       await page.waitForFunction(() => _timeAckOnline?.online && window._accountingSourcesSeen?.size === 4);
     }
@@ -310,9 +302,6 @@ for (const ref of refs) for (const existing of [false, true]) for (const uncerta
         message: `${ref}/${label}: confirmed PC entry must be visible without cancelling legacy data` }).toContain(202);
       if (livePcId !== null) await expect.soft.poll(() => page.evaluate(() => entries.map(entry => entry.id)), {
         timeout: 5000, message: `${ref}/${label}: live PC save must arrive automatically` }).toContain(livePcId);
-      // The page draws a moment after it has the entries (0 to 170 ms, measured on every version).
-      await expect.soft.poll(() => page.evaluate(() => document.getElementById('timeline-blocks')?.textContent.toLowerCase()), { timeout: 5000,
-        message: `${ref}/${label}: the timeline draws them without a press` }).toContain(livePcId === null ? pcEntry.activity.toLowerCase() : 'live pc session');
       const observed = await capture(page, uid, raw);
       observations.push({ label, ...observed });
       expect.soft([...observed.ids].sort(), `${label}: complete confirmed record set without omissions or duplicates`)

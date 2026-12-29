@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ChronaSense</title>
 <meta name="theme-color" content="#0b0b0c">
-<meta name="pdb-release" content="20261228-stop-checkin">
+<meta name="pdb-release" content="20261225-checkin-way-back">
 <script>
 // ══════════════════════════════════════════════════════
 // STARTUP TRUTH & PROFILE (TASK-063)
@@ -152,20 +152,20 @@
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0b0c'/><circle cx='50' cy='50' r='28' fill='none' stroke='%234cc7f0' stroke-width='6'/><text x='50' y='57' text-anchor='middle' font-size='24' fill='%234cc7f0' font-family='monospace' font-weight='bold'>T</text></svg>">
 <link rel="manifest" id="pwa-manifest">
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261228-stop-checkin">
+<link rel="stylesheet" href="style.css?v=20261210-task066r3">
 <link rel="stylesheet" href="daily-routines.css?v=20260907">
 <link rel="stylesheet" href="plan-tomorrow.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="tomorrow-view.css?v=20260913-tomorrow-view-v1">
-<link rel="stylesheet" href="capability-career.css?v=20261228-stop-checkin">
-<link rel="stylesheet" href="partner-view.css?v=20261228-stop-checkin">
+<link rel="stylesheet" href="capability-career.css?v=20261225-checkin-way-back">
+<link rel="stylesheet" href="partner-view.css?v=20261225-checkin-way-back">
 <link rel="stylesheet" href="operational-plan.css?v=20260917-personal-day-boundary-live-wiring-v1">
-<link rel="stylesheet" href="planning-continuity.css?v=20261228-stop-checkin">
+<link rel="stylesheet" href="planning-continuity.css?v=20261225-checkin-way-back">
 <link rel="stylesheet" href="brain-dump.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="brain-dump-tray.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="learning-ui.css?v=20261228-stop-checkin">
-<link rel="stylesheet" href="household-my-day.css?v=20261228-stop-checkin">
-<link rel="stylesheet" href="tabs.css?v=20261228-stop-checkin">
+<link rel="stylesheet" href="learning-ui.css?v=20261225-checkin-way-back">
+<link rel="stylesheet" href="household-my-day.css?v=20261225-checkin-way-back">
+<link rel="stylesheet" href="tabs.css?v=20261225-checkin-way-back">
 <style>
 /* TASK-103: the long-timer prompt (a .daily-routine-dialog). rem sizes, so it follows the text size. */
 .long-timer-dialog{margin:auto;max-width:92vw;font-size:.9375rem;line-height:1.5;overflow-wrap:anywhere}
@@ -2011,7 +2011,7 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>try { window.ChronaStartup && window.ChronaStartup.mark('firebase-sdk-ready'); } catch (e) { /* measurement only */ }</script>
-<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261228-stop-checkin
+<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261225-checkin-way-back
      themselves, but the modules they IMPORT are bare URLs, which browsers cache independently of index.html
      — so a device could run new sync code against an old repository, or an old live wiring against a new
      storage.js (permanent "Off", or a link error that stops PlanAuthority loading at all). This map makes
@@ -2030,50 +2030,50 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script type="importmap">
 {
   "imports": {
-    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261228-stop-checkin",
-    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261228-stop-checkin",
-    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261228-stop-checkin",
-    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261228-stop-checkin",
-    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261228-stop-checkin",
-    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261228-stop-checkin",
-    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261228-stop-checkin",
-    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261228-stop-checkin",
-    "./operational-plan-model.js": "./operational-plan-model.js?v=20261228-stop-checkin",
-    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261228-stop-checkin",
-    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261228-stop-checkin",
-    "./plan-authority.js": "./plan-authority.js?v=20261228-stop-checkin",
-    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261228-stop-checkin",
-    "./commitments-model.js": "./commitments-model.js?v=20261228-stop-checkin",
-    "./commitments-repository.js": "./commitments-repository.js?v=20261228-stop-checkin",
-    "./commitments-sync.js": "./commitments-sync.js?v=20261228-stop-checkin",
-    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261228-stop-checkin",
-    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261228-stop-checkin",
-    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261228-stop-checkin",
-    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261228-stop-checkin",
-    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261228-stop-checkin",
-    "./learning-session-model.js": "./learning-session-model.js?v=20261228-stop-checkin",
-    "./learning-session-repository.js": "./learning-session-repository.js?v=20261228-stop-checkin",
-    "./learning-sync-model.js": "./learning-sync-model.js?v=20261228-stop-checkin",
-    "./learning-sync.js": "./learning-sync.js?v=20261228-stop-checkin",
-    "./learning-outcome.js": "./learning-outcome.js?v=20261228-stop-checkin",
-    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261228-stop-checkin",
-    "./capability-career-repository.js": "./capability-career-repository.js?v=20261228-stop-checkin",
-    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261228-stop-checkin",
-    "./sop-model.js": "./sop-model.js?v=20261228-stop-checkin",
-    "./sop-repository.js": "./sop-repository.js?v=20261228-stop-checkin",
-    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261228-stop-checkin",
-    "./planning-numbers.js": "./planning-numbers.js?v=20261228-stop-checkin",
-    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261228-stop-checkin",
-    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261228-stop-checkin",
-    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261228-stop-checkin",
-    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261228-stop-checkin",
-    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261228-stop-checkin",
-    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261228-stop-checkin",
-    "./plan-item-origin.js": "./plan-item-origin.js?v=20261228-stop-checkin",
-    "./task-completion-model.js": "./task-completion-model.js?v=20261228-stop-checkin",
-    "./task-completion-repository.js": "./task-completion-repository.js?v=20261228-stop-checkin",
-    "./task-completion-sync.js": "./task-completion-sync.js?v=20261228-stop-checkin",
-    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261228-stop-checkin",
+    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261225-checkin-way-back",
+    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261225-checkin-way-back",
+    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261225-checkin-way-back",
+    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261225-checkin-way-back",
+    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261225-checkin-way-back",
+    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261225-checkin-way-back",
+    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261225-checkin-way-back",
+    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261225-checkin-way-back",
+    "./operational-plan-model.js": "./operational-plan-model.js?v=20261225-checkin-way-back",
+    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261225-checkin-way-back",
+    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261225-checkin-way-back",
+    "./plan-authority.js": "./plan-authority.js?v=20261225-checkin-way-back",
+    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261225-checkin-way-back",
+    "./commitments-model.js": "./commitments-model.js?v=20261225-checkin-way-back",
+    "./commitments-repository.js": "./commitments-repository.js?v=20261225-checkin-way-back",
+    "./commitments-sync.js": "./commitments-sync.js?v=20261225-checkin-way-back",
+    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261225-checkin-way-back",
+    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261225-checkin-way-back",
+    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261225-checkin-way-back",
+    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261225-checkin-way-back",
+    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261225-checkin-way-back",
+    "./learning-session-model.js": "./learning-session-model.js?v=20261225-checkin-way-back",
+    "./learning-session-repository.js": "./learning-session-repository.js?v=20261225-checkin-way-back",
+    "./learning-sync-model.js": "./learning-sync-model.js?v=20261225-checkin-way-back",
+    "./learning-sync.js": "./learning-sync.js?v=20261225-checkin-way-back",
+    "./learning-outcome.js": "./learning-outcome.js?v=20261225-checkin-way-back",
+    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261225-checkin-way-back",
+    "./capability-career-repository.js": "./capability-career-repository.js?v=20261225-checkin-way-back",
+    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261225-checkin-way-back",
+    "./sop-model.js": "./sop-model.js?v=20261225-checkin-way-back",
+    "./sop-repository.js": "./sop-repository.js?v=20261225-checkin-way-back",
+    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261225-checkin-way-back",
+    "./planning-numbers.js": "./planning-numbers.js?v=20261225-checkin-way-back",
+    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261225-checkin-way-back",
+    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261225-checkin-way-back",
+    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261225-checkin-way-back",
+    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261225-checkin-way-back",
+    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261225-checkin-way-back",
+    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261225-checkin-way-back",
+    "./plan-item-origin.js": "./plan-item-origin.js?v=20261225-checkin-way-back",
+    "./task-completion-model.js": "./task-completion-model.js?v=20261225-checkin-way-back",
+    "./task-completion-repository.js": "./task-completion-repository.js?v=20261225-checkin-way-back",
+    "./task-completion-sync.js": "./task-completion-sync.js?v=20261225-checkin-way-back",
+    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261225-checkin-way-back",
     "./brain-dump-model.js": "./brain-dump-model.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-repository.js": "./brain-dump-repository.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-promotion.js": "./brain-dump-promotion.js?v=20261224-task108-brain-dump-v1",
@@ -2082,47 +2082,47 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
   }
 }
 </script>
-<script src="storage.js?v=20261228-stop-checkin"></script>
+<script src="storage.js?v=20261225-checkin-way-back"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
-<script src="accounting-command.js?v=20261228-stop-checkin"></script>
-<script src="timer-command.js?v=20261228-stop-checkin"></script>
-<script src="accounting-capability.js?v=20261228-stop-checkin"></script>
+<script src="accounting-command.js?v=20261225-checkin-way-back"></script>
+<script src="timer-command.js?v=20261225-checkin-way-back"></script>
+<script src="accounting-capability.js?v=20261225-checkin-way-back"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
-<script src="insights.js?v=20261228-stop-checkin"></script>
-<script src="focus-wallet.js?v=20261228-stop-checkin"></script>
+<script src="insights.js?v=20261225-checkin-way-back"></script>
+<script src="focus-wallet.js?v=20261225-checkin-way-back"></script>
 <script type="module" src="attention-signals.js?v=20260905-minimal-distraction-signals"></script>
-<script type="module" src="daily-routines-ui.js?v=20261228-stop-checkin"></script>
-<script type="module" src="sop-ui.js?v=20261228-stop-checkin"></script>
-<script type="module" src="plan-tomorrow-ui.js?v=20261228-stop-checkin"></script>
+<script type="module" src="daily-routines-ui.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="sop-ui.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="plan-tomorrow-ui.js?v=20261225-checkin-way-back"></script>
 <script type="module" src="tomorrow-view-ui.js?v=20260913-tomorrow-timeline-preview-v1"></script>
 <script type="module" src="daily-view-window.js?v=20261002-configurable-daily-view-window-v1"></script>
-<script type="module" src="learning-plan-ui.js?v=20261228-stop-checkin"></script>
-<script type="module" src="learning-sync.js?v=20261228-stop-checkin"></script>
-<script type="module" src="capability-career-ui.js?v=20261228-stop-checkin"></script>
-<script type="module" src="life-feed-ui.js?v=20261228-stop-checkin"></script>
-<script type="module" src="cross-domain-intelligence-ui.js?v=20261228-stop-checkin"></script>
-<script type="module" src="life-character-sheet-ui.js?v=20261228-stop-checkin"></script>
+<script type="module" src="learning-plan-ui.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="learning-sync.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="capability-career-ui.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="life-feed-ui.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="cross-domain-intelligence-ui.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="life-character-sheet-ui.js?v=20261225-checkin-way-back"></script>
 <script type="module" src="life-ledger-export-ui.js?v=20260830-life-ledger-export-transport"></script>
 <script type="module" src="life-ledger-sync-status-ui.js?v=20260903-life-ledger-background-sync-v1"></script>
 <script type="module" src="windows-hud-bridge.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="coarse-life-evidence-ui.js?v=20261228-stop-checkin"></script>
-<script type="module" src="coarse-life-evidence-sync.js?v=20261228-stop-checkin"></script>
+<script type="module" src="coarse-life-evidence-ui.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="coarse-life-evidence-sync.js?v=20261225-checkin-way-back"></script>
 <script type="module" src="shared-accountability-model.js?v=20260911-wife-shared-v1"></script>
-<script type="module" src="partner-plan-update-model.js?v=20261228-stop-checkin"></script>
-<script type="module" src="partner-view-model.js?v=20261228-stop-checkin"></script>
-<script type="module" src="personal-day-boundary-live.js?v=20261228-stop-checkin"></script>
-<script type="module" src="personal-day-boundary-ui.js?v=20261228-stop-checkin"></script>
-<script type="module" src="plan-by-deadline-ui.js?v=20261228-stop-checkin"></script>
-<script type="module" src="calendar-plan-ui.js?v=20261228-stop-checkin"></script>
+<script type="module" src="partner-plan-update-model.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="partner-view-model.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="personal-day-boundary-live.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="personal-day-boundary-ui.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="plan-by-deadline-ui.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="calendar-plan-ui.js?v=20261225-checkin-way-back"></script>
 <script>
 // Read-only Personal Day sync diagnostics for a real device: open the app with ?pdbdiag=1.
-if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261228-stop-checkin'), 1500));
+if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261225-checkin-way-back'), 1500));
 </script>
-<script type="module" src="operational-plan-ui.js?v=20261228-stop-checkin"></script>
-<script type="module" src="commitments-sync.js?v=20261228-stop-checkin"></script>
-<script type="module" src="planning-continuity-ui.js?v=20261228-stop-checkin"></script>
-<script type="module" src="learning-ui.js?v=20261228-stop-checkin"></script>
+<script type="module" src="operational-plan-ui.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="commitments-sync.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="planning-continuity-ui.js?v=20261225-checkin-way-back"></script>
+<script type="module" src="learning-ui.js?v=20261225-checkin-way-back"></script>
 <script type="module" src="brain-dump-sync.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="brain-dump-ui.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="intelligence-ui.js?v=20261008-intelligence-int001"></script>
@@ -2648,7 +2648,6 @@ function showUndoToast(msg, energy) {
 // Approved policy: Undo starts only while connected. While an Undo is unresolved, deliberate
 // Save/Stop/Undo/entry edit/delete are refused before they touch local state; the timer keeps
 // running; the operation survives reloads, reconciles automatically and is never discarded.
-let _shownTimer = null;       // shownTimer(), remembered while one drawing runs
 let _timeAckOnline = null;     // {room, online} from the joined room's .info/connected
 let _timeAckBusy = false;      // this tab is running a lifecycle step
 let _timeAckRecheck = null;    // periodic reconcile while an Undo is unconfirmed
@@ -2836,8 +2835,10 @@ function restoreUnifiedAccounting() {
         .map(base => [base, localStorage.getItem(accountLocalKey(base))]));
       _accountingBootstrapSources.set(owner, source);
       try {
+        const meaningful = Object.entries(source).some(([base, raw]) => raw != null
+          && (!['ta3-entries', 'ta3-focus-redemptions'].includes(base) || raw !== '[]'));
         const input = { name: 'legacy-accounting-caches', attribution: 'unproven', source };
-        if (!accountingSourcesEmpty(source) && ![...coordinator.snapshot().queue, ...coordinator.snapshot().history,
+        if (meaningful && ![...coordinator.snapshot().queue, ...coordinator.snapshot().history,
           ...coordinator.captures(owner).map(item => item.captured), ...coordinator.failedCaptures(owner)]
           .some(operation => AccountingCommand.sameInput(operation.input, input))) coordinator.capture(input);
       } finally {
@@ -3070,16 +3071,6 @@ function accountingTransportState() {
   return _accountingTransport?.state(roomCode) || 'unverified';
 }
 
-// TASK-120: a command needs about 16,000 characters from its press until it is settled.
-const ACCOUNTING_COMMAND_ROOM = 16_000;
-/** False while the accounting record has no room left for `chars` more: a command captured now would wait on this device. Then the
- *  app's own background work (check-in ping, live PC time, scheduled blocks, phone usage) stands back: none of it is lost, because the
- *  running session keeps its start and the rest is found again later. Waiting, it would only keep the person's Stop from being taken. */
-function accountingHasRoom(chars = ACCOUNTING_COMMAND_ROOM) {
-  // A first download that does not fit leaves a small record that looks as if it had room: there only the last drain knows.
-  try { const left = _accountingCoordinator?.recordRoom?.(); return (left == null || left >= chars) && !_accountingCoordinator?.lastDrainFull?.(roomCode); } catch { return true; }
-}
-
 /** Facts are retained either way; a refused capability also holds new deliberate actions. */
 function accountingTransportRefused() {
   return !['proven', 'unverified'].includes(accountingTransportState());
@@ -3215,14 +3206,12 @@ const AccountingHistoryArchive = (() => {
   const open = () => opened ||= new Promise((resolve, reject) => {
     if (!globalThis.indexedDB) { reject(Error('indexeddb-unavailable')); return; }
     const request = indexedDB.open(DB, 1);
-    // The account lock is held while this is waited for: a browser that never answers counts as unavailable, until the next try.
-    const limit = setTimeout(() => { reject(Error('indexeddb-open-timeout')); request.onsuccess = () => request.result.close(); }, 5_000);
     request.onupgradeneeded = () => {
       const store = request.result.createObjectStore(STORE, { keyPath: 'key' });
       store.createIndex('owner', 'owner');
     };
-    request.onsuccess = () => { clearTimeout(limit); resolve(request.result); };
-    request.onerror = () => { clearTimeout(limit); reject(request.error || Error('indexeddb-open-failed')); };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || Error('indexeddb-open-failed'));
   }).catch(error => { opened = null; throw error; });
   const done = tx => new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error || Error('indexeddb-tx-failed')); });
   async function store(owner, records) {
@@ -3340,15 +3329,7 @@ function projectSettledAccounting(raw, operation, committed, pending) {
 }
 // The coordinator's `classify`: TimerCommand's pure classifier with this page's clock tolerance.
 function classifyAccountingCommand(operation, raw, ctx) {
-  // TASK-128: a kept check-in with no minute left that is not confirmed (or behind a Stop: none at all) is settled; it needs no answer.
-  if (operation.hold && operation.hold.reason !== 'clock-behind' && operation.input.name === 'ping' && !operation.proposal) {
-    const { activity, span } = accountingPingTime(operation, accountingRecords(operation.owner)), landed = TimerCommand.landing(operation, raw, TimeAckCore.same);
-    if (landed.proof === 'N1' && !accountingGapsNow(span, accountingCoverFor(accountingCoverageRaw(raw), operation, activity)).length) {
-      return { v: 1, outcome: 'superseded', reason: 'session-ended-elsewhere', proof: 'N1', span, gaps: [], uncovered: null, serverTimer: null };
-    }
-  }
-  const began = accountingBegan(operation) && !operation.hold ? accountingBeganSpan(operation, accountingRecords(operation.owner), Date.now(), ctx.observedAt) : null;
-  return TimerCommand.classify(operation, raw, { ...ctx, ...(began ? { began } : {}), same: TimeAckCore.same, cover: accountingCoverageRaw(raw) });
+  return TimerCommand.classify(operation, raw, { ...ctx, same: TimeAckCore.same, cover: accountingCoverageRaw(raw) });
 }
 // TASK-066 (owner 2026-12-09): the coordinator's `recover` for a conflict the classifier left unclassified (pure rule in
 // TimerCommand.recover): archived automatically only when its time is already confirmed as the same work; held when the
@@ -3407,7 +3388,6 @@ function recoverScheduledLog(operation, raw) {
 function accountingRebaseProven(operation, raw, history) {
   if (operation.replan?.outcome !== 'rebase' || !globalThis.TimerCommand) return false;
   const same = TimeAckCore.same, basis = TimerCommand.basisOf(operation, { history });
-  if (operation.replan.reason === 'server-idle') return TimerCommand.startStands(operation, raw, accountingCoverageRaw(raw)); // TASK-128
   if (operation.replan.reason === 'time-neutral-change') return TimerCommand.timeNeutral(basis, raw, operation.owner, same);
   return operation.replan.reason === 'same-session' && TimerCommand.sameSession(raw.timer, basis.timer, same)
     && TimerCommand.auxNeutral(raw.awayState, basis.awayState, operation.owner, same)
@@ -3451,7 +3431,7 @@ function accountingUnionWithin(intervals, from, to) {
 // The ONE coverage rule M2 uses everywhere (classifier, post-fence re-check, review list, "Log this time" at send time,
 // post-write audit): confirmed entries in R that are not deleted or missed and are not passive browser/PC-session
 // evidence, plus the running session (any mode). `scheduled: false` (Q4, "tracked work") also leaves out scheduled
-// template blocks. `excludeId` leaves out the record being written. TASK-128: also an Away or a break that is on.
+// template blocks. `excludeId` leaves out the record being written.
 function accountingCoverageRaw(raw, excludeId = null, { scheduled = true } = {}) {
   const entries = {};
   for (const [key, entry] of Object.entries(raw?.entries || {})) {
@@ -3459,7 +3439,7 @@ function accountingCoverageRaw(raw, excludeId = null, { scheduled = true } = {})
     if (excludeId != null && String(entry.id) === String(excludeId)) continue;
     entries[key] = entry;
   }
-  return { entries, timer: raw?.timer?.running ? raw.timer : null, ...(scheduled ? { awayState: raw?.awayState || null, breakState: raw?.breakState || null } : {}) };
+  return { entries, timer: raw?.timer?.running ? raw.timer : null };
 }
 // Q4 at the write boundary (review must-fix 5), evaluated on R:
 //  1. the slot is FULLY covered (union, any activity) by confirmed tracked work -> archived, not written;
@@ -3632,9 +3612,6 @@ function accountingCoordinator() {
     cancellable: operation => accountingKeepServerEligible(operation),
     spanOf: (operation, observedAt) => globalThis.TimerCommand ? TimerCommand.spanOf(operation, observedAt) : null,
     recover: accountingAutoSettle() ? recoverAccountingCommand : null,
-    room: AccountingCommand.ROOM,
-    lightInput: lightFirstDownload,
-    release: owner => typeof releaseSpareEntryCache === 'function' && releaseSpareEntryCache(owner),
     prepare(operation, raw, committed, history, pending, maps = {}) {
       if (window._accountingLegacyLoadError) return { status: 'wait', reason: 'accounting-cache-unreadable' };
       if (operation.input.name === 'legacy-accounting-caches' && legacyCachesOnServer(operation.input, raw)) {
@@ -3773,12 +3750,6 @@ function accountingCoordinator() {
       if (projection.conflicts.length) return null;
       const { before, after } = operation.proposal.local;
       const live = captureAccountingFrame();
-      const resumed = operation.input.name === 'break-end' ? operation.input.observation.source.timer : operation.input.ordinary?.kind === 'start' ? operation.input.timerBefore : undefined;
-      // TASK-128: a Start (or work after a break) that went on although the session before it ended elsewhere: what the device shows now is confirmed, not what it was
-      // when Start was pressed. Only what is confirmed may be replaced.
-      // TASK-135: the same for a Stop or a "Take over" of another device's session: that device checked in while the press waited here.
-      const ofOther = !!operation.input.remoteStop || operation.input.name === 'takeover-timer';
-      const wentOn = !!committed && (ofOther || resumed !== undefined && !same(resumed || null, operation.proposal.before.timer || null));
       const baseline = accountingWithPreferences(committed?.value || live, live);
       const expectedTimer = operation.proposal.patch.timer || baseline.serverTimer || null;
       const newerTimer = !same(raw.timer || null, expectedTimer);
@@ -3790,15 +3761,6 @@ function accountingCoordinator() {
       try { result = operation.proposal.patch.timer && !newerTimer ? cloneUndoValue(live)
         : accountingConfirmedFrame(raw, baseline, operation.owner, !!committed); }
       catch { return null; }
-      // TASK-128: a Start behind an end of Away or a break that is kept for review. The server knows of no Away or break any more (startStands), but
-      // this device still has its own as on: the end that another device gave it comes along, else a session would run beside it.
-      if ((operation.input.ordinary?.kind === 'start' && operation.dependsOn || operation.input.name === 'break-end' && wentOn) && committed && !newerTimer) {
-        const aux = { awayActive: ['awayState', 'awayActive', 'awayStartTime', 'awayLabel', '_awayStateOwner'], breakActive: ['breakState', 'breakActive', 'breakStartTs', 'breakEndsAt', '_breakStateOwner', '_breakStartedBy'] };
-        for (const [on, [path, ...fields]] of Object.entries(aux)) if (result[on] && raw[path]?.active !== true) {
-          let confirmed; try { confirmed = accountingConfirmedFrame(raw, baseline, operation.owner, true); } catch { return null; }
-          for (const field of fields) result[field] = cloneUndoValue(confirmed[field]);
-        }
-      }
       // Apply only this command's local delta; never install an old whole-array frame over a listener.
       for (const field of Object.keys(after)) {
         if (['entries', 'focusRedemptions', 'physicalEntries', 'serverTimer', 'serverAway', 'serverBreak'].includes(field)) continue;
@@ -3814,8 +3776,7 @@ function accountingCoordinator() {
         if (auxiliary && operation.proposal.patch[auxiliary] && !same(raw[auxiliary], operation.proposal.patch[auxiliary])) continue;
         if (!['remaining', 'lastUndoAction', '_lastLoggedEntryId'].includes(field)
           && !(field === 'totalSecs' && !before.running && accountingPreferenceDisplay(live))
-          && !same(live[field], before[field]) && !same(live[field], after[field])
-          && !(wentOn && same(live[field], committed.value[field]))) return null;
+          && !same(live[field], before[field]) && !same(live[field], after[field])) return null;
         result[field] = cloneUndoValue(after[field]);
       }
       if (result.running && Number.isFinite(result.timerStartedAt)) result.remaining = Math.max(0,
@@ -4022,24 +3983,6 @@ function accountingConfirmedRead(raw, base, pending) {
   return { raw: view, evidence: Object.keys(held).length ? { heldOwnPostImages: held } : null };
 }
 
-// TASK-120 (DECISIONS #79): a device with no older local time of its own does not store the first download twice. The frame of
-// a first read holds a copy of every entry the server just sent; it is evidence only next to local time that may differ from
-// it. The input without that copy, or null: the complete form stays (Decision 44) if any source cache held something, the
-// frame held an entry or a redemption, or an older version's caches are kept beside it. Records a planned command here writes
-// stay in the copy: the confirmed view shows them unchanged until that command settles (accountingConfirmedRead).
-function lightFirstDownload(operation, others) {
-  const { name, frame, sourceCaches } = operation.input;
-  if (name !== 'hydrate-accounting' || !frame || !sourceCaches || hydrateHasRefs(frame) || hydrateHasRefs(sourceCaches)) return null;
-  if (!accountingSourcesEmpty(sourceCaches) || frame.entries?.length !== 0 || frame.focusRedemptions?.length !== 0
-    || others.some(item => item.input.name === 'legacy-accounting-caches')) return null;
-  const written = new Set(others.flatMap(item => Object.keys(item.proposal?.patch || {})));
-  const copies = Object.entries(frame.physicalEntries || {}), kept = copies.filter(([key]) => written.has(`entries/${key}`));
-  return kept.length === copies.length ? null : { ...operation.input, frame: { ...frame, physicalEntries: Object.fromEntries(kept) } };
-}
-function accountingSourcesEmpty(source) {
-  return Object.entries(source).every(([base, raw]) => raw == null || ['ta3-entries', 'ta3-focus-redemptions'].includes(base) && raw === '[]');
-}
-
 async function hydrateAccounting() {
   const coordinator = accountingCoordinator();
   if (!coordinator) return Promise.resolve(false);
@@ -4074,16 +4017,13 @@ async function hydrateAccounting() {
   // This new bootstrap read has no confirmed physical beforeimage; the original intake keeps
   // its complete old image. Rebuild this derived SDK cache from the coherent server read.
   if (retryBootstrap && frame) frame.physicalEntries = {};
-  const refs = !committed && (retryBootstrap || accountingCompactionFlags().refFirstHydrate);
-  const ref = refs
+  const ref = !committed && (retryBootstrap || accountingCompactionFlags().refFirstHydrate)
     ? record => Object.fromEntries(Object.entries(record).map(([field, value]) => [field, hydrateRef(value)])) : record => record;
-  const sourceCaches = committed ? null : Object.fromEntries(
-    ['ta3-entries', 'ta3-focus-redemptions', TIMER_STORAGE_KEY, AWAY_STORAGE_KEY, BREAK_STORAGE_KEY, 'ta3-focus-timer', 'ta3-heartbeat-ts']
-      .map(base => [base, localStorage.getItem(accountLocalKey(base))]));
-  const input = { name: 'hydrate-accounting', confirmedOnly: pending, frame, sourceCaches };
-  const light = frame && !refs ? lightFirstDownload({ input }, [...coordinator.snapshot().queue, ...coordinator.snapshot().history,
-    ...coordinator.captures(roomCode).map(item => item.captured), ...coordinator.failedCaptures(roomCode)]) : null;
-  return accountingOutcome(coordinator.submit(light || { ...input, frame: frame ? ref(frame) : null, sourceCaches: sourceCaches && ref(sourceCaches) }),
+  return accountingOutcome(coordinator.submit({ name: 'hydrate-accounting',
+    confirmedOnly: pending,
+    frame: frame ? ref(frame) : null, sourceCaches: committed ? null : ref(Object.fromEntries(
+      ['ta3-entries', 'ta3-focus-redemptions', TIMER_STORAGE_KEY, AWAY_STORAGE_KEY, BREAK_STORAGE_KEY, 'ta3-focus-timer', 'ta3-heartbeat-ts']
+        .map(base => [base, localStorage.getItem(accountLocalKey(base))]))) }),
     // TASK-069: the raw outcome, inside accountingOutcome's own settlement (no extra promise hop on this hot path).
     outcome => { if (outcome?.ownSettled) markAccountingConfirmedSync(context); });
 }
@@ -4107,15 +4047,6 @@ function accountingHydratePending(coordinator, owner) {
   return [...coordinator.snapshot().queue, ...coordinator.captures(owner).map(item => item.captured), ...coordinator.failedCaptures(owner)]
     .some(operation => operation?.input?.name === 'hydrate-accounting');
 }
-/** TASK-133: what waits is only this device's own reading of the server; no change of the person does. */
-function accountingOnlyReads() {
-  const coordinator = accountingCoordinator();
-  if (!coordinator || window._accountingLegacyLoadError || coordinator.failedCaptures(roomCode).length
-    || typeof focusCaptureIsPaused === 'function' && focusCaptureIsPaused()) return false;
-  const state = coordinator.snapshot();
-  return !state.effects?.length && [...state.queue.filter(operation => !accountingHeld(operation)), ...coordinator.captures(roomCode).map(item => item.captured)]
-    .every(operation => operation.input.name === 'hydrate-accounting' && operation.phase === 'captured');
-}
 // TASK-069 (C-1): the scheduled auto-log may judge coverage only against confirmed time loaded in this session — every
 // server source seen, no confirmed read outstanding, and a hydrate applied in the current sync generation. Closed ->
 // the producer does nothing; the 60 s heartbeat and the post-hydrate retry run it again (a genuinely uncovered slot
@@ -4126,7 +4057,7 @@ function scheduledAutoLogReady() {
   if (window._accountingConfirmedSync !== `${me.owner}:${me.generation}`) return false;
   try {
     const coordinator = accountingCoordinator();
-    return !!coordinator && !accountingHydratePending(coordinator, me.owner) && accountingHasRoom();
+    return !!coordinator && !accountingHydratePending(coordinator, me.owner);
   } catch { return false; }
 }
 // TASK-069: the producer also applies the send-time rule (scheduledSlotCoveredIn: full tracked-work union, or the
@@ -4407,176 +4338,25 @@ function buildAccountingInput(name, before, after, { timer = false, extra = {}, 
 }
 
 function pageHeldAccountingText(count) {
-  return `${count} change${count === 1 ? ' is' : 's are'} held in this page only. Keep this page open.`;
-}
-
-// ── A full device says so (TASK-120, DECISIONS #79) ─────────────────────────────────────────────
-// One lasting message in the status dock while something waits because this device has no room, built from what is stored, so it is
-// there after a reload and gone when nothing waits any more. Before that, one early notice the person can put away for a week.
-const ROOM_NOTICE_KEYS = { low: 'ta3-room-notice', full: 'ta3-room-notice-full' }, ROOM_NOTICE_REST = 7 * 86_400_000;
-let _roomNoticeAt = { low: 0, full: 0 }, _roomLow = { at: 0, low: false }, _roomDetails = false;
-
-/** What waits on this device because it is full: { stored, page, blocked }, or null when it is not full or nothing waits. */
-function accountingFullState() {
-  const coordinator = _accountingCoordinator;
-  if (!coordinator || !roomCode) return null;
-  try {
-    if (accountingHasRoom() && !coordinator.stuckCaptures().length) return null;
-    const record = coordinator.snapshot(roomCode), waiting = [...record.queue.filter(operation => !accountingHeld(operation)),
-      ...coordinator.captures(roomCode).map(item => item.captured).filter(operation => operation.phase !== 'provisional-observation')];
-    const changes = list => new Set(list.filter(operation => operation.input.name !== 'hydrate-accounting').map(operation => operation.id)).size;
-    const state = { stored: changes(waiting), page: changes(coordinator.failedCaptures(roomCode)) };
-    // As ordinaryCaptureAllowed(): Start and Stop follow each other, a log by hand and the end of Away, a break or Focus; behind
-    // anything else, and while one of those states is on, no other change is taken. Its end still is (accountingEndFollows).
-    const before = accountingWaitingBefore(record);
-    state.blocked = state.page > 0 || waiting.some(operation => !operation.input.ordinary && operation.input.name !== 'hydrate-accounting' && !accountingFollowable(operation))
-      || !!before && (before.conflict || !before.plain && !waiting.some(operation => operation.input.ordinary));
-    return state.stored || state.page || waiting.length || coordinator.failedCaptureCount(roomCode) ? state : null;
-  } catch { return null; }
-}
-/** Draws the lasting message now. True when it is on the screen: a toast would only repeat it, and lie over it. */
-function accountingFullShown() {
-  renderTimeAckStatus();
-  const el = document.getElementById('time-ack-status');
-  return !!el && !el.hidden && el.classList.contains('is-room') && !!accountingFullState();
-}
-function accountingFullText({ stored, page, blocked }) {
-  const waits = blocked ? 'New changes are not possible until there is room. ' : '';
-  const saved = `${stored}${page ? ' more' : ''} change${stored === 1 ? ' is' : 's are'} saved here but not sent yet. ${waits}Don't clear your browser data.`;
-  return 'Storage on this device is full. ' + (page ? pageHeldAccountingText(page) + ' ' + (stored ? saved : waits)
-    : stored ? saved : accountingSentText() + 'Time from your other devices may be missing.');
-}
-/** Whether everything logged on this device is on the server: nothing waits, is held in the page, or is kept here for the person to decide. */
-function accountingAllSent() {
-  try {
-    const coordinator = _accountingCoordinator;
-    return !!coordinator && !window._accountingLegacyLoadError && !coordinator.failedCaptureCount(roomCode) && !accountingReviewItems().length
-      && ![...coordinator.snapshot(roomCode).queue, ...coordinator.captures(roomCode).map(item => item.captured)]
-        .some(operation => operation.input.name !== 'hydrate-accounting' && operation.phase !== 'provisional-observation');
-  } catch { return false; }
-}
-/** The first sentence of the notices of a full device: what became of the time logged here. Empty when neither can be said for certain. */
-function accountingSentText() {
-  if (accountingAllSent()) return 'Everything you logged here is sent. ';
-  try {
-    const kept = accountingReviewItems();
-    if (kept.some(item => item.loggable)) return 'Some of your time was not saved to your account and is kept here for you to review. ';
-    if (kept.some(item => item.held)) return 'A change is kept here for you to review. ';
-  } catch { /* an unreadable record is reported by the status line */ }
-  return '';
-}
-/** Little room is left even without the spare copy of the time log, which the app gives back by itself (looked at once a minute). */
-function accountingRoomLow() {
-  if (Date.now() - _roomLow.at >= 60_000 || Date.now() < _roomLow.at) {
-    _roomLow = { at: Date.now(), low: false };
-    try {
-      const { used, presses } = AccountingCommand.storageUse(localStorage);
-      const spare = localStorage.getItem(accountLocalKey('ta3-entries'))?.length || 0;
-      _roomLow.low = AccountingCommand.ROOM.limit - used - presses + spare < AccountingCommand.ROOM.low;
-    } catch { /* storage cannot be read: other messages say so */ }
-  }
-  return _roomLow.low;
-}
-/** 'low' while there is still room to send, 'full' at the line while nothing waits, or null. Each can be put away for a week. */
-function roomNoticeWanted() {
-  if (!roomCode || !_accountingCoordinator || !accountingRoomLow()) return null;
-  const kind = accountingHasRoom() ? 'low' : 'full';
-  let seen = _roomNoticeAt[kind];
-  try { seen = Math.max(seen, Number(localStorage.getItem(ROOM_NOTICE_KEYS[kind])) || 0); } catch { /* this page remembers it */ }
-  return Math.abs(Date.now() - seen) >= ROOM_NOTICE_REST ? kind : null;
-}
-function dismissRoomNotice(kind) {
-  _roomNoticeAt[kind] = Date.now();
-  try { localStorage.setItem(ROOM_NOTICE_KEYS[kind], String(_roomNoticeAt[kind])); } catch { /* this page remembers it */ }
-  renderTimeAckStatus();
-}
-
-// A change kept on a full device waits there, and behind anything but Start and Stop no later press is taken. So a new action the
-// person can simply do again later is refused BEFORE it is kept (TASK-120 round 2, DECISIONS #79 has the whole table). Never
-// refused: what ends or records time already spent (Stop, end of Focus, Break or Away, a log by hand, check-in, recovery).
-// The key is what timeAckBlocks() calls the action: [what cannot be saved, what stays as it was (none: the session that runs), what still works].
-const ACCOUNTING_FULL_WORDS = {
-  'Starting a break': ["a break can't be saved"], 'Starting Away': ["Away can't be saved"], 'Switching tasks': ["the switch can't be saved"],
-  'Starting Focus': ["a Focus session can't be saved", null, ' Start and Stop on My Day still work.'], // that screen has a Start of its own
-  'Starting a sprint': ["the sprint can't be saved"],
-  'Taking over': ["this device can't take over", 'The session is still running on the other device.'],
-  'Taking over Focus': ["this device can't take over", 'Focus is still running on the other device.'],
-  Undo: ["Undo can't be saved"], Editing: ["this edit can't be saved", 'What you typed is still here.'],
-  'Updating entries': ["the other entries can't be updated", 'Your change to this entry is saved.'], Deleting: ['nothing can be deleted'], 'Clearing entries': ['nothing can be deleted'],
-  'Renaming activities': ["the new name can't be saved"], 'Repairing entries': ["the repair can't be saved"]
-};
-const ACCOUNTING_ROOM_REFUSED = {
-  'start-break': 'Starting a break', 'start-away': 'Starting Away', 'switch-task': 'Switching tasks', 'switch-mid-block': 'Switching tasks',
-  'enter-focus': 'Starting Focus', 'focus-start': 'Starting Focus', 'start-sprint': 'Starting a sprint',
-  'takeover-timer': 'Taking over', 'focus-takeover': 'Taking over Focus', undo: 'Undo', 'retro-edit': 'Editing',
-  'retro-bulk-category': 'Updating entries', 'delete-entry': 'Deleting', 'clear-selected-entries': 'Clearing entries', 'activity-cleanup': 'Renaming activities',
-  repairDataDoctorMetadata: 'Repairing entries', repairDataDoctorDuplicates: 'Repairing entries', repairDataDoctorFlaggedEntries: 'Repairing entries'
-};
-// What begins one of these needs room for its own end too: sent and settled, the end leaves the device as able to log as it was before.
-const ACCOUNTING_BEGINS = new Set(['start-away', 'start-break', 'focus-start', 'focus-takeover']);
-/** False for everything that is kept whatever the room; also for a new task that ends a running Away or Break with it. */
-function accountingRoomRefusable(name) {
-  return Object.hasOwn(ACCOUNTING_ROOM_REFUSED, name) && !(name === 'switch-task' && (awayActive || breakActive));
-}
-const ACCOUNTING_PRESSES_ROOM = 8_400; // one Start and one Stop take up to 4,200 characters each
-/** Whether one more Start and Stop can still be kept on this device, not only in the open page. */
-function accountingPressesFit() {
-  try { const { used, presses } = AccountingCommand.storageUse(localStorage); return AccountingCommand.ROOM.limit - used - presses >= ACCOUNTING_PRESSES_ROOM; } catch { return true; }
-}
-/** `done`: what an earlier step of the same press already did ("Away has ended."), so that the words stay true. */
-function accountingFullRefusalText(label, prefix = 'Storage is full', done = null) {
-  const [what, stays, still = ' Start and Stop still work.'] = ACCOUNTING_FULL_WORDS[label] || ["this can't be saved yet"];
-  const works = accountingPressesFit() ? still : ' There is no room for a new Start and Stop either: they are kept only while this page stays open.';
-  const frame = { ...captureAccountingFrame(), ...ordinaryProvisionalState()?.frame };
-  const other = frame.focus ? 'Focus is still running.' : frame.awayActive ? 'Away is still on.' : frame.breakActive ? 'Your break is still running.' : '';
-  const now = done || stays || other || (frame.running ? 'Your session is still running.' : 'Nothing was changed.');
-  // A change that waited before the device became full, or was kept because it ended something, still stops new ones: say so.
-  const next = accountingFullState()?.blocked ? ' New changes are not possible until there is room.'
-    : other || frame.running && frame.timerOwnerDeviceId !== syncedDeviceId ? '' : works;
-  const held = shownTimer().endHeld; // pressed, but not even its own characters fit: only this page has it
-  if (held) return `${prefix}. ${held} is not saved yet. Keep this page open.`;
-  return `${prefix}, so ${what}. ${now}${next}`;
-}
-function showAccountingFullRefusal(label, prefix, done) {
-  showActionToast(accountingFullRefusalText(label, prefix, done),
-    label === 'Undo' && lastUndoAction ? [{ label: 'Undo', onClick: undoLastAction }] : [], null, 12_000);
-  document.querySelector('#toast span').className = 'toast-room'; // follows the reader's text size, as the lasting message does
-}
-/** Before a refusable change is kept: tries to free the room it needs. False = refused in words, nothing kept or changed. */
-async function accountingMakesRoom(name, chars = ACCOUNTING_COMMAND_ROOM, done = null) {
-  const pressed = ordinaryPressTarget();
-  let room = false;
-  try {
-    const coordinator = accountingCoordinator();
-    if (coordinator.lastDrainFull()) await coordinator.drain(); // perhaps there is room by now
-    room = await coordinator.makeRoom(chars) && accountingHasRoom(chars);
-  } catch (error) { console.warn('[accounting] no room could be made', error.message); }
-  if (!TimeAckCore.same(pressed, ordinaryPressTarget())) { showToast('Your session has just changed, so nothing was changed. Try again.'); return false; }
-  if (!room) showAccountingFullRefusal(ACCOUNTING_ROOM_REFUSED[name], accountingHasRoom() ? 'There is too little storage left' : 'Storage is full', done);
-  return room;
+  return `${count} accounting change${count === 1 ? ' is' : 's are'} held in this page. Keep this page open while storage recovers.`;
 }
 
 let _accountingStorageFullShownAt = 0;
 function showAccountingStorageFull() {
   const held = _accountingCoordinator?.failedCaptureCount(roomCode);
-  if (accountingFullShown()) return;
   if (held) { showToast(pageHeldAccountingText(held)); return; }
   if (Date.now() - _accountingStorageFullShownAt < 10 * 60_000) return;
   _accountingStorageFullShownAt = Date.now();
-  showToast('Storage on this device is full. Your change is saved here and is sent when there is room.');
+  showToast("This device's storage is full. Use Check now to retry accounting when space is available.");
 }
 
 function showAccountingCaptureFailure(fallback) {
   const held = _accountingCoordinator?.failedCaptureCount(roomCode);
-  if (!accountingFullShown()) showToast(held ? pageHeldAccountingText(held) : fallback);
+  showToast(held ? pageHeldAccountingText(held) : fallback);
+  renderTimeAckStatus();
 }
 
-/** What an end that waits on this device did, for a toast: the screen already shows that it is over. */
-function accountingEndedText(what, already = false) {
-  return `${what} has ${already ? 'already ' : ''}ended. That is saved on this device and is sent when ${accountingFullState() ? 'there is room' : 'you are online again'}.`;
-}
-/** `ends`: what this command ends (accountingWaitingBefore() names it); while it only waits, the person is told that, not that it failed. */
-function accountingOutcome(submitted, onOutcome = null, ends = false) {
+function accountingOutcome(submitted, onOutcome = null) {
   const source = accountingIdentity();
   renderTimeAckStatus();
   return submitted.then(outcome => {
@@ -4589,9 +4369,6 @@ function accountingOutcome(submitted, onOutcome = null, ends = false) {
         : 'Not applied: another device changed this first. Your original is kept.');
       return false;
     }
-    const after = ends && outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied) ? shownTimer() : null;
-    if (after?.waits) { if (after.ended) showToast(accountingEndedText(after.ended)); return false; } // else the next Start is kept already
-    if (outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied) && shownTimer().ended) return false; // a refresh beside that end: its words stay
     if (outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied)) { showToast(`Accounting retained: ${outcome.reason || outcome.status}`); return false; }
     return true;
   }).catch(error => {
@@ -4755,8 +4532,7 @@ function showAccountingClockBehind(verb = 'changed', detail = _accountingClockRe
 function stageAccountingChange(name, reduce, options = {}) {
   const coordinator = accountingCoordinator();
   if (!coordinator) { showToast('Accounting needs a signed-in account; nothing was changed'); return Promise.resolve(false); }
-  const ends = WAITING_ENDS.has(name), blocks = () => options.follows ? accountingEndBlocks('Changing time') : timeAckBlocks('Changing time');
-  if (blocks()) return Promise.resolve(false);
+  if (timeAckBlocks('Changing time')) return Promise.resolve(false);
   const existing = accountingExistingEvent(coordinator, options.eventKey);
   if (existing) return existing;
   const at = options.at ?? Date.now();
@@ -4776,56 +4552,28 @@ function stageAccountingChange(name, reduce, options = {}) {
   const input = buildAccountingInput(name, before, after, { ...options, at });
   // TASK-065: immutable intent fields the coordinator's prepare needs (one-press Stop, "Log this time").
   if (options.inputExtra) Object.assign(input, cloneUndoValue(options.inputExtra));
-  const send = () => {
-    const dependsOn = accountingCommandDependency(coordinator, roomCode);
-    const onCaptured = operation => { options.onCaptured?.(operation); if (ends) showWaitingEnd(); };
-    try { return accountingOutcome(coordinator.submit(input, { eventKey: options.eventKey || null, at, dependsOn, onCaptured }), null, ends); }
-    catch (error) { if (ends) showWaitingEnd(); showAccountingCaptureFailure('Accounting could not be captured'); return Promise.resolve(false); }
-  };
-  if (accountingRoomRefusable(name)) {
-    // One with many entries needs about one and a half times its own size in the record until it is settled (measured).
-    const chars = Math.max(ACCOUNTING_COMMAND_ROOM * (ACCOUNTING_BEGINS.has(name) ? 2 : 1), Math.ceil(JSON.stringify(input).length * 1.5));
-    if (!accountingHasRoom(chars)) return accountingMakesRoom(name, chars, options.done).then(room => room && !blocks() && send());
-  }
-  return send();
+  const dependsOn = accountingCommandDependency(coordinator, roomCode);
+  try { return accountingOutcome(coordinator.submit(input, { eventKey: options.eventKey || null, at, dependsOn, onCaptured: options.onCaptured })); }
+  catch (error) { showAccountingCaptureFailure('Accounting could not be captured'); return Promise.resolve(false); }
 }
 
 // O1: presentation derives from immutable captures; confirmed globals/caches remain ACK-only.
 let _ordinaryProvisionalTicker = null;
 let _ordinaryProvisionalRecovery = null;
 let _ordinaryProvisionalPaused = false;
+let _waitedView = null; // waitedView(), remembered until this task of the page ends
 function detachOrdinaryProvisional() {
   clearInterval(_ordinaryProvisionalTicker); _ordinaryProvisionalTicker = null;
   _ordinaryProvisionalRecovery = null; _ordinaryProvisionalPaused = false;
 }
-
-// ── What an end leaves while it only waits here (TASK-120 round 4, DECISIONS #79) ───────────────
-// On a full device, or offline, the end of an Away, a break or Focus can wait for days. This device made it, so it knows what it
-// leaves: the screens show that, and the next Start or Stop follows it. The same behind a log by hand, which changes no session at all
-// or (Quick Save, a window cut out of the running one) says in its own frame what is left of it.
+// ── Data of version 20261225-storage (TASK-120) ─────────────────────────────────────────────────
+// This build is the way back from it (DECISIONS #79, limit 15). That version takes a Start or Stop behind an end or a log by hand that still waits.
+// Here such data is read, sent and continued in the same way; this build itself still keeps nothing behind a waiting end of its own.
+const WAITING_CHECKS = new Set(['ping', 'recovery']);
 const WAITING_ENDS = new Set(['end-away', 'switch-task', 'switch-mid-block', 'enter-focus', 'focus-exit', 'reset-timer', 'stop-and-log',
   'break-end', 'focus-end-work', 'focus-end-break', 'focus-learning-finish']);
 const WAITING_LOGS = new Set(['retro-log', 'quick-retro-log', 'common-log', 'same-as-last-log', 'sleep-log', 'quick-save', 'scheduled-log']);
 const WAITING_FOCUS = new Set(['focus-start', 'focus-skip-break', 'focus-takeover']); // only in front of that Focus' own end
-// TASK-127: a check-in, or an answer to "Timer was running", that was kept while the connection was going or by an earlier version. No Start
-// or Stop may wait for it: what it leaves is known too.
-const WAITING_CHECKS = new Set(['ping', 'recovery']);
-/** TASK-135: old entries of an earlier version that wait for the person's decision. They are never sent and change no session, whatever is
- *  decided, so a Start, a Stop or an end may be kept behind them. It counts after the decision, with its own time. */
-const accountingOldEntries = operation => operation.input.name === 'legacy-accounting-caches' && !operation.dependsOn;
-/** May a press be kept behind what waits here, as far as old entries go? Only when the session on the screen is the confirmed one: old local
- *  time that is still on the screen has no proven start. */
-function accountingOldEntriesPass(operations, state) {
-  if (!operations.some(accountingOldEntries)) return true;
-  const confirmed = state.committed?.value, shown = confirmed && captureAccountingFrame();
-  return !!shown && ['running', 'currentTask', 'taskStartTime', 'blockStartTime', 'timerOwnerDeviceId', 'awayActive', 'awayStartTime', 'breakActive', 'breakStartTs', 'focus']
-    .every(field => TimeAckCore.same(shown[field] ?? null, confirmed[field] ?? null));
-}
-/** The one-press Stop of another device's session may wait behind them too: when it is sent, it is checked against the server's session then. */
-function accountingRemoteStopWaits() {
-  if (window._accountingSourcesSeen?.size !== 4 || !accountingEndFollows()) return false;
-  return [...accountingCoordinator().snapshot().queue, ...accountingCoordinator().captures(roomCode).map(item => item.captured)].some(accountingOldEntries);
-}
 /** Whether this device can tell what `operation`, which waits here, leaves behind. */
 function accountingFollowable(operation) {
   const { input } = operation, me = accountingIdentity();
@@ -4854,11 +4602,6 @@ function accountingLeftBehind(operation, path, basis, history, maps = {}) {
   }
   return basis;
 }
-/** TimerCommand.startStands for what the server last confirmed. */
-function accountingStands(operation, { serverTimer, serverAway, serverBreak, physicalEntries }) {
-  const raw = { timer: serverTimer, awayState: serverAway, breakState: serverBreak, entries: physicalEntries };
-  return !!globalThis.TimerCommand && TimerCommand.startStands(operation, raw, accountingCoverageRaw(raw));
-}
 /** What waits here in front of the first waiting Start or Stop, or null when nothing does (or its effect is not known):
  *  { operationId, ids, frame, plain, ended, conflict, last, entries }. `ended` names what is over; `plain`: Start or Stop may follow. */
 function accountingWaitingBefore(known = null) {
@@ -4866,7 +4609,7 @@ function accountingWaitingBefore(known = null) {
   if (!state?.committed) return null;
   const failed = new Set(coordinator.failedCaptures(context.owner).map(item => item.id)), ordered = [];
   const waits = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(context.owner).map(item => item.captured)]
-    .filter((item, index, all) => item.input.name !== 'hydrate-accounting' && !accountingOldEntries(item) && item.phase !== 'provisional-observation' && !failed.has(item.id)
+    .filter((item, index, all) => item.input.name !== 'hydrate-accounting' && item.phase !== 'provisional-observation' && !failed.has(item.id)
       && all.findIndex(other => other.id === item.id) === index);
   while (waits.length) {
     const next = waits.findIndex(item => !waits.some(parent => parent.id === item.dependsOn));
@@ -4895,39 +4638,12 @@ function accountingWaitingBefore(known = null) {
   }
   const plain = !frame.awayActive && !frame.breakActive && !frame.focus, head = chain[0], source = head.input.observation?.source;
   const basis = source ? [source.timer, source.awayState, source.breakState] : [head.input.timerBefore, head.input.auxBefore?.awayState, head.input.auxBefore?.breakState];
-  // A Stop of another device's session still counts after a check-in there: asked is what will be asked when it is sent, not whether the timer is unchanged.
-  const stands = !!head.input.remoteStop && !!globalThis.TimerCommand && !prepareRemoteStop(head, { timer: serverTimer, awayState: serverAway, breakState: serverBreak, entries: state.committed.value.physicalEntries }).status;
-  const conflict = !stands && !(head.input.name === 'break-end' && accountingStands(head, state.committed.value)) && ['timer', 'awayState', 'breakState'].some((path, index) => !AccountingCommand.ancestorSame(
+  const conflict = ['timer', 'awayState', 'breakState'].some((path, index) => !AccountingCommand.ancestorSame(
     accountingLeftBehind(head, path, basis[index] || null, state.history, state) || null, [serverTimer, serverAway, serverBreak][index] || null));
   const last = chain.findLast(item => !without.has(item)) || chain.at(-1);
-  return { operationId: last.id, ids: new Set(chain.map(item => item.id)), stands, frame, plain, ended: plain ? ended : null, conflict, last,
+  return { operationId: last.id, ids: new Set(chain.map(item => item.id)), frame, plain, ended: plain ? ended : null, conflict, last,
     entries: chain.filter(item => !without.has(item)).flatMap(item => [...(item.input.records || []).filter(record => record.store === 'entries').map(record => record.after), item.input.observation?.facts.entry])
       .filter(entry => entry && !entry.deleted).map(entry => cloneUndoValue(entry)) };
-}
-/** Whether the end of Away, a break or Focus can be kept now: what waits here, if anything, only logged time and touched none of them. */
-function accountingEndFollows() {
-  try {
-    const coordinator = accountingCoordinator();
-    if (!coordinator || window._accountingLegacyLoadError || accountingTransportRefused() || timeAckOpenOperation()
-      || coordinator.failedCaptures(roomCode).some(item => item.input.name !== 'hydrate-accounting')) return false; // a refresh that found no room is nobody's press
-    const state = coordinator.snapshot();
-    // As a Stop: also offline after a reload, from what was last confirmed. It is sent only if that is still so.
-    if (window._accountingSourcesSeen?.size !== 4 && (!state.committed || _accountingAppliedGenerations.get(roomCode) !== state.committed.generation)) return false;
-    const waits = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)];
-    return accountingOldEntriesPass(waits, state) && waits
-      .every(item => item.input.name === 'hydrate-accounting' || accountingOldEntries(item) || item.phase === 'provisional-observation'
-        || accountingFollowable(item) && WAITING_LOGS.has(item.input.name) && !item.input.timer);
-  } catch { return false; }
-}
-/** timeAckBlocks() for an end: it goes on where that would refuse only because of what waits here, or of a reload offline. */
-function accountingEndBlocks(label) {
-  const goesOn = accountingIdentity() && (accountingHasPending() || window._accountingSourcesSeen?.size !== 4) && accountingEndFollows();
-  return !goesOn && timeAckBlocks(label);
-}
-/** An end was just kept on this device (or, `endHeld`, only in this page): every screen shows it at once. */
-function showWaitingEnd() {
-  renderOrdinaryProvisional(); renderTimeAckStatus();
-  setTimeout(() => { if (typeof renderTodayActionStrip === 'function') renderTodayActionStrip(); }, 0);
 }
 function ordinaryProvisionalState() {
   const context = accountingIdentity(), coordinator = _accountingCoordinator;
@@ -4937,11 +4653,11 @@ function ordinaryProvisionalState() {
   const failed = new Set(coordinator.failedCaptures(context.owner).map(item => item.id));
   const operations = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(context.owner).map(item => item.captured)]
     .filter((item, index, all) => item.input.ordinary && !failed.has(item.id) && all.findIndex(other => other.id === item.id) === index);
-  const before = accountingWaitingBefore(state), choice = state.queue.some(accountingOldEntries); // old entries: nothing is sent until the person decides
+  const before = accountingWaitingBefore(state);
   if (!operations.length) {
     if (!before?.ended || before.conflict) return null;
     const { frame, last, ended } = before;
-    return { operationId: before.operationId, frame, observedAt: last.at, conflict: false, ended, choice,
+    return { operationId: before.operationId, frame, observedAt: last.at, conflict: false, ended,
       command: { kind: 'end', task: ended, endpoint: last.at }, pendingEntries: before.entries };
   }
   const ordered = [], remaining = [...operations];
@@ -4957,13 +4673,10 @@ function ordinaryProvisionalState() {
     if (i && item.dependsOn !== ordered[i - 1].id) throw Error('Unproven provisional predecessor');
   }
   const first = ordered[0], last = ordered.at(-1);
-  // Pressed after the server's copy already showed what waits in front of it (written, but the answer was lost): `before` compared that.
-  const seen = before?.stands || before?.ids.has(first.input.timerBefore?._csWrite?.operationId);
+  const seen = before?.ids.has(first.input.timerBefore?._csWrite?.operationId);
   const expected = seen ? state.committed?.value.serverTimer || null : before ? first.input.timerBefore : accountingLeftBehind(first, 'timer', first.input.timerBefore, state.history, state);
-  // TASK-128: the press before it was put aside, and this Start goes on by itself (TimerCommand.startStands): then nothing is undecided.
-  const goesOn = !before && first.input.ordinary.kind === 'start' && !!state.committed && !!globalThis.TimerCommand && accountingNotApplied(first.dependsOn, state) && accountingStands(first, state.committed.value);
   const conflict = before?.conflict || ordered.some(item => item.input.conflict || ['conflict', 'cancelling'].includes(item.phase))
-    || !goesOn && state.committed && !AccountingCommand.ancestorSame(expected, state.committed.value.serverTimer);
+    || state.committed && !AccountingCommand.ancestorSame(expected, state.committed.value.serverTimer);
   const frame = cloneUndoValue(last.input.after);
   const lineage = [], ancestry = new Set(), targetAnchor = frame.taskStartTime || last.input.before.taskStartTime;
   let start = null, cursor = last, undecided = false;
@@ -4991,39 +4704,21 @@ function ordinaryProvisionalState() {
     ...lineage.filter(item => item.input.ordinary?.kind === 'resume').map(item => item.at)) : last.at;
   return { operationId: last.id, startId: start?.id, frame, observedAt, conflict: !!conflict || undecided || frame.running && !start,
     command: { kind: last.input.ordinary.kind, task: last.input.before.currentTask || last.input.after.currentTask,
-      endpoint: last.input.ordinary.endpoint ?? last.at }, behind: !!before, choice,
+      endpoint: last.input.ordinary.endpoint ?? last.at }, behind: !!before,
     pendingEntries: [...before?.entries || [], ...ordered.flatMap(item => item.input.records.filter(record => record.store === 'entries'
       && record.after && !record.after.deleted).map(record => cloneUndoValue(record.after)))] };
 }
-/** The session as the person knows it: what a waiting Start, Stop or end leaves, else the confirmed one (`running`, `awayActive`, `breakActive`,
- *  Focus). `away`, `pause` and `focus` say which of these is on; `ended` names one whose end waits here. Every screen, and
- *  every guard for a NEW Start, asks this; a Stop can wait for days on a full device (DECISIONS #79). What changes a record, and the
- *  unlogged gaps, still go by the confirmed `running`. A drawing asks many times: it is read once, until this task of the page ends. */
-function shownTimer() {
-  const last = _shownTimer, inFocus = typeof pomodoroPhase !== 'undefined' && pomodoroPhase !== 'idle';
-  const from = [running, currentTask, currentTaskPlanItemId, awayActive, breakActive, inFocus];
-  if (last && last.from.every((value, index) => value === from[index])) return last;
-  let view = null;
-  try { view = ordinaryProvisionalState(); } catch { /* an unreadable record is reported by the status line */ }
-  if (view?.conflict && (running || awayActive || breakActive || inFocus)) view = null; // the server says something else: it counts until the person decides
-  // A Stop that only the open page holds (not even its own few characters fit) is lost if the page closes, so the timer still runs and
-  // keeps its Stop (TASK-115). `stopHeld` lets the card say what became of the press.
-  // The same for an end; `endHeld` names it.
-  const held = _accountingCoordinator?.failedCaptures(roomCode).findLast(item => item.input.ordinary || WAITING_ENDS.has(item.input.name));
-  const stopHeld = held?.input.ordinary?.kind === 'stop';
-  const confirmed = { awayActive, breakActive, focus: inFocus };
-  // A Start or Stop alone says nothing about Away, a break or Focus; an end in front of it does.
-  const frame = view ? { ...view.frame, ...(view.ended || view.behind ? {} : confirmed) } : { running, currentTask, currentTaskPlanItemId, ...confirmed };
-  const now = _shownTimer = { waits: !!view, choice: !!view?.choice, ended: view?.ended || null, stopHeld,
-    endHeld: stopHeld ? 'Your Stop' : !held || held.input.ordinary ? null : awayActive ? 'The end of Away' : breakActive ? 'The end of your break' : inFocus ? 'The end of Focus' : 'Your change',
-    away: !!frame.awayActive, pause: !!frame.breakActive, focus: !!frame.focus, running: !!frame.running, task: frame.currentTask || null, planItemId: frame.currentTaskPlanItemId || null,
-    pending: view ? view.pendingEntries : [], from };
-  queueMicrotask(() => { _shownTimer = null; });
-  return now;
+/** What is on now for the person when the end of Away, a break, Focus or a session waits here, else null. The confirmed state still names what
+ *  that end has closed, so the screens ask this first; without it they would offer "Back to work", which can only be refused. */
+function waitedEndFrame(view = waitedView()) {
+  return view && !view.conflict && (view.ended || view.behind) ? view.frame : null;
 }
-/** A new task from a list, a chip or a link: a switch while something runs, else a Start. */
-function startOrSwitchTask(task, planItemId = null) {
-  return shownTimer().running ? switchToTask(task, planItemId) : _startTimer(task, planItemId);
+/** What waits here, read once for one drawing, which asks many times. An unreadable record (null) is reported by the status line. */
+function waitedView() {
+  if (_waitedView) return _waitedView.view;
+  let view = null; try { view = ordinaryProvisionalState(); } catch {}
+  _waitedView = { view }; queueMicrotask(() => { _waitedView = null; });
+  return view;
 }
 function transferOrdinaryRecovery(frame) {
   const recovery = _ordinaryProvisionalRecovery;
@@ -5060,8 +4755,6 @@ function validateOrdinaryAccounting(operation) {
 function prepareOrdinaryAccounting(operation, raw, history, maps = {}) {
   validateOrdinaryAccounting(operation);
   const input = cloneUndoValue(operation.input);
-  // TASK-128: what this Start followed was not applied, and the server proves that nobody else has any of its time.
-  if (operation.replan?.reason === 'server-idle' && accountingRebaseProven(operation, raw, history)) return rebaseAccountingInput(input, raw);
   let expected = input.timerBefore;
   const parent = operation.dependsOn && history.find(item => item.id === AccountingCommand.resolveDropped(maps, operation.dependsOn));
   // Behind an end or a log of this device (accountingWaitingBefore): the server must hold exactly what those left, or what was confirmed
@@ -5095,12 +4788,14 @@ function prepareOrdinaryAccounting(operation, raw, history, maps = {}) {
 /** TASK-127: the time of this device's last check-in, or answer to "Timer was running", that is not confirmed yet; else null. */
 function accountingCheckWaits() {
   const coordinator = accountingCoordinator();
-  return [...coordinator.snapshot().queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)].findLast(item => WAITING_CHECKS.has(item.input.name))?.at ?? null; // one kept for review waits for nobody
+  return [...coordinator.snapshot().queue, ...coordinator.captures(roomCode).map(item => item.captured)].findLast(item => WAITING_CHECKS.has(item.input.name))?.at ?? null;
 }
+/** The live connection of this account is up, as the database SDK says. */
+function accountingOnline() { return _timeAckOnline?.room === roomCode && _timeAckOnline.online; }
 function ordinaryCaptureAllowed() {
   if (window._accountingLegacyLoadError || timeAckOpenOperation()) return false;
   const coordinator = accountingCoordinator();
-  if (!coordinator || coordinator.failedCaptures(roomCode).some(item => item.input.name !== 'hydrate-accounting')) return false;
+  if (!coordinator || coordinator.failedCaptures(roomCode).length) return false;
   const state = coordinator.snapshot(), view = ordinaryProvisionalState();
   // Offline intents can extend their proven local lineage; publication still needs exact server guards.
   if (window._accountingSourcesSeen?.size !== 4 && !view
@@ -5109,10 +4804,9 @@ function ordinaryCaptureAllowed() {
   // TASK-127: a check-in sent a moment ago over a live connection is answered within moments; ordinaryCaptureSettles() waits for that, as before.
   // Less than its 5 seconds, so that a press in the same moment is still taken when no answer comes.
   // Not while the page is hidden: it may be closed or frozen before the answer comes.
-  // Nor behind old entries: nothing is sent until the person decides (TASK-135).
-  if (!document.hidden && accountingOnline() && performance.now() - _checkSentAt < 4000 && !pending.some(accountingOldEntries) && accountingCheckWaits() !== null) return false;
+  if (!document.hidden && accountingOnline() && performance.now() - _checkSentAt < 4000 && accountingCheckWaits() !== null) return false;
   const behind = pending.some(accountingFollowable), before = behind ? accountingWaitingBefore(state) : null;
-  return (!!view || accountingOldEntriesPass(pending, state)) && pending.every(item => accountingOldEntries(item) || item.input.ordinary && item.device === syncedDeviceId
+  return pending.every(item => item.input.ordinary && item.device === syncedDeviceId
     && !['conflict', 'cancelling'].includes(item.phase) || item.input.name === 'hydrate-accounting'
     || item.phase === 'provisional-observation' || accountingFollowable(item))
     && !view?.conflict && (!behind || (before ? !before.conflict && (!!view || before.plain) : !!view));
@@ -5127,59 +4821,39 @@ async function observeOrdinaryProvisional() {
     return false;
   }
 }
-// Set with every drawing below: a Stop waits (so nothing runs for the person), and whether what waits is waiting for room.
-let _ordinaryStopShown = false, _ordinaryWaitsForRoom = false;
 function renderOrdinaryProvisional() {
+  _waitedView = null; // a press was just kept, sent or settled
   let view;
-  _shownTimer = null; // a press was just kept, sent or settled
   try { view = ordinaryProvisionalState(); }
   catch (error) {
     _ordinaryProvisionalPaused = true;
     if (!error.accountingStorageRead) window._accountingLegacyLoadError = 'ordinary-source-unreadable';
   }
   const panel = document.getElementById('ordinary-provisional');
-  _ordinaryStopShown = shownTimer().waits && !shownTimer().running;
   if (!view) {
     if (panel) { panel.hidden = true; panel.textContent = ''; }
     // TASK-065: once the provisional command settled (applied or archived), its status line no longer applies.
     const status = document.getElementById('timer-status');
-    if (status && /^(Tracking paused|Started offline|Running, saved|Saved on this device)/.test(status.textContent)) {
+    if (status && /^(Tracking paused|Started offline|Saved on this device)/.test(status.textContent)) {
       status.textContent = running ? `Pinging every ${Math.round(totalSecs / 60)} min` : 'Ready';
     }
     clearInterval(_ordinaryProvisionalTicker); _ordinaryProvisionalTicker = null; return false;
   }
   const paused = view.conflict || _ordinaryProvisionalPaused;
   const active = view.frame.running && !paused;
-  // "Timer was running" takes no answer while another change must be settled first, and it covers the buttons that settle it (review R2-3).
-  const question = _ordinaryProvisionalRecovery, overlay = document.getElementById('recovery-overlay');
-  if (question && view.conflict && overlay.style.display === 'flex') { question.waits = true; overlay.style.display = 'none'; }
-  else if (question?.waits && !view.conflict) { question.waits = false; overlay.style.display = 'flex'; }
-  const choice = view.choice; // TASK-135: only the person can end this wait
-  const words = choice ? `${active ? 'Running, saved' : 'Saved'} on this device — waiting for your choice about older time` : _ordinaryWaitsForRoom ? active ? 'Running, saved on this device — waiting for room' : 'Saved on this device — waiting for room'
-    : active && view.ended ? 'Running, saved on this device — awaiting sync' : active ? 'Started offline — awaiting sync' : 'Saved on this device — awaiting sync';
   if (panel) {
     panel.hidden = false; panel.dataset.phase = paused ? 'paused' : active ? 'running' : 'stopped';
-    panel.textContent = (paused ? 'Tracking paused — original offline time retained.' : `${words}.`)
+    panel.textContent = (paused ? 'Tracking paused — original offline time retained.' : active
+      ? 'Started offline — awaiting sync.' : 'Saved on this device — awaiting sync.')
       + '\nProvisional only. Excluded from confirmed totals, exports and Undo.'
       + (view.ended ? `\n${view.ended} ended · ${tzTime(view.command.endpoint)}`
         : `\n${({ start: 'Start', stop: 'Stop', resume: 'Resume' })[view.command.kind]} · ${view.command.task || 'Work block'} · ${tzTime(view.command.endpoint)}`)
       + view.pendingEntries.map(entry => `\n${entry.activity}: ${tzTime(entry.tsStart)} → ${tzTime(entry.ts)} · ${entry.blockIntervalMin} min pending`).join('');
   }
-  // What this end closed is confirmed as still on until it is sent: its own clock, row and button go now.
-  if (awayActive && !view.conflict) {
-    clearInterval(awayElapsedTicker); awayElapsedTicker = null;
-    const awayButton = document.getElementById('away-btn');
-    if (awayButton && awayButton.textContent !== '⊙ Away') { awayButton.textContent = '⊙ Away'; awayButton.style.borderColor = 'var(--away)'; awayButton.style.color = 'var(--away)'; }
-  }
-  if (breakActive && !view.conflict) {
-    clearInterval(breakTicker); breakTicker = null;
-    document.getElementById('break-active-row').classList.remove('show');
-    document.getElementById('main-btn').disabled = false;
-  }
   showHeroState(active ? 'active' : 'idle');
   document.getElementById('hero-task-name').textContent = view.frame.currentTask || view.frame.lastTaskForRepeat || '';
-  document.getElementById('timer-status').textContent = paused ? 'Tracking paused — original offline time retained' : words;
-  document.getElementById('activity-hero').classList.toggle('tracking', active);
+  document.getElementById('timer-status').textContent = paused ? 'Tracking paused — original offline time retained'
+    : active ? 'Started offline — awaiting sync' : 'Saved on this device — awaiting sync';
   const seconds = Math.max(0, Math.floor((Date.now() - (view.frame.taskStartTime || Date.now())) / 1000));
   document.getElementById('hero-ring-secs').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   document.getElementById('hero-elapsed').textContent = `${Math.floor(seconds / 60)}m · provisional`;
@@ -5239,7 +4913,7 @@ function ordinaryPressTarget() {
     frame.awayActive, frame.breakActive, !!frame.focus] };
 }
 // TASK-103: `answer` is the long-timer prompt's answer for a Stop past the limit ({ end, start, whole }; end null = save nothing).
-async function captureOrdinaryTimer(kind, task = null, planItemId = null, recovery = null, answer = null, byItself = false) {
+async function captureOrdinaryTimer(kind, task = null, planItemId = null, recovery = null, answer = null) {
   let pressedAt = null; // TASK-127: set when the wait ended without a reply; the press then keeps its own time
   if (!ordinaryCaptureAllowed()) {
     const now = Date.now();
@@ -5321,13 +4995,11 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
   let capturedId;
   try {
     const result = await coordinator.submit(input, { at, dependsOn: view?.operationId || null,
-      eventKey: byItself ? `auto-start:${source.device}:${at}` : null, // TASK-128: nobody pressed Start (TimerCommand.byItself)
       onCaptured(operation) { capturedId = operation.id;
         if (!TimeAckCore.same(source, accountingIdentity())) return;
         _ordinaryProvisionalPaused = false;
         _ordinaryProvisionalRecovery = null; document.getElementById('recovery-overlay').style.display = 'none';
-        if (recovery && window._timerRecoveryState === recovery) window._timerRecoveryState = null;
-        renderOrdinaryProvisional(); renderTimeAckStatus(); setTimeout(renderTodayActionStrip, 0); } });
+        renderOrdinaryProvisional(); renderTimeAckStatus(); } });
     if (!TimeAckCore.same(source, accountingIdentity())) return false;
     if (result.status === 'storage-full') showAccountingStorageFull();
     if (result.ownApplied && !ordinaryProvisionalState()) {
@@ -5385,12 +5057,11 @@ function stageAccountingObservation(name, facts, { eventKey, at = Date.now(), pr
       || (source.breakState && (!source.breakState.active || source.breakState.startedAt !== facts.startedAt))
       || (facts.automatic && (!source.timer || !source.breakState)))) return Promise.resolve(false);
     for (const field of ['entries', 'focusRedemptions', 'physicalEntries', 'serverTimer', 'serverAway', 'serverBreak']) delete frame[field];
-    const dependsOn = accountingCommandDependency(coordinator, roomCode) || predecessor, ends = WAITING_ENDS.has(name);
+    const dependsOn = accountingCommandDependency(coordinator, roomCode) || predecessor;
     return accountingOutcome(coordinator.submit({ name, observation: { facts: cloneUndoValue(facts), frame, source } },
-      { eventKey, at, dependsOn, onCaptured(...args) { onCaptured?.(...args); if (ends) showWaitingEnd(); } }), null, ends);
+      { eventKey, at, dependsOn, onCaptured }));
   } catch (error) {
     onCaptureFailure?.(error);
-    if (WAITING_ENDS.has(name)) showWaitingEnd();
     showAccountingCaptureFailure('Automatic accounting could not be captured. Tracking is paused.');
     return Promise.resolve(false);
   }
@@ -5440,14 +5111,6 @@ function prepareAccountingObservation(operation, raw, committed, history, maps =
     return prepareFocusAccountingObservation(operation, raw, before);
   }
   const after = cloneUndoValue(before);
-  // TASK-128: another device ended this break before, and the server proves that nobody has any of the time since: the work that went on here
-  // goes on with its true start. The break is that device's entry; none is written.
-  if (operation.input.name === 'break-end' && operation.replan?.reason === 'server-idle' && accountingRebaseProven(operation, raw, history)) {
-    for (const field of ['currentTask', 'currentTaskPlanItemId', 'lastTaskForRepeat', 'trackingStartedAt']) after[field] = cloneUndoValue(frame[field] ?? null);
-    for (const item of [before, after]) Object.assign(item, { running: false, _timerStateOwner: null, awayActive: false, _awayStateOwner: null, breakActive: false, _breakStateOwner: null, _breakStartedBy: null });
-    draftBreakResumed(after, facts, operation.at, operation.device); after._timerStateOwner = operation.owner;
-    return buildAccountingInput(operation.input.name, before, after, { timer: true, at: operation.at });
-  }
   let timer = false, extra = {};
   if (['automatic-log', 'recovery', 'break-end', 'ping'].includes(operation.input.name)) {
     if (!allowed('timer', source.timer)) return { status: 'conflict', reason: 'observation-timer-source-changed' };
@@ -5498,7 +5161,10 @@ function prepareAccountingObservation(operation, raw, committed, history, maps =
       if (!current) after.entries.unshift(cloneUndoValue(facts.entry));
       rememberCreatedUndo('break log', [facts.entry], [], after, operation.at);
     }
-    draftBreakResumed(after, facts, operation.at, operation.device);
+    after.breakActive = false; after._breakStateOwner = null; after._breakStartedBy = null;
+    after.totalSecs = facts.intervalMin * 60; after.remaining = after.totalSecs;
+    after.timerStartedAt = operation.at; after.timerOwnerDeviceId = operation.device; after.running = true;
+    after.taskStartTime = operation.at; after.blockStartTime = operation.at;
     timer = true;
   } else if (operation.input.name === 'scheduled-log') {
     const entry = facts.entry, basis = EntryPhysicalKeys.resolve(raw.entries || {}, entry.id);
@@ -5563,7 +5229,6 @@ function timeAckBlocks(label, waits = `${label} waits for your retained accounti
       const coordinator = accountingCoordinator();
       const operations = [...coordinator.snapshot().queue.filter(operation => !accountingHeld(operation)), ...coordinator.captures(roomCode).map(item => item.captured)];
       readOnly = !window._accountingLegacyLoadError && !accountingTransportRefused()
-        && !coordinator.failedCaptures(roomCode).some(operation => operation.input.name !== 'hydrate-accounting') // a press only this page holds
         && operations.length > 0 && operations.every(operation => operation.input.name === 'hydrate-accounting' && operation.phase === 'captured');
       // Only operations still being sent clear by themselves; every other retained state needs the status actions.
       inFlight = !accountingTransportRefused() && !coordinator.failedCaptures(roomCode).length
@@ -5572,8 +5237,7 @@ function timeAckBlocks(label, waits = `${label} waits for your retained accounti
           || operation.phase === 'unknown' && operation.reason === 'write-unconfirmed');
     } catch {}
     if (!readOnly) {
-      if (accountingFullState()) showAccountingFullRefusal(label);
-      else if (!retryUndo) showToast(waits);
+      if (!retryUndo) showToast(waits);
       else if (inFlight) showToast('Undo did not run: an earlier change is still being confirmed. Nothing was changed — try Undo again', true);
       else showToast('Undo is unavailable until your retained time is resolved. Nothing was changed');
       return true;
@@ -5802,8 +5466,7 @@ function confirmAccountingKeepServer(operation) {
 function accountingCommandActivity(operation) {
   const input = operation?.input || {};
   if (input.observation?.facts?.entry?.activity) return input.observation.facts.entry.activity;
-  if (input.ordinary?.kind === 'start' || ['takeover-timer', 'focus-start', 'focus-skip-break'].includes(input.name)) return input.after?.currentTask || null;
-  if (input.name === 'ping') return input.observation?.frame?.currentTask || null; // TASK-128: its time is offered under the name of the work, not as "Work block"
+  if (input.ordinary?.kind === 'start' || input.name === 'takeover-timer') return input.after?.currentTask || null;
   return accountingCommandEntry(operation)?.activity || input.before?.currentTask || input.after?.currentTask || null;
 }
 // The entry a command creates or changes, for display (records first; else the frames' difference).
@@ -5815,9 +5478,8 @@ function accountingCommandEntry(operation) {
   return (input.after?.entries || []).find(item => !before.has(String(item.id))) || null;
 }
 function accountingCommandLabel(operation) {
-  const named = { 'quick-save': 'Save', undo: 'Undo', 'break-end': 'End of break', recovery: operation?.input?.observation && 'Answer to "Timer was running"' }[operation?.input?.name];
+  const named = { 'quick-save': 'Save', undo: 'Undo' }[operation?.input?.name];
   if (named) return named;
-  if (accountingFocusCommand(operation)) return 'Focus';
   const kind = globalThis.TimerCommand?.kind(operation);
   if (kind) return { start: 'Start', stop: 'Stop', resume: 'Resume', takeover: 'Take over', ping: 'Ping', 'automatic-log': 'Scheduled block' }[kind] || 'Timer change';
   if (operation?.input?.observation) return 'Scheduled block';
@@ -5861,116 +5523,12 @@ function accountingDismissed(owner) {
 // Coverage as this device shows it: confirmed entries and the server timer it last heard (same rule as at send time).
 function accountingLocalCoverage() {
   return accountingCoverageRaw({ entries: Object.fromEntries((entries || []).map(entry => [`e_${entry.id}`, entry])),
-    timer: typeof _accountingRawTimer !== 'undefined' ? _accountingRawTimer : null, awayState: _accountingRawAway, breakState: _accountingRawBreak });
+    timer: typeof _accountingRawTimer !== 'undefined' ? _accountingRawTimer : null });
 }
-// ── A session begun behind a press that was not applied (TASK-128, DECISIONS #85) ───────────────
-/** Everything this device knows of its own changes: waiting, kept for review, settled. */
-function accountingRecords(owner) {
-  const coordinator = _accountingCoordinator, state = coordinator.snapshot(owner);
-  return [...state.queue, ...state.history, ...coordinator.captures(owner).map(item => item.captured).filter(item => item.phase !== 'provisional-observation')];
-}
-/** The change `id` was not applied: it is kept for review, or settled without being written. */
-function accountingNotApplied(id, state) {
-  const parent = id && [...state.queue, ...state.history].find(item => item.id === id);
-  return !!parent && (accountingHeld(parent) || ['archive-unconfirmed-start', 'superseded-command', 'keep-server'].includes(parent.resolution) && parent.phase === 'fenced-reconciled');
-}
-/** What `operation` itself began on this device, by the person's press or by itself, perhaps while it ended something else:
- *  { activity, from, energy, limit, rest }, or null. `limit`: it ends by itself then; `rest`: an Away or a break, which needs no open app. */
-function accountingBegan(operation) {
-  const { name, ordinary, before, after, observation, timer } = operation?.input || {}, at = operation?.at;
-  if (observation) {
-    const { facts, frame } = observation, activity = frame?.currentTask || frame?.lastTaskForRepeat || 'Work block';
-    if (name === 'break-end') return { activity, from: at };
-    if (name === 'focus-end-break' && facts.next) return { activity: facts.next.task || activity, from: at, limit: at + facts.next.workMin * 60000 };
-    if (name === 'automatic-log' && facts.entry) return { activity, from: facts.entry.ts }; // logged up to there, and it runs on
-    // "No, it was accidental": the session that was on still runs.
-    return name === 'recovery' && !facts.intentional && Number.isFinite(facts.session) ? { activity, from: facts.session, same: true } : null;
-  }
-  if (!after || !timer || name === 'undo' || ordinary && ordinary.kind !== 'start') return null;
-  if (after.awayActive && !before?.awayActive) return { activity: after.awayLabel || 'Away', from: after.awayStartTime, energy: AWAY_BUCKETS[after.awayLabel] || 'recovery', rest: true };
-  if (after.breakActive && !before?.breakActive) return { activity: 'Break', from: after.breakStartTs, energy: 'recovery', limit: after.breakEndsAt, rest: true };
-  if (!after.running && !after.focus || after.timerOwnerDeviceId !== operation.device || !Number.isFinite(after.taskStartTime)
-    || (before?.running || before?.focus) && after.taskStartTime <= before.taskStartTime) return null;
-  return { activity: after.currentTask || 'Work block', from: after.taskStartTime, ...(after.focus ? { limit: after.taskStartTime + after.focus.pomodoroWorkMin * 60000 } : {}) };
-}
-/** How long that ran here and no later change of this device says so itself, as [start, end]. A Stop (or another end, or the next beginning)
- *  behind it has the time as its own entry, so then `ended` is true. Else it ran until `until`, when it was put aside. After more than four
- *  hours, where the app asks about any session, only until it was last seen running (`observedAt`): `lastSeen`. `shut`: the longest
- *  time in it that the app was not open here, as [from, to]; null when nothing says so (then it cannot be promised either). */
-function accountingBeganTail(operation, records, until, observedAt = null) {
-  const { from, limit = Infinity, rest } = accountingBegan(operation), chain = new Set([operation.id]), later = [];
-  for (let grew = true; grew;) {
-    grew = false;
-    for (const item of records) if (!chain.has(item.id) && chain.has(item.dependsOn)) { chain.add(item.id); later.push(item); grew = true; }
-  }
-  const next = item => { const began = item.evidence?.automatic ? null : accountingBegan(item); return began && !began.same ? began.from : null; };
-  const end = later.filter(item => item.input.ordinary?.kind === 'stop' || next(item) !== null || !item.input.ordinary && (WAITING_ENDS.has(item.input.name)
-    || item.input.name === 'recovery' && item.input.observation?.facts.intentional)).sort((a, b) => a.at - b.at)[0];
-  if (end) return { span: [from, Math.max(from, end.input.ordinary?.endpoint ?? next(end) ?? end.at)], ended: true };
-  const ran = accountingRanUntil(operation.owner)[operation.id] || [], known = Number.isFinite(observedAt ?? ran[0]) || later.length > 0;
-  const seen = Math.max(from, operation.at, observedAt || 0, ran[0] || 0, ...later.map(item => item.at));
-  const lastSeen = !rest && known && until - from > LONG_TIMER_LIMIT_MS && until - seen > 60000, to = Math.max(from, Math.min(limit, lastSeen ? seen : until));
-  const shut = [[seen, to], [Math.max(from, ran[1] || 0), Math.min(to, ran[2] || 0)]].sort((a, b) => b[1] - b[0] - a[1] + a[0])[0];
-  return { span: [from, to], ended: false, lastSeen: lastSeen && seen < limit, shut: rest || lastSeen || shut[1] - shut[0] <= 120000 ? undefined : known ? shut : null };
-}
-/** Until when the app was open here with something running that only waits here and is not a plain Start (that has its own note, in the record):
- *  { id: [last seen, longest pause from, to] }. A note beside the record: an earlier version cannot read one there. Without it nothing is lost. */
-function accountingRanUntil(owner) {
-  try { const value = JSON.parse(localStorage.getItem(`ta3-ran-until:${owner}`) || '{}'); return value && typeof value === 'object' ? value : {}; } catch { return {}; }
-}
-function noteAccountingRan() {
-  try {
-    const me = accountingIdentity(), state = me && _accountingCoordinator?.waitingSnapshot(me.owner);
-    if (!state) return;
-    const waits = [...state.queue, ..._accountingCoordinator.captures(me.owner).map(item => item.captured)].filter(item => item.phase !== 'provisional-observation');
-    const last = waits.findLast(item => !accountingHeld(item) && item.device === me.device && !item.input.ordinary && accountingBegan(item)), now = Date.now();
-    if (!last) return;
-    const notes = accountingRanUntil(me.owner), [seen = last.at, from = 0, to = 0] = notes[last.id] || [];
-    const kept = Object.fromEntries(Object.entries(notes).filter(([id]) => waits.some(item => item.id === id)));
-    localStorage.setItem(`ta3-ran-until:${me.owner}`, JSON.stringify({ ...kept, [last.id]: [Math.max(seen, now), ...(now - seen > Math.max(120000, to - from) ? [seen, now] : [from, to])] }));
-  } catch {} // no room, or nothing readable: the offer then says that it does not know
-}
-setInterval(noteAccountingRan, 15000);
-/** Something begun before `operation`, and put aside too, is still on for `operation`: it is offered there. */
-function accountingBeganBefore(operation, state) {
-  for (let id = operation.dependsOn, hops = 0; id && hops++ < 200;) {
-    const parent = [...state.queue, ...state.history].find(item => item.id === id);
-    if (!parent || !accountingNotApplied(id, state) || TimerCommand.kind(parent) === 'stop') return false;
-    if (accountingBegan(parent)) return true;
-    id = parent.dependsOn;
-  }
-  return false;
-}
-/** What a check-in that is kept for review can tell: { activity, span }. It logs nothing and began nothing; the session ran here when it came due, since
- *  the last press (or automatic step) of this device before it. That one may still have waited then, or been put aside a moment before, while the page
- *  went on showing the session before it. So what the check-in says itself of its session is not enough. `span` is null behind a Stop, an Away or a break;
- *  not when that end never counted (a clock that was behind, "Keep server version") or the session of the check-in began after it. */
-function accountingPingTime(operation, records) {
-  const { facts, frame } = operation.input.observation, me = operation.device;
-  let from = Math.max(frame?.taskStartTime || 0, facts.session || 0) || operation.at, activity = accountingCommandActivity(operation), last = null;
-  for (const item of records) {
-    const { input, at } = item;
-    if (item.device !== me || at > operation.at || last && at < last.at || item.phase === 'coalesced' || item.resolution === 'keep-server'
-      || ['clock-behind', 'recorded-elsewhere'].includes(item.hold?.reason) || ['ping', 'hydrate-accounting', 'undo'].includes(input.name)) continue;
-    const kind = globalThis.TimerCommand?.kind(item), began = accountingBegan(item);
-    if (input.compacted || began || ['stop', 'resume', 'takeover'].includes(kind) || WAITING_ENDS.has(input.name) || input.name === 'recovery' && input.observation?.facts.intentional) {
-      last = { at, began, over: !began && !input.compacted && !['resume', 'takeover'].includes(kind) };
-    }
-  }
-  if (last && (frame?.taskStartTime || 0) > last.at) last = null;
-  if (last?.over || last?.began?.rest) return { activity, span: null };
-  if (last?.began) { from = Math.max(from, last.began.from); activity = last.began.activity; }
-  return { activity, span: operation.at > from ? [from, operation.at] : null };
-}
-/** The parts of `gap` that nothing in `taken` has. Less than a minute right beside something taken is that same session, noted a moment later. */
-function accountingGapWithout(gap, taken) {
-  return (TimerCommand.gapsIn(gap, { entries: taken.map(([tsStart, ts]) => ({ tsStart, ts: Math.min(ts, Number.MAX_SAFE_INTEGER) })) }) || [])
-    .filter(part => part[1] - part[0] >= 60000 || part[0] === gap[0] && part[1] === gap[1]);
-}
-const accountingBeganSpan = (operation, records, until, observedAt) => accountingBeganTail(operation, records, until, observedAt).span;
 // The same coverage plus confirmed entries of the command's own activity (also passive PC-time evidence): time an entry
 // of that activity already holds is never offered again as "Log this time" (no duplicate of the same work).
-function accountingCoverFor(cover, operation, activity = accountingCommandActivity(operation)) {
+function accountingCoverFor(cover, operation) {
+  const activity = accountingCommandActivity(operation);
   if (!activity) return cover;
   const same = (entries || []).filter(entry => entry && !entry.deleted && !entry.missed && entry.activity === activity);
   return same.length ? { ...cover, entries: { ...cover.entries, ...Object.fromEntries(same.map(entry => [`e_${entry.id}`, entry])) } } : cover;
@@ -5984,52 +5542,22 @@ function accountingGapsNow(span, cover = accountingLocalCoverage()) {
 // shown now, so a stale action is never offered for time already covered. Any item with loggable time stays until the
 // owner acts (Log this time / Archive / Don't log): no date filter, and it survives reload and history compaction
 // (held commands stay in the queue; superseded records carry a resolution and are never compacted).
-// `without`: as if that item were not there.
-function accountingReviewItems(without = null) {
+function accountingReviewItems() {
   const me = accountingIdentity(), coordinator = _accountingCoordinator;
   if (!me || !coordinator) return [];
   const state = coordinator.snapshot(), dismissed = new Set(accountingDismissed(me.owner)), items = [];
   const cover = accountingLocalCoverage();
-  const focusEntry = operation => accountingFocusCommand(operation) && operation.input.observation?.facts?.entry;
-  const heldSpan = operation => operation.hold.span || (entry => entry && [entry.tsStart, entry.ts])(accountingCommandEntry(operation) || focusEntry(operation));
-  // TASK-127/128: a Start, Resume or check-in with the Stop of its session kept further on: that Stop offers the same time, with the name of the
-  // task, so it is listed once.
-  const inStop = (operation, span) => {
-    const kind = globalThis.TimerCommand?.kind;
-    if (!span || !['start', 'resume', 'ping'].includes(kind?.(operation))) return false;
-    for (let id = operation.id, hops = 0, next; hops++ < 200 && (next = state.queue.find(item => item.dependsOn === id) || state.history.find(item => item.dependsOn === id)); id = next.id) {
-      if (kind(next) === 'stop') return accountingHeld(next) && (stop => !!stop && stop[0] <= span[0] && stop[1] >= span[1])(heldSpan(next));
-      if (!['start', 'resume', 'ping'].includes(kind(next))) return false;
-    }
-    return false;
-  };
-  const pings = [];
-  let records = null;
   for (const operation of state.queue) {
     // This browser's own envelope for this account: still shown after a device-id change (never for another account).
-    if (!accountingHeld(operation) || operation.uid !== me.uid || operation.owner !== me.owner || operation.id === without) continue;
-    if (operation.input.name === 'ping') { pings.push(operation); continue; }
-    // TASK-128: a session begun here behind a press that another device overtook. Its own time is offered, beside the entry of the change, if any.
-    const began = accountingBegan(operation);
-    if (began?.same && accountingBeganBefore(operation, state)) continue;
-    if (began) {
-      const tail = accountingBeganTail(operation, records ||= [...state.queue, ...state.history], operation.hold.classifiedAt, state.provisionalObserved?.[operation.id]);
-      const parts = [], entries = (operation.input.records || []).filter(item => item.store === 'entries' && item.after && !item.after.deleted).map(item => item.after)
-        .concat(operation.input.name === 'automatic-log' ? operation.input.observation.facts.entry : []);
-      for (const entry of entries) parts.push(...accountingGapsNow([entry.tsStart, entry.ts], accountingCoverFor(cover, operation, entry.activity)).map(gap => [entry.activity, gap, entry.energy]));
-      if (!tail.ended) parts.push(...accountingGapsNow(tail.span, accountingCoverFor(cover, operation, began.activity)).map(gap => [began.activity, gap, began.energy]));
-      items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: began.activity, span: tail.span, began: true, byItself: TimerCommand.byItself(operation) || operation.input.name === 'focus-end-break', ended: tail.ended, lastSeen: !!tail.lastSeen, shut: tail.shut,
-        gaps: parts.map(([, gap]) => gap), names: parts.map(([name]) => name), energies: parts.map(([, , energy]) => energy || null), loggable: parts.length > 0, why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
-      continue;
-    }
-    const span = heldSpan(operation);
-    const gaps = inStop(operation, span) ? [] : accountingGapsNow(span, accountingCoverFor(cover, operation));
+    if (!accountingHeld(operation) || operation.uid !== me.uid || operation.owner !== me.owner) continue;
+    const span = operation.hold.span || (entry => entry && [entry.tsStart, entry.ts])(accountingCommandEntry(operation));
+    const gaps = accountingGapsNow(span, accountingCoverFor(cover, operation));
     items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
-      span, gaps, loggable: gaps.length > 0, pauseOnly: operation.input.name === 'focus-end-break', why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
+      span, gaps, loggable: gaps.length > 0, why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
   }
   const recent = Date.now() - 7 * 86400000;
   for (const operation of state.history) {
-    if (operation.uid !== me.uid || dismissed.has(operation.id) || operation.id === without) continue;
+    if (operation.uid !== me.uid || dismissed.has(operation.id)) continue;
     if (operation.audit?.kind === 'concurrent-coverage') {
       items.push({ id: operation.id, kind: 'audit', held: false, label: accountingCommandLabel(operation), activity: operation.audit.overlaps[0]?.activity || null,
         overlaps: operation.audit.overlaps, span: [operation.audit.overlaps[0]?.tsStart, operation.audit.overlaps[0]?.ts], gaps: [], loggable: false });
@@ -6059,37 +5587,14 @@ function accountingReviewItems(without = null) {
     if (!evidence?.automatic || !['archive-unconfirmed-start', 'superseded-command'].includes(operation.resolution)) continue;
     const classification = evidence.classification || {}, span = classification.span || null;
     // Only a timer press observed time; a scheduled block's slot or an observation is a plan, not time to log.
-    const observedTime = ['start', 'stop', 'resume', 'takeover'].includes(globalThis.TimerCommand?.kind(operation)) || accountingFocusCommand(operation);
-    const gaps = observedTime && !inStop(operation, span) ? accountingGapsNow(span, accountingCoverFor(cover, operation)) : [];
-    if (operation.input.name === 'ping' && classification.reason !== 'held-clock-ping') continue; // it had no time of its own: nothing to tell
+    const observedTime = ['start', 'stop', 'resume', 'takeover'].includes(globalThis.TimerCommand?.kind(operation));
+    const gaps = observedTime ? accountingGapsNow(span, accountingCoverFor(cover, operation)) : [];
     if (!gaps.length && !(operation.at >= recent)) continue; // an informational notice ages out; loggable time never does
     items.push({ id: operation.id, kind: 'notice', held: false, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
       at: operation.at, observedMs: Number.isFinite(evidence.provisionalObservedAt) ? evidence.provisionalObservedAt - operation.at : null,
       reason: classification.reason, span, gaps, loggable: gaps.length > 0, serverTimer: classification.serverTimer || null });
   }
-  if (!pings.length) return items;
-  // TASK-128: a check-in is a line of its own only for minutes that no other change of this device has: none that is listed, and none that still waits.
-  records = accountingRecords(me.owner);
-  const taken = items.flatMap(item => item.gaps);
-  for (const item of records) if (!accountingHeld(item) && !['local-applied', 'fenced-reconciled', 'coalesced'].includes(item.phase)) {
-    const began = accountingBegan(item), entry = item.input.observation?.facts?.entry;
-    if (began) taken.push([began.from, began.limit || Infinity]);
-    for (const row of [...(item.input.records || []).filter(record => record.store === 'entries').map(record => record.after), entry]) if (row && !row.deleted) taken.push([row.tsStart, row.ts]);
-  }
-  for (const operation of pings.sort((a, b) => b.at - a.at)) {
-    const { activity, span } = accountingPingTime(operation, records);
-    const gaps = accountingGapsNow(span, accountingCoverFor(cover, operation, activity)).flatMap(gap => accountingGapWithout(gap, taken));
-    if (!gaps.length) continue;
-    taken.push(...gaps);
-    items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity, span, gaps, loggable: true, checkIn: true,
-      why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
-  }
   return items;
-}
-/** Before the item `id` is put away: the check-ins that are not listed only because it has their minutes go with it, or they would offer them again. */
-async function archivePingsWith(id) {
-  const shown = new Set(accountingReviewItems().map(item => item.id));
-  for (const item of accountingReviewItems(id)) if (item.checkIn && !shown.has(item.id)) await accountingCoordinator()?.resolveHeld(item.id, 'archived-by-user');
 }
 // TASK-073: the block of a scheduled-log command settled by "Keep server version" after its permanent fence, when the
 // server this device last heard holds no record of that occurrence (not even a deleted one): its write never arrived and
@@ -6104,7 +5609,7 @@ function accountingAbandonedScheduledBlock(operation) {
   return EntryPhysicalKeys.resolve(_accountingRawEntries || {}, entry.id).status === 'absent'
     && !scheduledSlotConfirmedCovered(entry) ? entry : null;
 }
-const accountingGapsText = (gaps, names = []) => gaps.map((gap, index) => (new Set(names).size > 1 ? `${names[index]} ` : '') + accountingSpanText(gap)).join(', ');
+const accountingGapsText = gaps => gaps.map(accountingSpanText).join(', ');
 function renderAccountingReview() {
   const anchor = document.getElementById('time-ack-status');
   if (!anchor) return;
@@ -6129,13 +5634,8 @@ function renderAccountingReview() {
     row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center';
     const text = document.createElement('span');
     const name = item.activity ? ` · ${item.activity}` : '';
-    const open = item.loggable ? ` Not covered by any session: ${accountingGapsText(item.gaps, item.names)}.` : '';
-    if (item.began && !item.ended) text.textContent = `${item.activity} · ${accountingSpanText(item.span)} ${item.byItself ? 'began by itself on this device, not by a press, and is not running now' : 'is no longer running'}: ${item.why}. `
-      + (item.lastSeen ? `It was last seen running at ${_accountingReviewClock(item.span[1])}. ` : '')
-      + (item.loggable && item.shut !== undefined ? `${item.shut ? `The app was not open here from ${_accountingReviewClock(item.shut[0])} to ${_accountingReviewClock(item.shut[1])}` : 'This device cannot tell whether the app was open all that time'}, so check before you log it. ` : item.loggable && item.byItself ? 'Log it only if you did work then. ' : '') + (item.loggable ? `It is not logged yet.${open}` : 'Another session covers this time. Kept for review.');
-    else if (item.pauseOnly && !item.loggable) text.textContent = 'The end of a Focus pause was not needed: that Focus had already changed on another device. No work time is missing, so you can archive this line.';
-    else if (item.checkIn) text.textContent = `${item.activity} · ${accountingSpanText(item.span)} was still running here at its check-in: ${item.why}. It is not logged yet.${open}`;
-    else if (item.kind === 'held') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span) || 'time not known'} — not applied: ${item.why}. Kept for review.${open}`;
+    const open = item.loggable ? ` Not covered by any session: ${accountingGapsText(item.gaps)}.` : '';
+    if (item.kind === 'held') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span) || 'time not known'} — not applied: ${item.why}. Kept for review.${open}`;
     else if (item.reason === 'scheduled-not-logged') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was not logged: you kept the saved version, which does not have it. A copy is backed up on this device and not counted.${open}`;
     else if (item.kind === 'kept-server') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} — you kept the saved version. This change is backed up on this device and not counted.${open}`;
     else if (item.kind === 'audit') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was saved, but another device logged overlapping time at the same moment. Check these entries.`;
@@ -6143,9 +5643,7 @@ function renderAccountingReview() {
     else if (item.reason === 'held-session-ended') text.textContent = `${item.label}${name} was pressed while this device's clock was behind. The session was stopped later, so this copy was backed up on this device and not used.`;
     else if (item.reason === 'held-clock-ping') text.textContent = `${item.label} was skipped because this device's clock was behind. Nothing was logged; a copy was backed up on this device.`;
     else if (item.reason === 'unclassified-covered') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was already logged, so this copy was backed up on this device and not logged again.`;
-    else if (item.reason === 'kept-span-covered') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was already logged, so it was not logged again.`;
     else if (item.reason === 'already-logged-by-another-device') text.textContent = `${item.label}${name} · already logged by another device; this copy was archived.`;
-    else if (item.reason === 'answered-before') text.textContent = '"Timer was running" was answered twice. Your first answer counts: the session ended when the app was closed.';
     else if (item.reason === 'break-already-ended') text.textContent = 'This Break already ended on another device. No time was added twice.';
     else {
       const other = item.serverTimer?.running && item.serverTimer.lastTask ? `another device was tracking “${item.serverTimer.lastTask}”` : 'another device changed the timer first';
@@ -6154,8 +5652,8 @@ function renderAccountingReview() {
     }
     row.append(text);
     if (item.loggable) row.append(accountingReviewButton('Log this time', 'Confirm log', () => logAccountingKept(item), `log:${item.id}`));
-    if (item.held) row.append(accountingReviewButton('Archive', 'Confirm archive', async () => { await archivePingsWith(item.id); return resolveAccountingHeld(item.id, 'archived-by-user'); }, `archive:${item.id}`));
-    else if (item.loggable) row.append(accountingReviewButton("Don't log", "Confirm don't log", async () => { await archivePingsWith(item.id); dismissAccountingNotice(item.id); }, `skip:${item.id}`));
+    if (item.held) row.append(accountingReviewButton('Archive', 'Confirm archive', () => resolveAccountingHeld(item.id, 'archived-by-user'), `archive:${item.id}`));
+    else if (item.loggable) row.append(accountingReviewButton("Don't log", "Confirm don't log", () => dismissAccountingNotice(item.id), `skip:${item.id}`));
     else row.append(accountingReviewButton('Dismiss', null, () => dismissAccountingNotice(item.id), `dismiss:${item.id}`));
     el.append(row);
   }
@@ -6197,20 +5695,17 @@ async function resolveAccountingHeld(id, disposition) {
 // meanwhile is never written twice, and a concurrent peer write is detected after the ACK (auditAccountingWrite).
 async function logAccountingKept(item) {
   const current = accountingReviewItems().find(other => other.id === item.id) || null;
-  // TASK-128: another tab may have logged it a moment ago. This page then has the entry from the server, but its list is not drawn from it yet.
-  const heard = accountingCoverageRaw({ entries: _accountingRawEntries || {} });
-  const parts = (current?.gaps || []).flatMap((gap, index) => accountingGapsNow(gap, heard).map(part => [part, index])), gaps = parts.map(([part]) => part);
+  const gaps = current?.gaps || [];
   if (!gaps.length) {
-    // TASK-128: put away a moment ago (here or in another tab) is not the same as covered.
-    showToast(current ? 'That time is already covered by tracked work; nothing was logged.' : 'This is no longer in the list, so nothing was logged.');
+    showToast('That time is already covered by tracked work; nothing was logged.');
     if (item.held) await resolveAccountingHeld(item.id, 'logged-by-user');
     return false;
   }
-  const named = index => canonicalizeActivityInput(current.names?.[parts[index][1]] || item.activity || 'Work block');
+  const activity = canonicalizeActivityInput(item.activity || 'Work block');
   // release-rc2 (073 review SF-2): the last entry of this activity wins (the owner's latest labelling); with none, a
   // scheduled block keeps its own (the template's) energy; `deep` only when neither is known.
   const ownEnergy = typeof item.energy === 'string' && item.energy.trim() ? item.energy : null;
-  const energyOf = activity => entries.find(entry => !entry.missed && !entry.deleted && !entry.break && entry.activity === activity && entry.energy)?.energy || ownEnergy || 'deep';
+  const energy = entries.find(entry => !entry.missed && !entry.deleted && !entry.break && entry.activity === activity && entry.energy)?.energy || ownEnergy || 'deep';
   // TASK-079 (rc2 review N-1): the id is the gap's end, so two devices logging the same gap build the same id (one
   // lands, the other settles as covered). When that id is already held, here or on the server this device last heard
   // (the slot's earlier entry, since trimmed or deleted), the nearest free id just below it is used: the same on every
@@ -6223,7 +5718,6 @@ async function logAccountingKept(item) {
   const ids = gaps.map(([, tsEnd]) => freeId(tsEnd));
   if (ids.some(id => id == null)) { showToast('Not logged: that time could not be given its own entry. Log it from the timeline instead.'); return false; }
   const logged = gaps.map(([tsStart, tsEnd], index) => {
-    const activity = named(index), energy = current.energies?.[parts[index][1]] || energyOf(activity);
     const entry = { id: ids[index], ts: tsEnd, tsStart, blockIntervalMin: Math.max(1, Math.round((tsEnd - tsStart) / 60000)),
       date: toDateKey(new Date(tsEnd)), activity, energy, onPlan: energy !== 'distraction' && energy !== 'waste', retro: true, updatedAt: Date.now() };
     entry.category = getBucket(entry); entry.originalLabel = entry.energy || null;
@@ -6253,12 +5747,7 @@ function renderTimeAckStatus(override = null) {
   if (typeof renderFocusRecoveryStatus === 'function') renderFocusRecoveryStatus();
   const el = document.getElementById('time-ack-status');
   if (!el) return;
-  const pending = !override && (accountingHasPending() || phoneUsageHasRequest());
-  const full = pending ? accountingFullState() : null;
-  if (_ordinaryWaitsForRoom !== !!full) { _ordinaryWaitsForRoom = !!full; renderOrdinaryProvisional(); }
-  el.classList.toggle('is-room', !!full);
-  if (!full) _roomDetails = false;
-  if (pending) {
+  if (!override && (accountingHasPending() || phoneUsageHasRequest())) {
     if (!_timeAckRecheck) _timeAckRecheck = setInterval(timeAckReconcile, 30000);
     el.hidden = false; el.dataset.phase = 'unconfirmed'; el.textContent = '';
     const text = document.createElement('span');
@@ -6267,15 +5756,14 @@ function renderTimeAckStatus(override = null) {
     let legacy = false;
     try { legacy = [..._accountingCoordinator.snapshot().queue, ..._accountingCoordinator.captures(roomCode).map(item => item.captured)]
       .some(operation => operation.input.name.startsWith('legacy-')); } catch {}
-    text.textContent = pageHeld ? full ? accountingFullText(full) : pageHeldAccountingText(pageHeld)
+    text.textContent = pageHeld ? pageHeldAccountingText(pageHeld)
       : window._accountingLegacyLoadError
       ? _accountingLegacyCaptureJobs.get(roomCode)?.length
         ? 'Legacy time could not be stored. Its original record is held in this page; logging is paused until storage recovers.'
         : 'Stored time on this device could not be confirmed. Its original data is retained; logging is paused.'
-      : legacy && !full ? 'Legacy time needs recovery review. Its original record is retained unchanged; this version does not resend legacy writes.'
+      : legacy ? 'Legacy time needs recovery review. Its original record is retained unchanged; this version does not resend legacy writes.'
       : focusPaused ? 'Focus could not be stored. Its original event is held in this page; logging waits for recovery. Use Check now to retry.'
       : accountingTransportRefused() ? 'This version is waiting for its accounting safeguards. Your original time is retained on this device and nothing new is being sent.'
-      : full ? accountingFullText(full)
       : !accountingHasPending() && phoneUsageHasRequest() ? 'Phone usage has a retained query. Its original range waits for recovery; other logging remains available. Use Check now to retry.'
       : accountingSaving() ? 'Saving…'
       : accountingBackupFailed() ? ACCOUNTING_BACKUP_UNAVAILABLE_TEXT
@@ -6287,10 +5775,7 @@ function renderTimeAckStatus(override = null) {
     keep.type = 'button'; keep.className = 'btn sm ghost'; keep.textContent = 'Keep server version';
     let armed = false, keepHead = null;
     try { keepHead = _accountingCoordinator?.snapshot().queue[0]?.id ?? null; } catch { keepHead = null; }
-    // A change that only waits for room is not a disagreement with the server: discarding it is not offered.
-    let onlyWaits = false;
-    try { onlyWaits = !!full && _accountingCoordinator.snapshot().queue[0]?.phase === 'captured'; } catch { /* as before */ }
-    const keepMode = !onlyWaits && accountingKeepServerOffered();
+    const keepMode = accountingKeepServerOffered();
     keep.onclick = async () => {
       if (keepMode === 'backed-up') {
         let head = null;
@@ -6302,17 +5787,6 @@ function renderTimeAckStatus(override = null) {
       keep.disabled = true; timeAckUserAction('keep-server', keepHead);
     };
     el.append(text, check);
-    // The list of what waits can fill a small phone: beside the full-device message it opens on request.
-    if (full && document.getElementById('ordinary-provisional')?.hidden === false) {
-      const details = document.createElement('button');
-      details.type = 'button'; details.className = 'btn sm ghost'; details.textContent = _roomDetails ? 'Hide' : 'Show';
-      details.setAttribute('aria-label', `${details.textContent} changes that wait`);
-      details.setAttribute('aria-expanded', String(_roomDetails)); details.setAttribute('aria-controls', 'ordinary-provisional');
-      details.onclick = () => { _roomDetails = !_roomDetails; renderTimeAckStatus(); el.querySelector('[aria-expanded]')?.focus({ preventScroll: true });
-        document.getElementById(_roomDetails ? 'ordinary-provisional' : 'time-ack-status').scrollIntoView({ block: 'nearest', behavior: 'instant' }); };
-      el.append(details);
-    }
-    el.classList.toggle('is-open', _roomDetails);
     let hasCommand = false;
     try { hasCommand = !focusPaused && (_accountingCoordinator?.snapshot().queue.length
       || accountingCapturedCommands(_accountingCoordinator, roomCode).length); } catch { /* keep recovery visible when storage cannot be read */ }
@@ -6357,16 +5831,6 @@ function renderTimeAckStatus(override = null) {
   if (recheck && !_timeAckRecheck) _timeAckRecheck = setInterval(timeAckReconcile, 30000);
   if (!recheck && _timeAckRecheck) { clearInterval(_timeAckRecheck); _timeAckRecheck = null; }
   el.textContent = '';
-  const notice = op ? null : roomNoticeWanted();
-  if (notice) {
-    el.hidden = false; el.dataset.phase = `room-${notice}`; el.classList.add('is-room');
-    const text = document.createElement('span'), ok = document.createElement('button');
-    text.textContent = notice === 'low' ? `Storage on this device is almost full. ${accountingAllSent() ? 'Your time' : 'New time'} is still saved and sent.`
-      : `Storage on this device is full. ${accountingSentText()}New time is saved here, but not sent until there is room.`;
-    ok.type = 'button'; ok.className = 'btn sm ghost'; ok.textContent = 'OK'; ok.onclick = () => dismissRoomNotice(notice);
-    el.append(text, ok);
-    return;
-  }
   if (!op) { el.hidden = true; el.removeAttribute('data-phase'); return; }
   el.hidden = false;
   el.dataset.phase = op.phase;
@@ -6384,11 +5848,6 @@ function renderTimeAckStatus(override = null) {
   button('Check now', 'check');
 }
 
-// Another tab kept, sent or settled something: what this one shows of it (an end, how many changes wait) follows, once for a burst.
-let _redrawWaiting = null;
-function redrawWaitingSoon() {
-  _redrawWaiting ||= setTimeout(() => { _redrawWaiting = null; if (accountingIdentity()) showWaitingEnd(); }, 300);
-}
 window.addEventListener('storage', event => {
   const owner = accountingIdentity()?.owner;
   if (!owner || !event.key) return;
@@ -6407,8 +5866,8 @@ window.addEventListener('storage', event => {
       }
       // Queue phases/attempt counts are progress, not a request for another send. Otherwise two
       // offline tabs would trigger each other's exact retry indefinitely through storage events.
-      if (!state.committed || state.committed.generation <= (_accountingAppliedGenerations.get(owner) ?? -1)) { redrawWaitingSoon(); return; }
-    } else { redrawWaitingSoon(); if (event.newValue == null) return; }
+      if (!state.committed || state.committed.generation <= (_accountingAppliedGenerations.get(owner) ?? -1)) return;
+    } else if (event.newValue == null) return;
     // Materialize the shared receipt under the account lock; do not create a new hydration echo.
     const coordinator = accountingCoordinator();
     coordinator.drain().catch(error => console.warn('[accounting] shared receipt retained', error.message));
@@ -6477,7 +5936,7 @@ function updateRing() {
 
   // Tracking glow class
   const hero = document.getElementById('activity-hero');
-  if (hero) hero.classList.toggle('tracking', running && !_ordinaryStopShown);
+  if (hero) hero.classList.toggle('tracking', running);
 
   // Legacy compat
   const cdEl = document.getElementById('countdown');
@@ -6489,9 +5948,8 @@ function updateRing() {
 }
 
 async function toggleTimer() {
-  const now = shownTimer();
-  if (now.waits && now.running) return stopAndLog();
-  if (!now.running) {
+  if (ordinaryProvisionalState()?.frame.running) return stopAndLog();
+  if (!running) {
     if (!intention.trim()) {
       showToast('Set your focus first');
       return;
@@ -6545,7 +6003,7 @@ async function confirmPreCommit() {
 function updateTimerTaskLabel() {
   const el = document.getElementById('timer-current-task');
   if (!el) return;
-  if (currentTask && running && !_ordinaryStopShown) {
+  if (currentTask && running) {
     el.textContent = currentTask;
     el.style.display = 'block';
   } else {
@@ -6557,10 +6015,10 @@ function updateTimerTaskLabel() {
 // (windows-hud-bridge.js). Null unless THIS device owns a running, account-owned,
 // non-Focus timer. Never mutates state; the bridge also polls it once a second.
 function getHudTrackingFields() {
-  if (!running || _ordinaryStopShown || !currentTask || !Number.isFinite(taskStartTime) || taskStartTime <= 0) return null;
+  if (!running || !currentTask || !Number.isFinite(taskStartTime) || taskStartTime <= 0) return null;
   if (typeof pomodoroPhase !== 'undefined' && pomodoroPhase !== 'idle') return null;
   if (syncedFocusTimer && syncedFocusTimer.running) return null;
-  if (breakActive || awayActive) return null; // also while their end waits: the companion shows only what is confirmed
+  if (breakActive || awayActive) return null;
   if (!timerOwnerDeviceId || timerOwnerDeviceId !== syncedDeviceId) return null;
   if (typeof timerStateOwnedByCurrentAccount !== 'function' || !timerStateOwnedByCurrentAccount()) return null;
   return { title: currentTask, startedAt: longTimerShownStart() };
@@ -6590,11 +6048,11 @@ function draftStartedTimer(draft, task, planItemId, intervalMin, at) {
   draft.intervalMin = intervalMin;
 }
 
-async function _startTimer(task, planItemId = null, byItself = false) {
+async function _startTimer(task, planItemId = null) {
   if (window._accountingLegacyLoadError) { timeAckBlocks('Starting'); return false; }
   if (ordinaryProvisionalState() || !running && !awayActive && !breakActive) {
     if (!accountingIdentity()) { showToast('Sign in before starting a timer'); return false; }
-    return captureOrdinaryTimer('start', task, planItemId, null, null, byItself);
+    return captureOrdinaryTimer('start', task, planItemId);
   }
   if (timeAckBlocks('Starting')) return false;
   if (!accountingIdentity()) {
@@ -6721,13 +6179,13 @@ function showStoppedTimerRuntime() {
 }
 
 async function resetTimer() {
-  if (accountingEndBlocks('Stopping')) return false;
+  if (timeAckBlocks('Stopping')) return false;
   const ownerRoom = timerStateOwnerRoom();
   const breakOwner = breakStateOwnerRoom();
   if (breakActive && (!ownerRoom || breakOwner !== ownerRoom || !breakStateOwnedByCurrentAccount())) return false;
   const intervalMin = parseInt(document.getElementById('interval-input').value)||30;
   const accepted = await stageAccountingChange('reset-timer', draft => draftStoppedTimer(draft, intervalMin),
-    { timer: true, follows: true, extra: { stopped: true, lastTask: null, ownerRoom: ownerRoom || roomCode } });
+    { timer: true, extra: { stopped: true, lastTask: null, ownerRoom: ownerRoom || roomCode } });
   if (!accepted) return false;
   _stopHeartbeat(ownerRoom);
   showStoppedTimerRuntime();
@@ -6746,7 +6204,7 @@ async function stopAndLog() {
   if (!remoteStop && (ordinaryProvisionalState() || running && !awayActive && !breakActive && !captureAccountingFrame().focus)) {
     return captureOrdinaryTimer('stop');
   }
-  if (!(remoteStop && accountingRemoteStopWaits()) && timeAckBlocks('Stopping')) return false;
+  if (timeAckBlocks('Stopping')) return false;
   if (remoteStop) return stopRemoteSession();
   if (running && !timerStateOwnedByCurrentAccount()) {
     detachTimerAwayRuntime(timerStateOwnerRoom()); return false;
@@ -6824,7 +6282,7 @@ async function stopRemoteSession() {
     draft.lastUndoAction = { type: 'created', label: 'log', entryIds: [entry.id], redemptionIds: [], createdAt: at };
     }
     draftStoppedTimer(draft, intervalMin);
-  }, { timer: true, extra: { stopped: true, lastTask: null, ownerRoom }, at, follows: accountingRemoteStopWaits(),
+  }, { timer: true, extra: { stopped: true, lastTask: null, ownerRoom }, at,
     // v 2 = stop without an entry. A build that does not know it holds it for review instead of logging the span.
     inputExtra: { remoteStop: { v: nothing ? 2 : 1, endpoint: tsEnd, session, entry: template,
       ...(nothing ? { discard: true } : answer ? { entryId: at } : {}) } } });
@@ -6902,8 +6360,8 @@ async function switchTaskMidBlock() {
 // BREAK TRACKING
 // ══════════════════════════════════════════════════════
 function openBreakModal() {
-  if (!shownTimer().running && !shownTimer().pause) { showToast('Start the timer first'); return; }
-  if (shownTimer().pause) { showToast('Break already in progress'); return; }
+  if (!running && !breakActive) { showToast('Start the timer first'); return; }
+  if (breakActive) { showToast('Break already in progress'); return; }
   document.getElementById('break-custom').value = '';
   document.getElementById('break-overlay').classList.add('open');
 }
@@ -6952,10 +6410,6 @@ async function endBreak(expiryRoom) {
   // The End early controls pass no argument, even when the press beats a delayed ticker.
   const automatic = expiryRoom !== undefined;
   if (automatic && _breakStartedBy !== syncedDeviceId) return false;
-  if (breakActive && !shownTimer().pause) { // its end waits here already
-    showWaitingEnd(); if (!automatic) showToast(accountingEndedText('Your break', true));
-    return false;
-  }
   const ownerRoom = automatic ? expiryRoom : breakStateOwnerRoom();
   if (!breakActive || !breakStateOwnedByCurrentAccount() || ownerRoom !== breakStateOwnerRoom()
     || ownerRoom !== timerStateOwnerRoom() || accountingPendingStop()) return false;
@@ -6985,15 +6439,7 @@ async function endBreak(expiryRoom) {
   } finally {
     if (endBreak.pending === eventKey) endBreak.pending = null;
   }
-  if (!accepted) {
-    if (automatic && breakActive && !shownTimer().pause) playAlert(1, 0); // over, and kept here until it can be sent
-    if (!automatic && breakActive && shownTimer().endHeld) { // only this page has it; the try just made may have freed room for it
-      await _accountingCoordinator?.drain().catch(() => {});
-      const { endHeld, ended } = shownTimer();
-      if (endHeld) showToast(accountingFullRefusalText('Ending a break')); else if (ended) showToast(accountingEndedText(ended));
-    }
-    return false;
-  }
+  if (!accepted) return false;
   clearInterval(breakTicker); breakTicker = null;
   document.getElementById('break-active-row').classList.remove('show');
   document.getElementById('hero-active').style.display = 'block';
@@ -7030,30 +6476,8 @@ function draftPing(draft, at, quiet) {
   draft.blockStartTime = at;
 }
 
-// The check-in sounds once when it is due and once per interval after that, however often it is tried.
-let _pingSounded = null;
-function soundPing(dueAt, quiet) {
-  const key = `${roomCode}:${dueAt}`, round = Math.floor(Math.max(0, Date.now() - dueAt) / Math.max(60_000, totalSecs * 1000));
-  if (_pingSounded?.key === key && _pingSounded.round >= round) return;
-  _pingSounded = { key, round };
-  if (!quiet) playAlert(2, 400);
-}
-/** The live connection of this account is up, as the database SDK says (navigator.onLine is also true on a network that never answers). */
-function accountingOnline() { return _timeAckOnline?.room === roomCode && _timeAckOnline.online; }
-// With no room for one more command (TASK-120) or no connection (TASK-127) the check-in only sounds and is not recorded: waiting, it would
-// come between the person and their Stop. A ping logs nothing; the session keeps its start, so the next Stop logs all of it. Room is asked
-// for again at most every 30 seconds, and the check-in is made as soon as the connection is back.
-let _pingStoodBack = null, _pingAsked = null;
-// When this page first sent the check-in that is due, or an answer to "Timer was running", on the clock that no one can set.
-let _checkSentAt = -Infinity;
-function accountingPingFits(dueAt, quiet) {
-  const now = Date.now(), key = `${roomCode}:${dueAt}`, online = accountingOnline(), last = _pingStoodBack;
-  if (last?.key === key && last.online === online && now >= last.at && now - last.at < 30_000) return false;
-  if (online && accountingHasRoom()) { _pingStoodBack = null; return true; }
-  soundPing(dueAt, quiet);
-  _pingStoodBack = { key, online, at: now };
-  return false;
-}
+// TASK-127: when this page first sent the check-in that is due, or an answer to "Timer was running", on the clock that no one can set.
+let _checkSentAt = -Infinity, _pingAsked = null;
 async function doPing() {
   if (breakActive || accountingPendingStop()) return false;
   if (timerOwnerDeviceId !== syncedDeviceId) return false;
@@ -7062,17 +6486,15 @@ async function doPing() {
   // moves the block start back. The next due ping fires once the clock has passed it.
   if (accountingClockBehindAt()) return false;
   const quiet = isInQuietHours(), dueAt = timerStartedAt + totalSecs * 1000;
-  if (!accountingPingFits(dueAt, quiet)) return false;
   const eventKey = `ping:${timerOwnerDeviceId}:${trackingStartedAt || taskStartTime}:${dueAt}`;
-  if (_pingAsked === eventKey) soundPing(dueAt, quiet); // sent a second ago and not answered: the reminder does not wait for that
-  else _checkSentAt = performance.now();
+  if (_pingAsked !== eventKey) _checkSentAt = performance.now();
   _pingAsked = eventKey;
   const accepted = await stageAccountingObservation('ping', { quiet, session: trackingStartedAt || taskStartTime }, { eventKey });
   if (!accepted) return false;
   updateRing();
   if (!quiet) {
     if (document.hidden) { swDeliverPing(dueAt); swSchedulePing(); } else swCancelPing();
-    soundPing(dueAt, quiet); document.title = 'ChronaSense';
+    playAlert(2, 400); document.title = 'ChronaSense';
   }
   return true;
 }
@@ -7145,7 +6567,6 @@ async function autoLogBlock(activity, energy, tsStart, tsEnd, planItemId = null)
   if (accountingPendingStop()) return false;
   if (!running || !timerStateOwnedByCurrentAccount() || timerOwnerDeviceId !== syncedDeviceId) return false;
   if (Math.round((tsEnd - tsStart) / 60000) < 1) return false;
-  if (!accountingHasRoom() || !accountingOnline()) return false; // TASK-120, TASK-127: the session keeps its start; the next Stop logs this time too
   const entry = draftAutoLogBlock({ entries: [] }, activity, energy, tsStart, tsEnd, planItemId);
   const accepted = await stageAccountingObservation('automatic-log', { entry,
     session: trackingStartedAt || taskStartTime },
@@ -7566,16 +6987,7 @@ function showRecoveryModal(s = window._timerRecoveryState) {
   el.style.display = 'flex';
 }
 
-// One question, one answer: a second press (or the other button) while the first is being kept does nothing.
-let _recoveryAnswered = null;
 async function handleRecovery(intentional) {
-  const question = _ordinaryProvisionalRecovery || window._timerRecoveryState;
-  if (!question || question === _recoveryAnswered) return false;
-  _recoveryAnswered = question;
-  try { return await answerRecovery(intentional); }
-  finally { if (_recoveryAnswered === question) _recoveryAnswered = null; } // still open (the long-timer prompt was cancelled): ask again
-}
-async function answerRecovery(intentional) {
   if (_ordinaryProvisionalRecovery) {
     const view = ordinaryProvisionalState(), recovery = _ordinaryProvisionalRecovery;
     if (!view || view.operationId !== recovery.operationId || view.conflict) return false;
@@ -7587,16 +6999,6 @@ async function answerRecovery(intentional) {
   // TASK-103: [start, close] past the limit is a Stop that asks for the real end, not an automatic log.
   if (intentional && recovery.shutdownTs - (recovery.taskStartTime || recovery.timerStartedAt) > LONG_TIMER_LIMIT_MS) return captureOrdinaryTimer('stop', null, null, recovery);
   const task = recovery.task || 'Work block';
-  // TASK-120 (120-7): the question closes with the answer, not when the server has it; on a full device that never comes.
-  const closeQuestion = () => { if (window._timerRecoveryState === recovery) invalidateTimerRecovery(); };
-  if (!accountingHasRoom() || !accountingOnline()) {
-    // "It was accidental" records nothing. Kept, it would only wait and keep the person's Stop from being taken.
-    if (!intentional) {
-      closeQuestion(); _startHeartbeat(); updateRing(); showToast(`Timer resumed · ${task}`); return true;
-    }
-    // "I closed it" is a Stop at the time of closing. Kept as one, the next Start and Stop can follow it.
-    if (ordinaryCaptureAllowed()) return captureOrdinaryTimer('stop', null, null, recovery);
-  }
   const energy = entries.find(e => !e.missed && !e.deleted && !e.break && e.energy)?.energy || 'deep';
   const entry = intentional ? draftAutoLogBlock({ entries: [] }, task, energy,
     recovery.taskStartTime || recovery.timerStartedAt, recovery.shutdownTs) : null;
@@ -7607,8 +7009,8 @@ async function answerRecovery(intentional) {
     intervalMin, timerExpired: recovery.timerExpired, quiet: isInQuietHours(),
     session: trackingStartedAt || taskStartTime },
     { eventKey: `recovery:${ownerRoom}:${recovery.taskStartTime || recovery.timerStartedAt}:${recovery.shutdownTs}:${!!intentional}`,
-      // The answer may never come back (TASK-127): from now on the resumed session notes again that it is open.
-      onCaptured() { closeQuestion(); if (!intentional) _startHeartbeat(); } });
+      // TASK-127: the answer is kept; the question closes now, not when the server has it, which may take long.
+      onCaptured() { if (window._timerRecoveryState === recovery) invalidateTimerRecovery(); if (!intentional) _startHeartbeat(); } });
   if (!accepted) return false;
   invalidateTimerRecovery();
   if (intentional) { _stopHeartbeat(ownerRoom); showStoppedTimerRuntime(); }
@@ -7627,7 +7029,6 @@ window.addEventListener('beforeunload', e => {
     const key = ownerRoom && typeof accountLocalKey === 'function' ? accountLocalKey('ta3-heartbeat-ts', ownerRoom) : null;
     if (key && timerOwnerDeviceId === syncedDeviceId && !window._accountingLegacyLoadError
       && !accountingPendingStop()) writeAccountingHeartbeat(key); // final observed timestamp before close
-    if (_ordinaryStopShown) return; // stopped and kept on this device: nothing is lost by leaving
     e.preventDefault(); e.returnValue = 'Your focus timer is running. Leave anyway?'; return e.returnValue;
   }
 });
@@ -7663,7 +7064,7 @@ function longTimerSession() {
   const context = accountingIdentity();
   if (!context || window._accountingLegacyLoadError || typeof isFocusSessionRunning === 'function' && isFocusSessionRunning()) return null;
   const view = ordinaryProvisionalState();
-  const frame = view ? view.frame : accountingWaitingBefore()?.frame || { running, awayActive, breakActive, currentTask, lastTaskForRepeat, taskStartTime, blockStartTime,
+  const frame = view ? view.frame : { running, awayActive, breakActive, currentTask, lastTaskForRepeat, taskStartTime, blockStartTime,
     trackingStartedAt, timerOwnerDeviceId, _timerStateOwner };
   const start = frame.taskStartTime || frame.blockStartTime;
   if (view?.conflict || !frame.running || frame.awayActive || frame.breakActive || frame._timerStateOwner !== context.owner || !Number.isFinite(start)) return null;
@@ -7762,7 +7163,7 @@ function longTimerCheckin(restoring = false) {
   if (running && !pcTime && !(now - (taskStartTime || blockStartTime) > LONG_TIMER_LIMIT_MS)) return false;
   try {
     const session = longTimerSession();
-    // TASK-106: also not while a Stop would be refused (some other change waits offline): the answer could not be used. It comes back by itself.
+    // TASK-106: also not while a Stop would be refused (a ping waits offline): the answer could not be used. It comes back by itself.
     if (!session || session.remote || accountingPendingStop() || !ordinaryCaptureAllowed()) return false;
     const since = pcTime ? longTimerPcRun(session.start) : session.start;
     if (!(now - Math.max(since, longTimerYes(session, now)) > LONG_TIMER_LIMIT_MS)) return false;
@@ -8092,7 +7493,7 @@ function openLog(pingNum) {
       document.getElementById('retro-overlay').classList.contains('open') ||
       document.getElementById('quicklog-overlay').classList.contains('open')) return;
   // If no timer running and not a ping, send to retro log (has proper time inputs)
-  if (!pingNum && !shownTimer().running && !shownTimer().pause) {
+  if (!pingNum && !running && !breakActive) {
     openRetroLog();
     return;
   }
@@ -8253,7 +7654,7 @@ function setRetroEnergy(type, fromAI) {
 }
 
 async function saveRetroEntry() {
-  if (typeof timeAckBlocks === 'function' && timeAckBlocks(editingEntryId === null ? 'Saving' : 'Editing')) return;
+  if (typeof timeAckBlocks === 'function' && timeAckBlocks('Saving')) return;
   const activity = canonicalizeActivityInput(document.getElementById('retro-activity').value.trim());
   if (!activity) { showToast('Add an activity description'); return; }
   if (!retroEnergy) { showToast('Pick an energy type'); return; }
@@ -8532,7 +7933,7 @@ async function saveEntry() {
   // span again (and a ping before it dropped [task start, ping]). Quick Save's guards apply: this device must own the
   // timer, and a clock behind the session's recorded time is refused before anything is captured.
   if (!running) {
-    showToast(shownTimer().pause ? 'Nothing logged: you are on a break. End the break first, or log a past block.' : 'Start the timer first to log a block');
+    showToast(breakActive ? 'Nothing logged: you are on a break. End the break first, or log a past block.' : 'Start the timer first to log a block');
     return false;
   }
   const energy = selectedEnergy;
@@ -8624,13 +8025,12 @@ async function deleteEntry(id) {
 async function startSprint() {
   if (timeAckBlocks('Starting a sprint')) return false;
   if (running && timerOwnerDeviceId !== syncedDeviceId) { showToast('Take over this timer first'); return false; }
-  const field = document.getElementById('interval-input'), before = [settings.intervalMin, field.value];
   settings.intervalMin = 25;
-  field.value = 25;
+  document.getElementById('interval-input').value = 25;
   if (running) {
     if (!await stageAccountingChange('start-sprint', draft => {
       draft.intervalMin = 25; draft.totalSecs = 25 * 60; draft.remaining = draft.totalSecs;
-    }, { timer: true })) { [settings.intervalMin, field.value] = before; return false; }
+    }, { timer: true })) return false;
   } else { totalSecs = 25 * 60; remaining = totalSecs; }
   updateRing(); closeModal('log-overlay');
   if (!running) toggleTimer();
@@ -9536,10 +8936,11 @@ function timerRunsForPlanItem(itemId) {
 }
 /** The plan item of the running ordinary timer, or null. A list asks once, not once per row (TASK-115). */
 function runningPlanItemId() {
-  if (focusModeOn) return null;
-  // A waiting Start runs and must stop too; after a waiting Stop nothing runs any more, although `running` is still true.
-  const now = shownTimer();
-  return now.running && !now.away && !now.pause ? now.planItemId : null;
+  const view = waitedView(), over = waitedEndFrame(view);
+  if (!over && (focusModeOn || awayActive || breakActive)) return null;
+  if (!over && running) return currentTaskPlanItemId || null;
+  // Offline, a Start is provisional until it syncs; it still runs and must stop too.
+  return (view?.frame?.running && view.frame.currentTaskPlanItemId) || null;
 }
 async function stopTimerForCompletedPlanItem(itemId) {
   if (!timerRunsForPlanItem(itemId)) return true;
@@ -10139,11 +9540,12 @@ function todayGuidedAction() {
   if (remote) return { title: `${remote.ownerName}: ${remote.task}`, button: 'Take over', action: 'takeOverActiveTimer()',
     remoteStop: !remote.focus && accountingAutoSettle(),
     sub: !remote.focus && accountingAutoSettle() ? 'Running on another device. Stop it here, or take over to keep tracking.' : 'Running on another device.' };
-  if (typeof focusModeOn !== 'undefined' && focusModeOn) return { title: 'Focus session running', sub: getFocusTaskLabel(), button: 'Open focus', action: 'enterFocusMode()' };
-  if (shownTimer().pause) return { title: 'Break is running', sub: 'Return when ready.', button: 'End break', action: 'endBreak()' };
-  if (shownTimer().away) return { title: `Away: ${awayLabel || 'Away'}`, sub: 'Return when ready.', button: 'Back to work', action: 'toggleAway()' };
-  const now = shownTimer();
-  if (now.running) return { title: 'Working now', sub: now.task, task: now.task, ...(now.waits ? { button: 'Stop', action: 'stopAndLog()' } : { button: 'Switch', action: 'openSwitchPanel()' }) };
+  const waited = waitedEndFrame();
+  if (waited?.running) return { title: 'Working now', sub: waited.currentTask, task: waited.currentTask, button: 'Stop', action: 'stopAndLog()' };
+  if (!waited && typeof focusModeOn !== 'undefined' && focusModeOn) return { title: 'Focus session running', sub: getFocusTaskLabel(), button: 'Open focus', action: 'enterFocusMode()' };
+  if (!waited && breakActive) return { title: 'Break is running', sub: 'Return when ready.', button: 'End break', action: 'endBreak()' };
+  if (!waited && awayActive) return { title: `Away: ${awayLabel || 'Away'}`, sub: 'Return when ready.', button: 'Back to work', action: 'toggleAway()' };
+  if (!waited && running) return { title: 'Working now', sub: currentTask, task: currentTask, button: 'Switch', action: 'openSwitchPanel()' };
   // A timed one-off priority that's actually due outranks a due-now routine — it was
   // deliberately scheduled by the user for this moment, not just "expected around now".
   const target = currentPlanTarget();
@@ -10167,35 +9569,29 @@ function focusTodayAction() {
   enterFocusMode();
 }
 
-/** Under a session whose Start is kept on this device and not sent yet. */
-function waitingStartWords() {
-  return shownTimer().choice ? 'Running · saved here, waiting for your choice' // online or not: only the person can end this wait
-    : _ordinaryWaitsForRoom ? 'Running · saved here, waiting for room'
-    : shownTimer().ended ? 'Running · saved here, waiting to sync' : 'Started offline — waiting to sync';
-}
-
 function renderTodayActionStrip() {
   const el = document.getElementById('today-action-strip');
   if (!el) return;
   if (!isViewingToday()) { el.style.display = 'none'; return; }
   const state = todayGuidedAction();
   const remote = !!getActiveTimerOwnerSnapshot();
-  const focus = typeof focusModeOn !== 'undefined' && focusModeOn;
-  // A Start that waits (offline, or on a full device) is not `running` until it is sent. Show it as running anyway,
-  // with Stop, so nobody thinks Start failed and presses it again. After a Stop that waits nothing runs, whatever `running` says.
-  const now = shownTimer(), waiting = !remote && !focus && now.waits && now.running ? now : null, tracked = running && now.running && !waiting;
-  const pause = now.pause, away = now.away; // off as soon as their end is kept here
-  const active = remote || focus || pause || away || tracked || !!waiting;
+  const waited = waitedEndFrame(), confirmed = !waited; // what a waiting end has closed is not shown as on
+  const focus = confirmed && typeof focusModeOn !== 'undefined' && focusModeOn;
+  // An offline Start is provisional (not `running` until it syncs). Show it as running anyway,
+  // with Stop, so nobody thinks Start failed and presses it again.
+  let offline = null;
+  if ((waited || !running) && !remote && !focus) { try { const view = ordinaryProvisionalState(); offline = view?.frame?.running ? view.frame : null; } catch { offline = null; } }
+  const active = remote || focus || confirmed && (breakActive || awayActive || running) || !!offline;
   const free = !active && !state.task;
   const shell = document.getElementById('up-next');
   const previousState = shell.dataset.state;
-  shell.dataset.state = remote ? 'remote' : focus ? 'focus' : pause ? 'break' : away ? 'away' : tracked ? 'tracker' : free ? 'free' : 'known';
+  shell.dataset.state = remote ? 'remote' : focus ? 'focus' : confirmed && breakActive ? 'break' : confirmed && awayActive ? 'away' : confirmed && running ? 'tracker' : free ? 'free' : 'known';
   if (active) shell.classList.remove('choose-work');
   const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const nativeControls = !remote && !focus && (pause || away || tracked);
+  const nativeControls = confirmed && !remote && !focus && (breakActive || awayActive || running);
   el.style.display = 'flex';
-  if (waiting) {
-    el.innerHTML = `<div class="today-action-main"><div class="today-action-kicker">Now</div><div class="today-action-title" id="today-action-title">${esc(waiting.task || 'Work block')}</div><div class="today-action-sub" id="today-action-sub">${waitingStartWords()}</div></div>
+  if (offline) {
+    el.innerHTML = `<div class="today-action-main"><div class="today-action-kicker">Now</div><div class="today-action-title" id="today-action-title">${esc(offline.currentTask || 'Work block')}</div><div class="today-action-sub" id="today-action-sub">Started offline — waiting to sync</div></div>
     <button type="button" class="today-action-btn" id="today-action-primary" onclick="stopAndLog()">Stop</button>`;
   } else el.innerHTML = `<div class="today-action-main"><div class="today-action-kicker">${active ? 'Now' : 'Up next'}</div>
     ${nativeControls || free ? '' : `<div class="today-action-title" id="today-action-title">${esc(state.title.replace(/^Next: /, ''))}</div><div class="today-action-sub" id="today-action-sub">${esc(state.sub)}</div>`}</div>
@@ -10682,8 +10078,7 @@ function renderStatusBanner(todayE) {
 }
 
 function getActiveTimerOwnerSnapshot() {
-  if (!running || !timerOwnerDeviceId || timerOwnerDeviceId === syncedDeviceId) return null;
-  if (shownTimer().waits) return null; // stopped from here, and that Stop waits on this device
+  if (!running || !timerOwnerDeviceId || timerOwnerDeviceId === syncedDeviceId || waitedEndFrame()) return null;
   const focus = syncedFocusTimer && syncedFocusTimer.running
     && syncedFocusTimer.ownerDeviceId === timerOwnerDeviceId
     ? syncedFocusTimer
@@ -10750,11 +10145,11 @@ function renderLeftPanel() {
           <span style="font-size:13px;font-weight:600;color:var(--deep);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${taskText}</span>
         </div>
         <div class="hint">Pomodoro · Focus</div>`;
-    } else if (shownTimer().running && shownTimer().task) {
+    } else if (running && currentTask) {
       nowEl.innerHTML = `
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
           <span style="width:7px;height:7px;border-radius:50%;background:var(--deep);flex-shrink:0;animation:lpPulse 2s infinite"></span>
-          <span style="font-size:13px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${shownTimer().task}</span>
+          <span style="font-size:13px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${currentTask}</span>
         </div>
         <div class="hint">Timer running</div>`;
     } else {
@@ -10909,9 +10304,9 @@ function renderSidePanel() {
 globalThis.getIntelligenceAppContext = (now, recentDays) => {
   const timezone = settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const today = getDateInTZ(now, timezone);
-  const now_ = shownTimer(), activeTimer = now_.running && (now_.waits || timerStateOwnedByCurrentAccount());
-  const activeAway = now_.away && awayStateOwnedByCurrentAccount();
-  const activeBreak = now_.pause && breakStateOwnedByCurrentAccount();
+  const activeTimer = running && timerStateOwnedByCurrentAccount();
+  const activeAway = awayActive && awayStateOwnedByCurrentAccount();
+  const activeBreak = breakActive && breakStateOwnedByCurrentAccount();
   return {
     contextOwner: typeof _localStateOwner === 'string' ? _localStateOwner : null,
     timezone, today,
@@ -10927,7 +10322,7 @@ globalThis.getIntelligenceAppContext = (now, recentDays) => {
         eligible: !e.deleted && !e.missed && hasConfirmedEnergyClassification(e) };
     }),
     routineEntries: entries,
-    session: { active: activeTimer || activeAway || activeBreak, title: activeAway ? awayLabel : activeTimer ? now_.task : null,
+    session: { active: activeTimer || activeAway || activeBreak, title: activeAway ? awayLabel : activeTimer ? currentTask : null,
       state: activeAway ? 'Away state active' : activeBreak ? 'Break active' : 'Timer running' }
   };
 };
@@ -11563,8 +10958,7 @@ function confirmSwitch() {
 }
 
 async function switchToTask(task, planItemId = null) {
-  const follows = awayActive || breakActive; // then it ends that too
-  if (follows ? accountingEndBlocks('Switching tasks') : timeAckBlocks('Switching tasks')) return false;
+  if (timeAckBlocks('Switching tasks')) return false;
   if (!accountingIdentity() || (running && (!timerStateOwnedByCurrentAccount() || timerOwnerDeviceId !== syncedDeviceId))) {
     showToast('Take over this timer before switching on this device'); return false;
   }
@@ -11593,7 +10987,7 @@ async function switchToTask(task, planItemId = null) {
       logged = entry;
     }
     draftStartedTimer(draft, task, planItemId, intervalMin, tsEnd);
-  }, { timer: true, at: tsEnd, longTimer: answer, follows });
+  }, { timer: true, at: tsEnd, longTimer: answer });
   if (!accepted) return false;
   if (logged && answer?.end !== null) { getActivityColor(logged.activity); showUndoToast(`Logged: ${logged.activity} · ${fmtDur(logged.blockIntervalMin)}`, logged.energy); }
   document.getElementById('switch-panel').style.display = 'none';
@@ -12399,16 +11793,13 @@ function fmtPlanMin(m) {
  *  block was started from this row) so a mid-run rename doesn't lose "in progress" status; falls
  *  back to text match only when the running block carries no plan link at all. */
 function isPlanTaskActive(task, planItemId = null) {
-  const now = shownTimer();
-  if (!now.running) return false;
-  if (now.planItemId) return planItemId ? now.planItemId === planItemId : false;
-  return normalizePlanTask(now.task) === normalizePlanTask(task);
+  if (!running) return false;
+  if (currentTaskPlanItemId) return planItemId ? currentTaskPlanItemId === planItemId : false;
+  return normalizePlanTask(currentTask) === normalizePlanTask(task);
 }
 
 function getPlanItemStatus(item, target, trackedMin) {
   if (isPlanTaskActive(item.task, item.id)) return { key: 'in-progress', label: 'In progress' };
-  // Its Stop is kept on this device and not sent yet, so its time is not in the totals.
-  if (shownTimer().pending.some(entry => entry.planItemId === item.id)) return { key: 'logged', label: 'Saved, not sent yet' };
   if (trackedMin > 0) return { key: 'logged', label: 'Logged' };
   return { key: 'not-started', label: 'Not started' };
 }
@@ -12765,7 +12156,8 @@ function togglePlanDone(id, timerHandled = false) {
 async function startPlanItem(id) {
   const it = planItemsFor(currentPlanTarget()).find(x => x.id === id);
   if (!it) return;
-  await startOrSwitchTask(it.task, it.id);
+  if (running && !waitedEndFrame()) switchToTask(it.task, it.id);
+  else await _startTimer(it.task, it.id);
   renderTodayPlan();
 }
 
@@ -12804,7 +12196,11 @@ function renderRecentChips() {
 function useChip(idx) {
   const task = recentChipTasks[idx];
   if (!task) return;
-  startOrSwitchTask(task);
+  if (running) {
+    switchToTask(task);
+  } else {
+    _startTimer(task);
+  }
 }
 
 function renderDailyBasics() {
@@ -12953,14 +12349,11 @@ function draftBreakEndEntry(draft, at) {
 }
 
 async function toggleAway() {
-  if (awayActive && !shownTimer().away) { // its end waits here already
-    showWaitingEnd(); showToast(`${accountingEndedText('Away', true)} A new one can start after that.`); return false;
-  }
-  if (awayActive ? accountingEndBlocks('Ending Away') : timeAckBlocks('Changing Away')) return false;
+  if (timeAckBlocks('Changing Away')) return false;
   if (awayActive) {
     if (!awayStateOwnedByCurrentAccount()) return false;
     let entry;
-    const accepted = await stageAccountingChange('end-away', (draft, at) => { entry = draftAwayEnd(draft, at); }, { follows: true });
+    const accepted = await stageAccountingChange('end-away', (draft, at) => { entry = draftAwayEnd(draft, at); });
     if (!accepted) return false;
     if (entry) showUndoToast(`${entry.activity} logged · ${fmtDur(entry.blockIntervalMin)}`, entry.energy);
     else showToast('Away ended');
@@ -17314,7 +16707,7 @@ function showInstallBanner(p){
 // Install stays optional. Observe existing surfaces instead of changing recovery or execution.
 function installUiBlocked() {
   if (document.readyState === 'loading' || window._timerRecoveryState) return true;
-  if (running || shownTimer().pause || shownTimer().away || (typeof focusModeOn !== 'undefined' && focusModeOn)) return true;
+  if (running || breakActive || awayActive || (typeof focusModeOn !== 'undefined' && focusModeOn)) return true;
   if (getActiveTimerOwnerSnapshot()) return true;
   if (!localStorage.getItem('ta3-onboarded') || document.getElementById('ob-overlay')?.classList.contains('open')) return true;
   return ['signin-overlay', 'recovery-overlay'].some(id => {
@@ -17690,7 +17083,7 @@ if ((isNative || isMobileBrowser) && !running && !sessionStorage.getItem('ta3-se
       if (!running) {
         if (_continueChip) _continueChip.remove();
         const _task = _heroInput?.value.trim() || 'Work';
-        _startTimer(_task, null, true);
+        _startTimer(_task);
       }
     } finally {
       _autoStartCheckingSync = false;
@@ -17732,7 +17125,7 @@ async function handleDeepLink(url) {
     const energy = u.searchParams.get('energy') || null;
     if (!task) return false;
     const action = u.host || u.pathname.replace(/^\/+/, '');
-    if (action === 'start') return startOrSwitchTask(task);
+    if (action === 'start') return running ? switchToTask(task) : _startTimer(task);
     if (action === 'quicklog') return _doQuickSave(task, energy || 'waste');
     return false;
   } catch(e) { showToast('This tracking link could not be applied'); return false; }
@@ -17842,7 +17235,7 @@ function swDeliverPing(dueAt) {
 
 // Schedule a keyed backup; page and worker completion share the same due instant.
 function swSchedulePing() {
-  if (!running || breakActive || timerOwnerDeviceId !== syncedDeviceId || accountingPendingStop()) return; // a Stop that waits here is a Stop
+  if (!running || breakActive || timerOwnerDeviceId !== syncedDeviceId) return;
   const dueAt = timerStartedAt + totalSecs * 1000;
   if (isInQuietHours(dueAt)) return;
   const sessionKey = swPingSessionKey();
@@ -17909,7 +17302,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20261228-stop-checkin"></script>
+<script src="focus-mode.js?v=20261225-checkin-way-back"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">
@@ -18151,14 +17544,6 @@ async function syncPhoneUsage(UsageStats) {
   const sourceKey = `${context.owner}:${context.device}`;
   let job = _phoneUsageCaptureFailures.get(sourceKey), reservation = job?.reservation;
   try {
-    // What this request follows is what was logged here before it. Noted before the send below, which can also apply an automatic
-    // refresh: that would stand in front of the change, and the request would no longer name it (review round 3, 120-10).
-    const follows = phoneUsageDependency(coordinator, context.owner);
-    // TASK-120 (120-10): "full" is what the last try to send found. Try once more before the usage is left for the next check.
-    if (!job && coordinator.lastDrainFull()) {
-      await coordinator.drain();
-      if (!TimeAckCore.same(accountingIdentity(), context)) return false;
-    }
     const sources = phoneUsageSources(coordinator, context.owner).filter(source => source.device === context.device);
     if (sources.some(source => source.phase === 'conflict')) { renderTimeAckStatus(); return false; }
     reservation ||= job ? sources.find(source => source.eventKey === job.options.eventKey)
@@ -18182,9 +17567,7 @@ async function syncPhoneUsage(UsageStats) {
           ownedContinuation: !!cursor,
           legacyWatermark: localStorage.getItem(PHONE_USAGE_KEY) } } };
       const options = { eventKey: `native:${context.device}:${startTime}:${endTime}`, at: endTime,
-        dependsOn: accountingCommandDependency(coordinator, context.owner) || follows };
-      // TASK-120: this request carries every server entry. Without room for it the phone keeps the usage and it is read later.
-      if (!accountingHasRoom(JSON.stringify(input).length + ACCOUNTING_COMMAND_ROOM)) return false;
+        dependsOn: phoneUsageDependency(coordinator, context.owner) };
       job = { input, options }; _phoneUsageCaptureFailures.set(sourceKey, job);
       reservation = coordinator.reserveSource(input, options);
     }
@@ -18240,11 +17623,11 @@ initPhoneUsageTracking();
 </script>
 
 <script defer src="my-day-work-model.js?v=20261120-storage-recovery-v2"></script>
-<script defer src="daily-command-center.js?v=20261228-stop-checkin"></script>
+<script defer src="daily-command-center.js?v=20261225-checkin-way-back"></script>
 <script defer src="meal-ready-food.js?v=20261125-household-v1"></script>
-<script defer src="household-my-day-model.js?v=20261228-stop-checkin"></script>
+<script defer src="household-my-day-model.js?v=20261225-checkin-way-back"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20261228-stop-checkin"></script>
+<script defer src="household-my-day.js?v=20261225-checkin-way-back"></script>
 </body>
 </html>
