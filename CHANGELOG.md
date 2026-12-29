@@ -8927,3 +8927,45 @@ Part 1 (DECISIONS #92). index.html: `ordinaryTwins`, `ordinaryTwinCounted`, `ord
 Part 2 (DECISIONS #93). index.html: `prepareRemoteStop` compares session starts, not names; `accountingStillOn` and its line.
 new: tests/two-tabs-same-instant.spec.js (76), tests/stop-while-pc-switches.spec.js (17), both in the mandatory hosted list (965 -> 1058); 4 cases in timer-command.test.js.
 changed test: accounting-idle-read.test.js builds functions of index.html from named pieces; the three new pieces were added. No expectation changed. tests/overtaken-support.js `running()` no longer asks for a function that the live version lacks.
+
+## TASK-141 No total for the partner before her entries are here · 2026-12-28 (built by Claude)
+base: 352e1ba6 (release-planning 7c0f5225 and the partner-sharing-text fix). Commits 6b226284 (app, tests, decisions) and 5d8f744d (count, pins).
+storage.js: `partnerEntriesKnown()` is asked before every total, timeline and task state (`publishPublicStats()`, `publishSharedAccountability()`, `sendSharedDay()`); `partnerEntriesLoaded(link)` and `publishWhatWaited()` send what waited. A reconnect asks again. OFF does not wait: until then an update() that only removes the day.
+index.html: `hydrateAccounting()` and `markAccountingConfirmedSync()` tell when a server read was applied, and for which connection.
+tests: new tests/partner-totals-wait.spec.js (15). Changed setup: partner-view and wife-shared-accountability (their stand-in has no accounting server), sharing-off-reconnect "still ON" (2 cases: time is really logged instead of put into the page's memory). Changed check: sharing-off-offline waits for the total, which now comes after the day is gone; the expected record is the same. partner-view-freshness: the new writer may only remove.
+token: 20261228-totals-wait; 20261228-resend-planning is retired. Count: 912 mandatory (unchanged), 2,167 wider (2,152 + 15). Known-failures list, rules, functions, stored formats, extension and sw.js unchanged. Nothing merged or deployed.
+gate: approved, held for the owner; independent review by another account. Limits: DECISIONS #87.
+
+## Three tests that depended on the clock or on speed · 2026-12-28 (built by Claude; tests only)
+base: be669285. No app file, token or pin changed; nothing on the known-failures list.
+- eb8930c0 wife-shared-accountability "writes only the V1 allowlist": red when run from midnight to noon in Manila (16:00 to 04:00 UTC), on every build since 0eaeccb9. A day is judged from its noon deadline on, so `unknownBefore` and `bestAtLeast` are right only after it. Now two cases at fixed times (09:30 and 15:00) with the exact streak and dates. WIDER_COUNT 2167 -> 2168.
+- 4307a29f offline-checkin "the connection drops after the check-in was sent" (both cases): waits until nothing waits on the device before the connection is lost. settle() goes on after 0.7 s without a change, also while a slow Start is still being sent.
+- 22d09a90 accounting-staged-effects "Focus timing freezes overdue restore AutoStart": the clock moves to the end of the break only for the reopened page. The page before could end the break first, in its one-second ticker, and start a 1-minute round from its own field; that round was then over at the time the test looks.
+found in the app, not changed: after a reload the automatic next Focus round has the 25 minutes of the empty form, not the length the person had chosen (focus-mode.js, endPomodoroBreak()).
+
+## TASK-141 round 2: a pressed OFF always removes the day · 2026-12-28 (built by Claude)
+base: be669285; answers the review eb48c1f8. Commits 26b79a17 (app, tests, decisions), then two test commits and one for count and pins.
+M1: the removal was left out when this device had sent the same with OFF before. A press on the tick (index.html `setPartnerDailyTaskSharing()`) and ON as the choice (storage.js `publishSharedAccountability()`) both clear what was sent last. The press also covers a device that never heard ON.
+S1: storage.js, the listener of the entries: a change makes the entries "not known" until a read that starts after it is applied. An open device does not lower a right total any more.
+S2: is in test-clock-and-races 83707cd0. S3: DECISIONS #87, how long the wait lasts and when OFF does not go at once.
+tests: 12 new cases in tests/partner-totals-wait.spec.js. entry-validation: the listener is run with the sync state it now uses, one more check. sharing-off-offline: waits until the page has loaded, same checks.
+token: 20261228-off-always; 20261228-totals-wait is retired. Count: 912 mandatory (unchanged), 2,179 wider (2,167 + 12). Known-failures list, rules, functions, stored formats, extension and sw.js unchanged. Nothing merged or deployed.
+gate: approved, held for the owner; independent recheck by another account.
+
+## TASK-142 After a reload the next Focus round keeps the chosen length · 2026-12-28 (built by Claude)
+base: test-clock-and-races 81894f9a. Commits fbec6aab (forced tests), a4d3b38f (app), 28933114 (count, pins); tests only: a64bcdbd, 90fe836c, 4ada2428.
+cause: the next rounds read the length fields of the Focus form, and a reload puts those back to 25 and 5. Live 6ae42cb2 does the same.
+focus-mode.js: `restoreFocusLengths()` puts the two lengths that the stored Focus record already holds back into the form, only on the device that owns the run; `settleRestoredWork()` does it for Work when it is first needed, because a learning run only borrows its length. learning-ui.js: `isLearning()`. No new stored field; an older version is not affected.
+tests: new tests/focus-length-reload.spec.js (9), one new case in learning-my-day-focus. Waits added, no check changed: full-storage-ends (a start has arrived), learning-sync (the plan day is known), focus-my-day-controls (the scroll has ended).
+limits: the app has no long break. Another device that shows or takes over the run uses its own form; the shared timer holds only the current part, so that needs a new shared field. After a reload during a learning run the own Work length is not known and is 25, as before.
+token: 20261228-focus-length; 20261228-off-always is retired. Count: 912 mandatory (unchanged), 2,190 wider. Known-failures list, rules, functions, stored formats, extension and sw.js unchanged. Nothing merged or deployed.
+gate: approved, held for the owner; independent review by another account.
+
+## TASK-142 round 2: a borrowed length never becomes the length of later rounds · 2026-12-29 (built by Claude)
+base: 61252c6a; answers the review 346a02e9 (M1). Commit 73fac81f (app, tests, decisions), then count, pins and records.
+focus-mode.js: the lengths go back into the form only for a run that this device started itself, shown by its own start command. The Work length only when the run is known to be an ordinary one (`restoredRunKind()`); not known leaves the form as without TASK-142. `takeBackRestoredLengths()` at an account change: 61252c6a left them in the form for the other account (found with the new test).
+learning-ui.js: `kindOfRun()` replaces `isLearning()`. plan-authority.js: `storedCopies()`, the copies of a task this device has stored, also before the plan of the day is known.
+tests: 21 new cases in tests/focus-length-reload.spec.js, one in learning-ui.test.js. full-storage-support.js only gives the account callback of its stand-in to the test.
+limits: an ordinary task that was changed, ticked, moved or deleted during its run, or that a learning session still names, counts as not known: 25 after a reload, as on live. The same after a take-over with a reload.
+token: 20261228-lent-length; 20261228-focus-length is retired. Count: 912 mandatory (unchanged), 2,211 wider (2,190 + 21). Known-failures list, rules, functions, stored and shared formats, extension and sw.js unchanged. Nothing merged or deployed.
+gate: approved, held for the owner; independent recheck by another account.

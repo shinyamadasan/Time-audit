@@ -40,7 +40,8 @@ for (const way of ['the connection comes back while the app is open', 'the app i
     if (way.startsWith('the connection')) { page = await fromStoredFiles(); await d.net('on'); } // the choice also survived the closing
     else { await d.net('on'); page = await visit(); }
     await becomes(false); await expect.poll(() => world.read('rooms/uid_anna/settings/partnerShareDailyTasks'), { timeout: 10000 }).toBe(false); // sent just after the record
-    const shared = await record(); expect([Object.keys(shared.partnerView), Object.keys(shared.partnerView.soFar).sort()]).toEqual([['soFar'], ['deepMin', 'wasteMin']]);
+    // The day goes at once; the total comes when this device has her entries from the server (TASK-141).
+    await expect.poll(async () => { const { partnerView = {} } = await record(); return [Object.keys(partnerView), Object.keys(partnerView.soFar || {}).sort()]; }, { timeout: 30000 }).toEqual([['soFar'], ['deepMin', 'wasteMin']]);
     await page.evaluate(() => showView('settings')); await expect(page.locator('#partner-sees')).not.toContainText('All your tasks today');
     expect(d.errors).toEqual([]);
   });
@@ -52,7 +53,8 @@ for (const chosen of ['long ago', 'without a network, in the release before'])
     const before = await fromStoredFiles(), old = await before.evaluate(() => [document.querySelector('meta[name="pdb-release"]').content, typeof SharedAccountabilityModel.sharedPayloadWithoutDay, typeof sharesDay]);
     expect(old).toEqual(['20261227-offline-overtaken', 'undefined', 'undefined']); // all of the release before
     if (chosen !== 'long ago') await pressOff(before);
-    await before.close(); await d.net('on'); const page = await visit(), token = await page.evaluate(() => document.querySelector('meta[name="pdb-release"]').content);
+    await before.close(); await d.net('on'); const page = await visit(); await page.waitForLoadState('load'); // its module scripts run just before that
+    const token = await page.evaluate(() => document.querySelector('meta[name="pdb-release"]').content);
     expect(token).not.toBe(old[0]); expect(await page.evaluate(() => [document.documentElement.dataset.appFiles || null, typeof SharedAccountabilityModel.sharedPayloadWithoutDay, typeof sharesDay])).toEqual([null, 'function', 'function']);
     await becomes(false);
     // The stored set is wholly this release too: one set, its page and every file byte for byte those of the server.

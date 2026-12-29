@@ -7701,3 +7701,56 @@ UI quick checks: pass. The line at 360, 390 and 1280 px and with 200% text: no s
 Hosted run 52432063184 on 0690f6f0: accounting 1058 of 1058. Wider suite: one red that is not on the known list, overtaken-second-half "two devices end one Focus in the same millisecond". **It came from this change.** The new Focus rule (part 1) also took this case, of two devices; the accepted design is for tabs of one device, and #85 limit 7 says that this case asks. The rule now needs the timer's last writer to be this device. timer-command.test.js: the new line was red before and is green now. The test itself was not changed.
 Part 1 alone (1967546d, before this correction): all 76 two-tab cases in one local run, one worker.
 After the correction, locally: the red case 3 passed (three repeats), the Focus cases of two-tabs-same-instant 12 passed.
+
+## TASK-141 No total for the partner before her entries are here · 2026-12-28 (tested by Claude, the builder)
+forced, old app code: 12 of 15 red, sharing ON and OFF. New device 75 -> 0 -> 75, closed early it stays 0; older copy 115 -> 75 -> 115, also after a reconnect; a full device leaves 75. New code: 15 of 15 green. The 3 that are green on both: empty day and deleted entry (ON, OFF), OFF pressed offline goes first.
+npm test chain: 3,335 tests, 3,334 passed, 0 failed, 1 skipped. Lint 0 errors.
+browser, local, final app files: 655 cases, 633 passed, 22 red. 19 are on the known-failures list. The other 3, none from this change:
+- wife-shared-accountability "writes only the V1 allowlist": depends on the clock. Red from 00:00 to 12:00 in Manila (16:00 to 04:00 UTC), green in the other 12 hours (all 24 hours tried); red on 7c0f5225 too. Not fixed here.
+- accounting-staged-effects "Focus timing freezes overdue restore AutoStart": now and then red; 3 of 12 on 7c0f5225, 0 of 12 on this branch when repeated. Cause not traced.
+- offline-checkin "its answer is lost": once in 27. The test's settle() goes on after 0.7 s without a change although the Start is still being sent. With the Start held 2.5 s: 2 of 2 red here and 2 of 2 on 7c0f5225.
+untested: hosted CI, a real phone, the Android app, Safari, Firefox, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-task141/
+
+## Three tests that depended on the clock or on speed · 2026-12-28 (tested by Claude, the builder)
+clock: 24 start hours tried, red 00:00-11:59 and green 12:00-23:59 in Manila. With Node and the page in UTC at 16:54 UTC: 68c02915 red; 6ae42cb2, e83c7159, 75593875 and 80434079 green (they do not have the check). No hosted run has executed this check in the red hours yet.
+forced: the Start's answer held 2.5 s, and 2.5 s between the clock change and the reload. Before: 4 of 4 red. After: 4 of 4 green.
+whole files: accounting-staged-effects 262 of 262; offline-checkin and wife-shared-accountability 53 of 53. Repeated: 10 of 10, 24 of 24 (Focus), 12 of 12 (check-in). Run between 17:00 and 17:20 UTC, inside the hours that were red.
+npm: only npm-test-wiring and ci-test-report run again (25 passed); no other file of the npm chain changed. No hosted run.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-clock-races/
+
+## TASK-141 round 2: a pressed OFF always removes the day · 2026-12-28 (tested by Claude, the builder)
+forced, app code of be669285: 9 of the 12 new cases red (six on OFF, three on the total). New code: 12 of 12 green, whole file 27 of 27; the 11 forced OFF and total cases three times more, 33 of 33. Green on both: ON never heard with the same entries, the 300 ms case with OFF, entries one after another.
+own time logged on an open device until the partner has it, 24 logs each: be669285 0.08-0.8 s, new 0.08-0.2 s; with every read 300 ms later 1.0-1.4 s and 1.0-1.8 s. So no clear delay from S1.
+npm test: 3,335 tests, 3,334 passed, 0 failed, 1 skipped (the first run was red: entry-validation ran the listener without the sync state). Lint 0 errors.
+browser, partner, sharing, pairing, settings: 154 of 156. Red: wife-shared-accountability "writes only the V1 allowlist" (the clock, fixed in 83707cd0); sharing-off-offline "OFF chosen long ago" (the test looked before the page had loaded: traced as "interactive", also on the app code of be669285; after the test fix 12 of 12).
+untested: hosted CI, a real phone, the Android app, Safari, Firefox, real accounts, the live database. The accounting, full-storage and offline browser files were still running when this was written; the result goes to the coordinator.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-task141-r2/
+
+## TASK-142 After a reload the next Focus round keeps the chosen length · 2026-12-28/29 (Claude, the builder)
+forced cases (tests/focus-length-reload.spec.js, 9): live 6ae42cb2 8 red, 1 green; app code of 83707cd0 8 red, 1 green; with the fix 9 green. The learning case in learning-my-day-focus.spec.js green.
+npm test 3,335 tests, 3,334 passed, 1 skipped, 0 failed; lint 0 errors; list 3,127 = 912 + 2,190 + 25.
+browser groups, one run at a time, 1 worker, each started below 60 % CPU, complete:
+- Focus and learning files: 266 of 334 passed, 68 red, 66 of them on the known list; the two others are below.
+- accounting-staged-effects, focus-authority, acceptance-boundary, partial-log-anchor, stale-command: 499 of 503, 4 red, all on the known list.
+- account-successors, qualification-closure, offline-checkin, overtaken, install-interruption, full-storage (Focus, check-in, reload, break): 331 of 333, 2 red, both on the known list. An earlier run of this group was cut at 99 by the 2 hour limit and is not counted.
+- full-storage-ends complete, with the new waits: 64 of 64 with the fix, 64 of 64 with the app files of 81894f9a. learning-sync 13 of 13 with its new wait.
+reds that were open, each tried equally with and without the fix; none comes from it:
+- full-storage-ends (Focus that was on, a log by hand, near the line): the case went on while its own start was still being sent; settle() ends after 0.7 s without a change. Each PATCH held 2.5 s: 6 of 6 red with, 6 of 6 red without, at the same lines. With the new wait and the same hold: 9 of 9 and 9 of 9 green, "Away" cases included. a64bcdbd.
+- learning-sync "resumed on the other": PlanAuthority.current() is null until the server's first answer, and the probe threw. Server data 6 s late: 2 of 2 red with, 2 of 2 red without; with the new wait 2 of 2 green. 90fe836c. A first try to force it (4 s, by path) held nothing and proves nothing.
+- account-successors "logout/login detaches": was a 30 s test timeout on the overloaded PC. Calm: 6 of 6 with, 6 of 6 without, about 6 s each. No change made; the time limit is thin on a slow PC.
+- focus-my-day-controls "closed by keyboard: the task button is in view": red 1 of 1 in the group, then 2 of 4 with and 0 of 4 without; traced 3 of 12 and 0 of 12. The smooth scroll goes from 5724 to 459 in 1.20 to 1.22 s in both; the case looked after about 1.15 s, at the very edge. Looking 0.1 s earlier: not in view 5 of 5 with and 5 of 5 without; 0.2 s later: in view 5 of 5 and 5 of 5. Now waited for, 12 of 12. 4ada2428.
+- learning-plan-ui "Start Focus control remains usable": 4 of 4 red with, 4 of 4 without. Known test fault, already corrected in TASK-137 (4c4d53bd), which is not in this base.
+not checked: hosted run, a real phone, Android, the extension; offline-opening "cut in the middle" was not looked at again.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-task142/ (resume/ for the complete groups)
+
+## TASK-142 round 2 · 2026-12-29 (Claude, the builder)
+tests/focus-length-reload.spec.js, the 21 new cases, the same file against three builds:
+- new code: 21 green (the whole file 30 of 30).
+- 61252c6a: 15 red, 6 green. Route A (closed over the break; closed over run and break) 30 instead of 25; route B (taken over and reloaded) 90 instead of 25; learning task deleted, moved or unlinked during its run 30 instead of 25; ordinary task deleted, moved or taken over 45 instead of 25 (a guess, not a borrowed length); account change: the break of 9 stays in the form of the other account. Green: a learning run reloaded in work or break, and the four ordinary runs.
+- 81894f9a (without TASK-142): 5 red, 16 green: only the ordinary runs, which is the fault this task cures. Every "not known" case has the same lengths there as with the new code.
+npm test 3,336 tests, 3,335 passed, 1 skipped, 0 failed; lint 0 errors; list 3,148 = 912 + 2,211 + 25.
+browser, one run at a time, 1 worker, started below 60 % CPU: learning-my-day-focus, focus-my-day-controls and learning-sync 150 of 150; full-storage-ends 64 of 64; accounting-staged-effects and focus-authority 310 of 310.
+the reviewer's own file (zzrv142.spec.js) on this code: 22 of 23. A: 25, 25; B: 25; ordinary runs 45, 45. The red one, "04 closed for hours", was red in the review too, with and without TASK-142: "Start next session" does not start while the task field is empty.
+not checked: hosted run, a real phone, Android, the extension; together with TASK-139 and TASK-140; the groups with successors, install-interruption, offline-checkin and the other full-storage files were not repeated for round 2.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-task142/resume/ (r2-*, r3-*, r4-*)

@@ -4067,7 +4067,7 @@ async function hydrateAccounting() {
   if (!coordinator) return Promise.resolve(false);
   if (window._accountingLegacyLoadError) return Promise.resolve(false);
   if (window._accountingSourcesSeen?.size !== 4) return Promise.resolve(false);
-  const context = cloneUndoValue(accountingIdentity());
+  const context = cloneUndoValue(accountingIdentity()), link = _planningSync?.link;
   const pending = accountingHasPending();
   let retryBootstrap = false;
   const reads = () => [...coordinator.snapshot().queue, ...coordinator.captures(roomCode).map(item => item.captured),
@@ -4087,7 +4087,7 @@ async function hydrateAccounting() {
     if (!retryBootstrap) {
       // A truthy drain result is not proof that a hydrate applied in this generation; it is safe only because
       // scheduledAutoLogReady() also requires that no hydrate is queued, captured or failed (review N3).
-      if (result) markAccountingConfirmedSync(context);
+      if (result) markAccountingConfirmedSync(context, accountingHydratePending(coordinator, context.owner) ? null : link);
       return result;
     }
   }
@@ -4107,7 +4107,7 @@ async function hydrateAccounting() {
     ...coordinator.captures(roomCode).map(item => item.captured), ...coordinator.failedCaptures(roomCode)]) : null;
   return accountingOutcome(coordinator.submit(light || { ...input, frame: frame ? ref(frame) : null, sourceCaches: sourceCaches && ref(sourceCaches) }),
     // TASK-069: the raw outcome, inside accountingOutcome's own settlement (no extra promise hop on this hot path).
-    outcome => { if (outcome?.ownSettled) markAccountingConfirmedSync(context); });
+    outcome => { if (outcome?.ownSettled) markAccountingConfirmedSync(context, link); });
 }
 
 // TASK-069 (C-1): a hydrate prepared against a coherent server read and applied in THIS sync generation (this page
@@ -4117,11 +4117,12 @@ async function hydrateAccounting() {
 // page load starts with none.
 // It only records the fact, cheaply; whether a newer read is still outstanding is checked where the marker is used
 // (scheduledAutoLogReady, only when a scheduled slot is due), not on every hydrate settlement.
-function markAccountingConfirmedSync(context) {
+function markAccountingConfirmedSync(context, link = null) {
   try {
     if (!context || !TimeAckCore.same(context, accountingIdentity()) || window._accountingSourcesSeen?.size !== 4) return;
     window._accountingConfirmedSync = `${context.owner}:${context.generation}`;
   } catch { return; }
+  setTimeout(() => partnerEntriesLoaded(link), 0); // TASK-141: only now may the partner get totals from this device
   // The producer was gated while the read was outstanding; retry it now rather than waiting for the next heartbeat.
   setTimeout(() => { if (typeof autoLogHeartbeatTick === 'function') autoLogHeartbeatTick(); }, 0);
 }
@@ -16501,6 +16502,7 @@ function setPartnerDailyTaskSharing(on) {
   } finally { // TASK-123: also when this device could not save it, the choice reaches the partner and the server
     try {
       kept = pushSettings();
+      _lastSharedPayloadSignature = null; // a press always sends: another device may have sent the day without this one having heard it
       if (typeof publishSharedAccountability === 'function') publishSharedAccountability();
     } finally {
       press.full = !kept; // the card says so until the server has the choice

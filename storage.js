@@ -1721,7 +1721,7 @@ function startSync() {
   const syncRoom = roomCode;
   const syncGen = ++_syncGeneration;
   const isCurrentSync = () => syncGen === _syncGeneration && syncRoom === roomCode && syncRoom === _localStateOwner;
-  _planningSync = { room: syncRoom, heard: new Set(), ready: false, version: 0, loaded: false };
+  _planningSync = { room: syncRoom, heard: new Set(), ready: false, version: 0, loaded: false, link: {}, statsWait: false };
   let pendingBreakState = null;
   // Durability V1 — attach the coarse-life-evidence remote listener/bootstrap alongside the
   // rest of this room's sync. A no-op if that module hasn't loaded (defensive only).
@@ -1756,12 +1756,12 @@ function startSync() {
     if (!isCurrentSync()) return;
     const online = snap.val();
     if (typeof globalThis.timeAckOnConnection === 'function') globalThis.timeAckOnConnection(!!online);
-    _planningSync?.heard.delete('live');
+    if (_planningSync) { _planningSync.heard.delete('live'); _planningSync.heard.delete('entries'); _planningSync.link = {}; } // TASK-141: another device may have logged time meanwhile
     if (online) {
       // Every listener is asked again before this read, and the server answers in order. So once it answers, whatever changed
       // while this device was offline has arrived. Nothing is ever stored at this place: a value that this device has written itself
       // and that still waits would be answered from its own copy, before the server says anything.
-      Promise.resolve(fbDb.ref(`rooms/${syncRoom}/answered`).once('value')).then(() => { if (isCurrentSync()) { notePlanningSource('live'); publishSharedAccountability(); } }, () => {});
+      Promise.resolve(fbDb.ref(`rooms/${syncRoom}/answered`).once('value')).then(() => { if (isCurrentSync()) { notePlanningSource('live'); publishWhatWaited(); } }, () => {});
       updateSyncPill('connected', 'connected');
       startSyncReconcileTicker();
       deviceRef.set({
@@ -1830,6 +1830,7 @@ function startSync() {
     if (!isCurrentSync()) return;
     if (typeof _accountingRawEntries !== 'undefined') _accountingRawEntries = cloneUndoValue(snap.val() || {});
     window._accountingSourcesSeen.add('entries');
+    if (_planningSync) { _planningSync.heard.delete('entries'); _planningSync.link = {}; } // TASK-141: something new, so what is here is old until a read that starts now
     requestAccountingRefresh();
   });
 
@@ -2323,7 +2324,8 @@ function publishPublicStats() {
   // Deep-work streak intentionally excluded (motivation-pressure-cleanup-v1): a
   // consecutive-day streak is not a shared performance signal. Older payloads may
   // still carry `streak`; renderPartnerCard() no longer reads it.
-  fbDb.ref(`uid_${currentUser.uid}/public`).set({
+  if (!partnerEntriesKnown()) { if (_planningSync) _planningSync.statsWait = true; } // sent when they are
+  else fbDb.ref(`uid_${currentUser.uid}/public`).set({
     deepHrsToday,
     name: currentUser.displayName || currentUser.email?.split('@')[0] || 'Partner',
     avatar: settings.avatar || '👤',
@@ -2410,6 +2412,30 @@ function sharingChoiceHeard(sources) {
     && sources.every(source => sync.heard.has(source));
 }
 
+/**
+ * TASK-141: are the entries on this device those of the account on the server? Until then they can be none (a new device) or an older copy,
+ * and the partner would get a total that is too low. Yes when a read of the server was applied on this connection and after the last change of the entries (partnerEntriesLoaded()).
+ * A device that cannot keep such a read (its storage is full) may still show exactly what the server's listener sent it: also yes.
+ */
+function partnerEntriesKnown() {
+  if (sharingChoiceHeard(['entries'])) return true;
+  if (!sharingChoiceHeard(['live']) || !window._accountingSourcesSeen?.has('entries') || typeof _accountingRawEntries === 'undefined') return false;
+  const same = list => list.filter(e => e && !e.deleted).map(e => JSON.stringify([String(e.id), e.tsStart, e.ts, e.blockIntervalMin, e.energy, e.activity])).sort().join();
+  return same(entries) === same(Object.values(_accountingRawEntries || {}));
+}
+
+/** Called when a server read of the entries was applied (index.html). `link`: what was known when that read was started; a reconnect or a change of the entries needs a new one. */
+function partnerEntriesLoaded(link) {
+  const sync = _planningSync;
+  if (!link || sync?.link !== link || sync.heard.has('entries')) return;
+  sync.heard.add('entries');
+  publishWhatWaited();
+}
+function publishWhatWaited() {
+  if (!_planningSync?.statsWait) return publishSharedAccountability();
+  _planningSync.statsWait = false; publishPublicStats();
+}
+
 let _sharedDaySending = null; // the send of the day that has no answer yet; `again`: something newer waits for it
 let _ownSharedRef = null;     // the own record, followed while the day is shared
 
@@ -2426,7 +2452,7 @@ function sendSharedDay(make, signature) {
     const own = _ownSharedRef = { uid, ref, heard() {} };
     ref.on('value', own.heard, () => { if (_ownSharedRef === own) _ownSharedRef = null; }); // signed out
   }
-  const mayGo = () => currentUser?.uid === uid && settings.partnerShareDailyTasks === true && sharingChoiceHeard(['settings', 'live']);
+  const mayGo = () => currentUser?.uid === uid && settings.partnerShareDailyTasks === true && sharingChoiceHeard(['settings', 'live']) && partnerEntriesKnown();
   new Promise(resolve => resolve(ref.transaction(stored => mayGo() ? make(stored) : undefined))).then(({ committed }) => committed, err => {
     console.warn('Shared accountability publish failed', err);
     return false;
@@ -2454,9 +2480,23 @@ function publishSharedAccountability() {
   // A new device does not know yet whether the daily list is shared. Sending now would say "not shared" and remove the list and
   // the numbers. The settings listener publishes as soon as it has answered.
   if (sharing === undefined && !sharingChoiceHeard(['settings'])) return;
+  // While ON is the choice, any device may send the day. So what this one sent with OFF before says nothing any more, also when it sends nothing itself now.
+  if (sharing === true && _lastSharedPayloadSignature?.startsWith('off|')) _lastSharedPayloadSignature = null;
   // ON can be an old copy: it may have been turned off on another device while this one was closed or offline. So the list is sent
   // only after the server's choice has arrived; 'live' publishes then (TASK-123). Also before startSync(): restoring the time record publishes.
   if (sharing === true && !sharingChoiceHeard(['settings', 'live'])) return;
+  if (!partnerEntriesKnown()) { // TASK-141: no total, timeline or task state before her entries are here; partnerEntriesLoaded() publishes then
+    if (sharing === true || _lastSharedPayloadSignature?.startsWith('off|')) return;
+    // OFF never waits: this only removes the day. The total that is there stays, with its own date.
+    const before = _lastSharedPayloadSignature;
+    _lastSharedPayloadSignature = 'off|only the day removed';
+    new Promise(resolve => resolve(fbDb.ref(`uid_${currentUser.uid}/shared`).update({ planUpdate: null, 'today/priorities': null,
+      'partnerView/today': null, 'partnerView/tomorrow': null, 'partnerView/previousDay': null, 'partnerView/planning': null }))).catch(err => {
+      if (_lastSharedPayloadSignature === 'off|only the day removed') _lastSharedPayloadSignature = before; // allow a retry on the next trigger
+      console.warn('Shared accountability publish failed', err);
+    });
+    return;
+  }
   const PT = globalThis.PlanTomorrowModel;
   const tz = settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const todayKey = getDateInTZ(Date.now(), tz);

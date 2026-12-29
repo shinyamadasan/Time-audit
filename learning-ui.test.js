@@ -167,6 +167,22 @@ test('takeActivity saves the session before the item and takes it back when the 
   assert.deepEqual(ui.takeActivity(data({ activity: 'task' }), { ...at, item: { id: 'i', activity: 'learn', learningSessionId: 's1' } }).fields, {}, 'an activity already set is not replaced');
 });
 
+test('TASK-142: what a restored run was is said only when this device can know it', () => {
+  const plain = { id: 'i', updatedAt: 100 }, learn = { ...plain, activity: 'learn', learningSessionId: 's1' };
+  const kind = (copies, { sessions = [], place = null, startedAt = 100 } = {}) => createLearningUi({ authority: () => ({ storedCopies: () => copies }), position: { get: () => place },
+    sessions: { listSessions: () => sessions }, plans: { listPlans: () => [] } }).kindOfRun('i', startedAt);
+  assert.equal(kind([plain]), 'ordinary');
+  assert.equal(kind([learn]), 'learning');
+  assert.equal(kind([{ ...learn, deleted: true }, plain]), 'learning', 'any copy that is a learning one');
+  assert.equal(kind([]), null, 'the task is not on this device');
+  assert.equal(kind([{ ...plain, updatedAt: 101 }]), null, 'changed since the run began');
+  assert.equal(kind([{ id: 'i' }]), null, 'no time of change');
+  assert.equal(kind([{ ...plain, deleted: true }]), null);
+  assert.equal(kind([plain], { sessions: [{ id: 's1', planItemRef: { itemId: 'i' } }] }), null, 'a session still names it');
+  assert.equal(kind([plain], { place: { itemId: 'i', phase: 'learn' } }), null, 'it has a place in a session');
+  assert.throws(() => createLearningUi({ authority: () => ({ storedCopies: () => [plain] }), position: { get: () => null }, sessions: { listSessions() { throw Error('unreadable'); } }, plans: {} }).kindOfRun('i', 100), /unreadable/, 'focus-mode.js takes an error for "not known"');
+});
+
 test('TASK-102: the finish sheet is told of a run only once its entry is logged, and never of a run that Learning Plans started', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const item = { id: 'i', activity: 'learn', learningSessionId: 's1' }, day = { store: 'calendar', id: 'day' };

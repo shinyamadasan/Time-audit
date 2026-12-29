@@ -1716,7 +1716,7 @@ for (const uid of ['alice', 'bob']) {
     await page.evaluate(() => { _pomodoroAutoStart = true; localStorage.setItem('ta3-pomo-auto', '1'); });
     expect(await retainedAccountingResult(page, 'focus-end-work', T0 + MIN)).toBe(true);
     // Only the page opened next sees that the break is over. The one-second ticker of the page before would otherwise end it, if it came before the
-    // reload, and start the next round with the length that is still in that page's field: 1 minute, which is over at T0 + 7.
+    // reload, and start the next round itself.
     await page.addInitScript(at => { if (location.protocol === 'http:') window.__setNow(at); }, T0 + 6 * MIN);
     await page.addInitScript(() => {
       const interval = window.setInterval;
@@ -1737,10 +1737,11 @@ for (const uid of ['alice', 'bob']) {
       }
       const captured = await page.evaluate(() => accountingCoordinator().snapshot().queue.find(op => op.input.name === 'focus-end-break'));
       expect(captured.at).toBe(T0 + 6 * MIN);
-      await page.evaluate(at => { window.__setNow(at); tickPomodoro(); }, T0 + 7 * MIN);
+      // Inside the next round: since TASK-142 it has the chosen length too, 1 minute.
+      await page.evaluate(at => { window.__setNow(at); tickPomodoro(); }, T0 + 6.5 * MIN);
       release(); await resume;
       const after = await remote(world, uid);
-      expect(after.timer).toMatchObject({ mode: 'focus', focusPhase: 'work', startedAt: T0 + 6 * MIN });
+      expect(after.timer).toMatchObject({ mode: 'focus', focusPhase: 'work', startedAt: T0 + 6 * MIN, intervalSecs: 60 });
       expect(after.entries).toEqual([expect.objectContaining({ tsStart: T0, ts: T0 + MIN, blockIntervalMin: 1 })]);
     } finally { release(); await resume?.catch(() => {}); }
   });

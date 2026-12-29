@@ -419,6 +419,49 @@ function capturedFocusFrame(operation, base) {
   return result;
 }
 
+/** TASK-142: every next round and its break take their lengths from the form, and a reload puts that back at 25 and 5. The running Focus
+ *  has both lengths with it, so they go back into the form; what is typed there later still wins. Only for a run that this device started
+ *  itself: after a take-over the record holds neither both lengths nor the task. A learning session only borrows the Work length, so that
+ *  goes back only for a run that is known to be an ordinary one. Not known: the form stays as the reload left it. */
+let _restoredWork = null; // { planItemId, startedAt, minutes } while the kind of run is not known
+let _restoredFields = []; // what was put into the form for this account: { id, own, given }
+function restoreFocusLengths(frame, operations) {
+  const focus = frame.focus;
+  _restoredWork = null;
+  if (!focus || frame.timerOwnerDeviceId !== syncedDeviceId) return;
+  // In the break, the round before it says when it began.
+  const startedAt = focus.pomodoroPhase === 'work' ? focus.pomodoroPhaseStartedAt
+    : frame.entries?.find(entry => entry.ts === focus.pomodoroPhaseStartedAt)?.tsStart;
+  const start = operations.find(operation => operation.at === startedAt && operation.uid === currentUser.uid && operation.device === syncedDeviceId
+    && (['focus-start', 'focus-skip-break'].includes(operation.input.name) ? operation.input.after?.focus?.pomodoroPhaseStartedAt === startedAt
+      : operation.input.name === 'focus-end-break' && !!operation.input.observation?.facts.next));
+  if (!start) return;
+  putFocusLength('pomo-break-min', focus.pomodoroBreakMin);
+  _restoredWork = { planItemId: start.input.after?.focus.activeFocusPlanItemId, startedAt, minutes: focus.pomodoroWorkMin };
+  if (restoredRunKind()) settleRestoredWork();
+}
+function putFocusLength(id, minutes) {
+  const field = document.getElementById(id);
+  if (!field || !Number.isInteger(minutes) || minutes <= 0) return;
+  _restoredFields = [..._restoredFields.filter(item => item.id !== id), { id, own: _restoredFields.find(item => item.id === id)?.own ?? field.value, given: String(minutes) }];
+  field.value = minutes;
+}
+/** 'ordinary', 'learning', or null: not known. A round that began by itself has no task and took its length from the form. */
+function restoredRunKind() {
+  if (!_restoredWork.planItemId) return 'ordinary';
+  try { return globalThis.LearningUI?.kindOfRun(_restoredWork.planItemId, _restoredWork.startedAt) ?? null; } catch { return null; }
+}
+/** Before the Work field is read or shown: the last moment at which the kind of run can be known. */
+function settleRestoredWork() {
+  if (_restoredWork && restoredRunKind() === 'ordinary') putFocusLength('pomo-work-min', _restoredWork.minutes);
+  _restoredWork = null;
+}
+/** Another account does not get the lengths of this one. What the person typed stays, as always. */
+function takeBackRestoredLengths() {
+  for (const { id, own, given } of _restoredFields) { const field = document.getElementById(id); if (field?.value === given) field.value = own; }
+  _restoredFields = []; _restoredWork = null;
+}
+
 function restoreFocusProducer(state, coordinator, at) {
   let frame = cloneUndoValue(state.committed.value);
   let parentId = state.committed.operationId;
@@ -435,6 +478,7 @@ function restoreFocusProducer(state, coordinator, at) {
     frame = capturedFocusFrame(operation, frame); resolved.add(operation.id); parentId = operation.id;
     if (frame.focus) passed.push(focusPhaseKey(frame));
   }
+  restoreFocusLengths(frame, [...state.history, ...operations]); // before the end of a break below, which can start the next round
   adoptFocusProducer(frame, { restoreAt: at, parentId });
   const producer = _focusProducer;
   // The confirmed phase lies behind this one, so drawing it does not set the session back for a second: an Exit just then ended nothing.
@@ -537,6 +581,7 @@ function renderFocusLearningPanel() {
 
 /** The Focus screen after a break that ran out and no next round: the person chooses what comes next. */
 function showFocusBreakDone() {
+  settleRestoredWork();
   document.getElementById('focus-phase-label').textContent = 'BREAK DONE';
   document.getElementById('focus-phase-sub').textContent = 'ready for the next one?';
   document.getElementById('focus-settings-row').style.display = 'flex';
@@ -618,7 +663,7 @@ function clearPersistedFocusSession() {
 /** Account detach changes runtime only; the original owner's envelope/cache remains intact. */
 
 function detachFocusSessionForAccountSwitch() {
-  stopFocusProducer();
+  stopFocusProducer(); takeBackRestoredLengths();
   if (pomodoroPhase === 'idle' && !focusModeOn) return;
   clearInterval(pomodoroTimer);
   pomodoroTimer = null;
@@ -897,6 +942,7 @@ function syncFocusOverlayFromRemote() {
 function clearSyncedFocusOverlay() {
   if (!document.getElementById('focus-overlay')?.classList.contains('open')) return false;
   if (isSyncedFocusMirrorActive()) return false;
+  settleRestoredWork();
   clearInterval(pomodoroTimer);
   pomodoroTimer = null;
   pomodoroPhase = 'idle';
@@ -938,6 +984,7 @@ async function startPomodoro(options = {}) {
     setTimeout(() => { taskInput.classList.remove('focus-task-error'); taskInput.placeholder = 'What are you focusing on?'; }, 2000);
     return false;
   }
+  settleRestoredWork();
   const learningPlan = cloneFocusLearningPlanMetadata(options.learningPlan || pendingFocusLearningPlan);
   const facts = { owner: owner.owner, device: owner.device, task, count: pomodoroCount,
     workMin: parseInt(document.getElementById('pomo-work-min').value) || 25,
@@ -1002,6 +1049,7 @@ function endPomodoroBreak({ producer = _focusProducer, at = Date.now(), leave = 
   if (!focus || focus.pomodoroPhase !== 'break' || frame.timerOwnerDeviceId !== syncedDeviceId || accountingPendingStop()
     || producer?.waitingLearning && !leave) return Promise.resolve(false);
   const timely = !leave && at - focusPhaseEnd(focus) <= FOCUS_AUTO_START_GRACE_MS;
+  settleRestoredWork();
   let next = _pomodoroAutoStart && timely ? { owner: frame._timerStateOwner, device: syncedDeviceId, task: frame.currentTask,
     workMin: parseInt(document.getElementById('pomo-work-min').value) || 25,
     breakMin: parseInt(document.getElementById('pomo-break-min').value) || 5, count: focus.pomodoroCount } : null;
@@ -1030,6 +1078,7 @@ function endPomodoroBreak({ producer = _focusProducer, at = Date.now(), leave = 
 
 async function skipBreak() {
   if (pomodoroPhase !== 'break' || timerOwnerDeviceId !== syncedDeviceId || timeAckBlocks('Skipping Focus break')) return false;
+  settleRestoredWork();
   const facts = { owner: timerStateOwnerRoom(), device: syncedDeviceId, task: currentTask, count: pomodoroCount,
     workMin: parseInt(document.getElementById('pomo-work-min').value) || 25,
     breakMin: parseInt(document.getElementById('pomo-break-min').value) || 5 };
@@ -1266,6 +1315,7 @@ async function enterFocusMode(options = {}) {
   pomodoroTimer = null;
   pomodoroCount = 0;
   pomodoroPhase = 'idle';
+  settleRestoredWork();
   pomodoroWorkMin = parseInt(document.getElementById('pomo-work-min')?.value) || 25;
   pomodoroBreakMin = parseInt(document.getElementById('pomo-break-min')?.value) || 5;
 

@@ -98,7 +98,7 @@ async function openDevice(browser, world, name, seed = {}) {
 }
 async function ready({ page }) {
   await page.waitForFunction(room => globalThis.getChronaSenseRoomCode?.() === room && !!window.LearningSync && !!globalThis.SopUI
-    && _timeAckOnline?.online, ROOM, { timeout: 30000 });
+    && _timeAckOnline?.online && !!window.PlanAuthority?.current(), ROOM, { timeout: 30000 });
 }
 async function withPair(browser, seeds, run) {
   const world = await emulator.fresh(readFileSync(path.join(root, 'firebase.rules.json'), 'utf8'));
