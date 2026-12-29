@@ -6656,6 +6656,48 @@ acceptance:
 
 constraints: Hard Rules 4, 6, 8 and 9. No redesign. Gate `approved`, held for the owner. Independent review.
 
+### TASK-144 - "Take over" writes the right start of the session after a quick save and a switch on the other device
+status: todo
+owner: not assigned; independent review by another account
+source: note N1 of the review of TASK-140 (REVIEW.md on review/task-140, 2026-12-29). 6ae42cb2 and f76735f4 do the same
+priority: P3 (the logged minutes were right in all runs)
+depends-on: none
+files: index.html (where a confirmed timer of the other device becomes the screen: `trackingStartedAt || base.trackingStartedAt`; `takeOverActiveTimer`), www/index.html, tests
+
+context: after a quick save and then a switch on the PC, the phone keeps the start of the session before (0 instead of 31). "Take over" on the phone then writes that start to the server as `trackingStartedAt`.
+
+acceptance:
+  - [ ] forced: quick save at 20, switch at 31, take over at 45: red before, `trackingStartedAt` is 31 after
+  - [ ] a quick save without a switch keeps the start of the session
+  - [ ] logged minutes and the question "Timer was running" are unchanged
+
+constraints: Hard Rules 7, 8 and 9. Gate `approved`, held for the owner. Independent review.
+
+### TASK-145 - A Focus round that ends without a connection goes on to its break, also when the app was opened from its stored copy
+status: todo
+owner: not assigned; independent review by another account
+source: found 2026-12-29 by tests/small-fixes-release.spec.js; live 55006e1b does exactly the same (one run each)
+priority: P3 (no time was lost: the round was logged with its exact 12 minutes once online)
+depends-on: none
+files: focus-mode.js (`tickFocusProducer`, `restoreFocusProducer`), index.html, www mirrors, tests
+
+context: Focus was started and confirmed, the app closed and opened again without a connection. `_focusProducer` is empty then, so nothing ends the round: the clock stands at 0:00, without a word, until the connection is back. A round whose start still waits on the device does go on.
+
+acceptance:
+  - [ ] shown first what happens over several rounds without a connection, and whether any time is missing afterwards
+  - [ ] the round ends at its own time and the break follows, or the screen says plainly what it waits for
+  - [ ] each round is logged once with its own time after the connection is back, also when another device had ended that Focus
+
+constraints: Hard Rules 4, 6, 8 and 9. Gate `approved`, held for the owner. Independent review.
+
+### Release of TASK-140, 141 and 142 (branch release-small-fixes)
+status: review
+owner: claude (builder); review by another account
+base: 55006e1b (live). Merged: 3df08d18, 22e5677b (inside 65e44236), 65e44236. Token 20261229-small-fixes
+added: TASK-140 review M1, S1 and S3 mended; way back worked out again (DECISIONS #94); tests/small-fixes-release.spec.js
+owner page: docs/RELEASE_SMALL_FIXES.md
+constraints: Gate `approved`, held. No merge to main and no deploy without the owner's own OK.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

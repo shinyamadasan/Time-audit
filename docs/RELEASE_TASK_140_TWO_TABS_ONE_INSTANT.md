@@ -18,4 +18,4 @@ Status: candidate on `task-140-two-tabs`, not live. Built on TASK-135. Your entr
 - Not tested on a real phone. The Android app does not have this until it gets its own new version.
 
 ## How to go back
-Nothing new is stored. The steps in [RELEASE_TASK_120_STORAGE.md](RELEASE_TASK_120_STORAGE.md) stay the same. The older version refuses presses while a pair waits and loses nothing. Send everything before you go back: a Stop that still waits is handled there in the old way.
+This part goes live with two others. Use the steps in [RELEASE_SMALL_FIXES.md](RELEASE_SMALL_FIXES.md) only.

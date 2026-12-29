@@ -2831,7 +2831,8 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 8. The second press may already carry the timer that the first one wrote: its basis then has the first one's own operation id. That counts as the same basis; another id, device, account or room does not.
 9. A press made while newer timer news was still being read here has the new timer beside the old screen. It could never be planned again, yet it asked for that forever and blocked the device (also "Take over" while the Stop, switch or quick save of the other device was being read). It is now kept for review (`otherSession` in timer-command.js). A check-in that only moved the block start does not count as another session, so planning again stays possible there. A Start noted with a timer that already runs is the same case.
 10. A Start or Switch that the screen showed running and that is then kept for review offers its minutes. A Switch behind such a Start, which rests on its own proven timer, is sent by itself.
-11. The text says "the timer had already changed on this device" when no other device was involved.
+11. The text says "the timer had already changed on this device" when no other device was involved. For a "Take over" that did not count because the other device had stopped or switched, it says that the other device had already changed the timer.
+12. A quick save in one tab and a check-in in the other: when the quick save came first, the check-in is settled. It carries no time, and the quick save already began a new block of the same session. Only for a check-in, only when this device wrote the timer, and only when the unlogged start moved forward (`classifyStale` in timer-command.js). Before, nothing settled it and the device refused every press; live does the same.
 
 **Known limits.**
 1. At the same millisecond the order is by the random name of the slot. It is the same everywhere, but it need not be the tab that was touched first.
@@ -2839,7 +2840,7 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 3. Point 6 looks at the last writer of the timer. If another device changes the timer between the two ends of Focus, the second end can still ask for "Keep server version", as before.
 4. A Focus reset that an older version kept (point 6) stays as it is; stored data is not repaired.
 
-**The way back.** The way-back build 08abd2d7 and live refuse every press while such a pair waits, and lose nothing. A pair that is sent before going back is no longer there. This version frees such a device when it opens (tested).
+**The way back.** See #94. The way-back build 08abd2d7 and every release before this one refuse every press while such a pair waits, and lose nothing. A pair that is sent before going back is no longer there. This version frees such a device when it opens (tested).
 
 ## 93. Stop ends only the task that the screen showed (TASK-140, December 28, 2026)
 
@@ -2848,9 +2849,21 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 **Decision.**
 1. `prepareRemoteStop()` compares sessions, not names. The Stop holds the start of the unlogged time that the screen showed. That is never before the start of its own session, and always before the start of a later one. If the timer's session (`trackingStartedAt`, or `taskStartTime` when that is empty) began later, the Stop is kept for review and nothing is logged. This also covers a Stop that already waited, and a new session with the same name.
 2. The same session under another name is stopped at the pressed moment and logged under the name it has now, without the plan link of the old name. The app has no way to rename a running task today: every press that names a task starts a session, and "clean up activity names" changes entries only. So this is for a later version or another writer.
-3. The review line says that the other device went on with the new task and that it is still running, until the person archives the line or that task no longer runs.
+3. The review line says that the other device went on with the new task and that it is still running, until the person archives the line or that task no longer runs. The server's timer decides that: its session (`trackingStartedAt`, or `taskStartTime` when that is empty) must not be later than the session for which the Stop was kept (`hold.serverTimer`). A third task, or the same name begun again, is nothing the Stop had to do with, so the line is gone. A quick save there moves only the unlogged start, so the line stays. The screen is not asked: it can lag behind or keep an older start.
 4. The line is made from the kept Stop (`accountingStillOn`), not from a separate note. So nothing new is stored, it is per account like the Stop, it survives a restart also on a full device, and older versions ignore it.
 
 **Known limit.** A renamed session whose unlogged time also moved (a quick save) before the phone read either is not proven to be the same, so that Stop is kept and the line is shown. No press in the app makes this today.
 
 **The way back.** An older version shows the kept Stop with its usual text. A Stop that still waits is handled there as before, so it can log under the old name.
+
+## 94. Three small fixes in one release, and its way back is a plain revert (December 29, 2026)
+
+**Decision.** TASK-140, 141 and 142 go live together, on top of the integrated release (55006e1b, #91). The way back is `git revert -m 1` of that one merge. It gives the app files of 55006e1b byte for byte.
+
+**Why a revert is safe here, although it was not in #91.** 55006e1b already has the rule of #87 (sharing OFF sends no day) and the same `sw.js`, so neither the partner's copy nor the stored copy of the app is left in a state it cannot handle. The three parts store nothing new: the order of two presses is worked out when it is read, "what the partner may get now" lives in memory, and the Focus lengths come from the record that was there before.
+
+**What the older files do with what waits.** An ordinary Stop, Start or sharing choice that waits is sent there. A pair of the same instant (#92) waits there and blocks until this release is back. A Stop pressed during the switch of the other device can log under the old name there (#93). So the owner page says: send everything first.
+
+**Going further back** goes through 55006e1b and the way-back build of #91, never straight to f76735f4 or older.
+
+**Rejected.** *A build of its own as the way back:* it would hold the same files. *Reverting one part alone:* TASK-140 and 142 both change index.html and the version token, and nobody has tested such a mix.

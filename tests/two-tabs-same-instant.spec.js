@@ -8,7 +8,7 @@ test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, timez
 holdEvaluates(test); test.setTimeout(180_000);
 test.beforeAll(openLab); test.afterAll(() => lab?.stop()); test.afterEach(() => { lab.build = null; });
 
-const LIVE = '6ae42cb27828310fd5518beb29e2c21bcdcd2e4a', WAY_BACK_128 = '08abd2d7fa40cee25be5922132dc961c92084b9b';
+const LIVE = '6ae42cb27828310fd5518beb29e2c21bcdcd2e4a', WAY_BACK_128 = '08abd2d7fa40cee25be5922132dc961c92084b9b', BEFORE = '55006e1b5921ef1f0bd6f4c1f9ba995fd28dbd10'; // the release before this one, and its way back
 const P = { stop: () => { stopAndLog(); }, A: () => { startOrSwitchTask('A'); }, B: () => { startOrSwitchTask('B'); }, next: () => { startOrSwitchTask('Next'); }, other: () => { switchToTask('Other'); },
   ping: () => { doPing(); }, focus: () => { enterFocusMode({ task: 'Deep', workMinutes: 25, autoStart: true }); }, focusEnd: () => { confirmExitFocus(); }, reset: () => { resetTimer(); },
   nothing: () => { captureOrdinaryTimer('stop', null, null, null, { end: null, start: taskStartTime, whole: false }); } }; // "Save nothing", answered
@@ -258,7 +258,7 @@ for (const how of ['online', 'offline']) for (const gap of [0, 2, 5]) test(`a qu
   expect(await server(d)).toEqual([['Quick', 0, 10], ['Work', 10, 15]]); expect(await offered(one)).toEqual([]); await expect(review(one)).not.toContainText('another device'); await takesNew(d, 30); none(d);
 });
 test('the same, on a device that the version before had locked: this version frees it', async ({ context }) => {
-  const t = await tabs(context, 'tt_qp_old', { how: 'online', build: '55006e1b5921ef1f0bd6f4c1f9ba995fd28dbd10' }), { d, all: [one, two] } = t;
+  const t = await tabs(context, 'tt_qp_old', { how: 'online', build: BEFORE }), { d, all: [one, two] } = t;
   await together([[one, QUICK], [two, P.ping]]); await expect.poll(() => kept(one), { message: 'the version before is locked' }).toEqual(['ping:conflict']);
   lab.build = null; await finish(t, 15); await act(one, P.stop); await sent(one);
   expect(await server(d)).toEqual([['Quick', 0, 10], ['Work', 10, 15]]); expect(await offered(one)).toEqual([]); await takesNew(d, 30); none(d);
@@ -281,10 +281,10 @@ test('a tab of the live version beside one of this version: this one goes on, se
   await together([[one, P.stop], [two, P.stop]], 2); expect(await locked(one)).toBeNull(); expect(await locked(two), 'the old tab still refuses').toBe('ordinary-source-unreadable');
   await finish(t, 15); expect(await exact(d)).toEqual([['Work', 0, 10 * MIN]]); await takesNew(d, 30); none(d);
 });
-test('back to the way-back version while such a pair waits: it refuses, loses nothing, and this version frees it', async ({ context }) => {
-  const t = await tabs(context, 'tt_wayback'), { d, all: [one, two] } = t;
+for (const [name, build] of [['way-back version', WAY_BACK_128], ['integrated release', BEFORE]]) test(`back to the ${name} while such a pair waits: it refuses, loses nothing, and this version frees it`, async ({ context }) => {
+  const t = await tabs(context, `tt_wayback_${name.length}`), { d, all: [one, two] } = t;
   await together([[one, P.stop], [two, P.stop]], 2); await two.close(); t.all.pop();
-  lab.build = WAY_BACK_128; await reload(d); expect(await locked(one)).toBe('ordinary-source-unreadable'); expect(await kept(one)).toHaveLength(2);
+  lab.build = build; await reload(d); expect(await locked(one)).toBe('ordinary-source-unreadable'); expect(await kept(one)).toHaveLength(2);
   lab.build = null; await reload(d); await finish(t, 15); expect(await exact(d)).toEqual([['Work', 0, 10 * MIN]]); await takesNew(d, 30); none(d);
 });
 for (const how of ['online', 'offline']) test(`the sign that the app is open stops in both tabs, ${how}: no question about a crash`, async ({ context }) => {

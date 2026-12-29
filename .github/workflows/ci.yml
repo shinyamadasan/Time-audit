@@ -97,7 +97,8 @@ env:
   # 965 -> 967: tests/accounting-staged-effects.spec.js, at its deadline the app ends the break itself and the press comes second (alice, bob; playwright --list).
   # TASK-140: 965 -> 1058 (76 cases in tests/two-tabs-same-instant.spec.js, 17 in tests/stop-while-pc-switches.spec.js; WIDER_COUNT unchanged; playwright --list).
   # Small fixes release: the integrated release 967 + TASK-140 93 = 1060 (playwright --list).
-  MANDATORY_COUNT: 1060
+  # Its review fixes: 1060 + 6 + 8 = 1074 (tests/stop-while-pc-switches.spec.js, tests/two-tabs-same-instant.spec.js; playwright --list).
+  MANDATORY_COUNT: 1074
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -206,7 +207,8 @@ env:
   # TASK-142: 2180 + 10 = 2190 (9 in the new tests/focus-length-reload.spec.js, 1 in tests/learning-my-day-focus.spec.js; playwright --list).
   # TASK-142 round 2: 2190 + 21 = 2211 (tests/focus-length-reload.spec.js; playwright --list).
   # Small fixes release: the integrated release 2211 + TASK-141 27 + TASK-142 31 = 2269 (the allowlist case + 1 was in both; playwright --list).
-  WIDER_COUNT: 2269
+  # Where the parts meet, and the way back: 2269 + 7 = 2276 (tests/small-fixes-release.spec.js; playwright --list).
+  WIDER_COUNT: 2276
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -419,8 +421,10 @@ env:
   # TASK-142 with only the off switch changed: web 873e592903c34fee475c4fa2fbd0d55e07d984986d56183cef49844197f3fa91, bundle 37efbf1072bff2dae1f3b78b0bfefc6fe9bfe2501d27f3abe13f3908f612fa33. Use these, not the ones above.
   # TASK-142 round 2 (73fac81f): focus-mode.js, learning-ui.js and plan-authority.js, token 20261228-lent-length, root and www/ (D:/t/pins.mjs). Was web c65b5104..., bundle dfab04eb... at a4d3b38f. Rules unchanged.
   # Round 2 with only the off switch changed: web f57763e4b8bdca46a666f26bedfed66f544c5b5eb86b2e821baa713510bed02d, bundle 019a1d0c0f4988cbbba63b87dba3abb0e7634a1137b3474248b8959cafd3b026. Use these, not the ones above.
-  RELEASE_WEB_TREE: 366ece27c5c7f749ed044f683e070b156b5e9d11884f4b33958472ee9940566c
-  RELEASE_BUNDLE_TREE: 5f071e5100e9b6563a2761540dd7dcc01991c86958901e547d2bc98a85ca82ae
+  # Small fixes release: TASK-140, 141 and 142 with the review fixes of 140 on the integrated release (55006e1b), token 20261229-small-fixes; recomputed (D:/t/pins.mjs). sw.js and rules unchanged.
+  # Small fixes release with only the off switch changed (false in sw.js and www/sw.js): web 72b4ac0e139c71ca83331f3eae3a0cc261fe5bde37c392e04b1866cc9179f42e, bundle 532e55f9db2bd82ca682d9cae95600874666d98a4029fa7a5e1d17aee3abe896. Use these, not the ones above.
+  RELEASE_WEB_TREE: e0877d4b390512227fb17fde5791658bfbba51e06d8a4293b08d4a628daa8e56
+  RELEASE_BUNDLE_TREE: 1913ef9630e6ebb0fb38b968372047bc48f140079683c0cb29914d32e56f2a8e
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
