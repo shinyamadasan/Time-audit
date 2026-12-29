@@ -170,6 +170,11 @@ test('owner ping/auto-log after a peer Stop: covered -> superseded, otherwise he
   const reason = { reason: 'observation-timer-source-changed' }; assert.equal(T.classify(ping, saved(), reason).outcome, 'superseded');
   assert.equal(T.classify(ping, saved({ updatedBy: 'device-phone' }), reason), null);
   assert.equal(T.classify({ ...ping, input: { ...ping.input, name: 'automatic-log' } }, saved(), reason), null);
+  // Only when it is proven that the check-in did not reach the server: sent, no answer, and the timer has moved on since. Then nobody can tell, and it is not settled.
+  const mine = stamp(session, { ...session, blockStartTime: AT, startedAt: AT, _csWrite: undefined }, ping.id), sent = { ...ping, phase: 'unknown', attempts: 1, proposal: { patch: { timer: mine }, before: { timer: session } } };
+  const later = { timer: stamp(mine, { ...saved().timer, _csWrite: undefined }, 'op_own_quick_02') };
+  assert.equal(T.landing(sent, later).proof, 'U'); assert.equal(T.classify(sent, later, reason), null);
+  assert.equal(T.landing(sent, saved()).proof, 'N3'); assert.equal(T.classify(sent, saved(), reason).outcome, 'superseded'); // another change took its place: proven
 });
 
 test('domain and disjointness: a scheduled block never shares a path with a timer command; unknown shapes never disjoint', () => {
