@@ -5663,7 +5663,7 @@ Evidence: D:/ChronaSenseQualificationEvidence/20261228-task135-review/ (logs, ha
 
 **One must-fix, in part 2: a line that says something untrue. It touches no logged time.** Part 1 has no must-fix.
 Hosted run 52446628374: green on this head, first attempt. Gate after the fix: `approved`, held for the owner (accounting).
-**Part 2 is worth its risk: keep it, with M1 mended.** Without it, Stop ended a task the person had not seen and logged its minutes under the old name in 4 of 8 forced cases on f76735f; here in 0 of 8.
+**Part 2 is worth its risk: keep it, with M1 mended.** Without it, Stop ended a session the person had not seen in 4 of 8 forced cases on f76735f, 2 of them with its minutes under the old name; here in 0 of 8.
 
 ### Must fix
 - **M1. "Not stopped: ... and it is still running" names a session that the Stop had nothing to do with.** `accountingStillOn()` looks at whatever the other device runs now, not at the session for which the Stop was kept.
