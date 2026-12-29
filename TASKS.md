@@ -6498,10 +6498,10 @@ context:
   read from the form field, which is back at its default. Live 6ae42cb2 reads the same field; run there: 8 of 9 forced cases red.
 
 acceptance:
-  - [ ] shown on live 6ae42cb2 or shown not to happen there
-  - [ ] after a reload in Focus or in a break, next round, short break and long break keep the chosen lengths
-  - [ ] a length the person changes afterwards wins; without a stored length the default stays
-  - [ ] forced tests red before, green after; logged time unchanged
+  - [x] shown on live 6ae42cb2 (8 of 9 forced cases red)
+  - [x] after a reload in Focus or in a break, next round and break keep the chosen lengths (the app has no long break)
+  - [x] a length the person changes afterwards wins; without a stored length the default stays
+  - [x] forced tests red before, green after; logged time unchanged
 
 constraints: Hard Rules 4, 6, 8 and 9. No redesign. Gate `approved`, held for the owner. Independent review.
 

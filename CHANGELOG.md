@@ -8881,3 +8881,12 @@ S2: is in test-clock-and-races 83707cd0. S3: DECISIONS #87, how long the wait la
 tests: 12 new cases in tests/partner-totals-wait.spec.js. entry-validation: the listener is run with the sync state it now uses, one more check. sharing-off-offline: waits until the page has loaded, same checks.
 token: 20261228-off-always; 20261228-totals-wait is retired. Count: 912 mandatory (unchanged), 2,179 wider (2,167 + 12). Known-failures list, rules, functions, stored formats, extension and sw.js unchanged. Nothing merged or deployed.
 gate: approved, held for the owner; independent recheck by another account.
+
+## TASK-142 After a reload the next Focus round keeps the chosen length · 2026-12-28 (built by Claude)
+base: test-clock-and-races 81894f9a. Commits fbec6aab (forced tests), a4d3b38f (app), 28933114 (count, pins); tests only: a64bcdbd, 90fe836c, 4ada2428.
+cause: the next rounds read the length fields of the Focus form, and a reload puts those back to 25 and 5. Live 6ae42cb2 does the same.
+focus-mode.js: `restoreFocusLengths()` puts the two lengths that the stored Focus record already holds back into the form, only on the device that owns the run; `settleRestoredWork()` does it for Work when it is first needed, because a learning run only borrows its length. learning-ui.js: `isLearning()`. No new stored field; an older version is not affected.
+tests: new tests/focus-length-reload.spec.js (9), one new case in learning-my-day-focus. Waits added, no check changed: full-storage-ends (a start has arrived), learning-sync (the plan day is known), focus-my-day-controls (the scroll has ended).
+limits: the app has no long break. Another device that shows or takes over the run uses its own form; the shared timer holds only the current part, so that needs a new shared field. After a reload during a learning run the own Work length is not known and is 25, as before.
+token: 20261228-focus-length; 20261228-off-always is retired. Count: 912 mandatory (unchanged), 2,190 wider. Known-failures list, rules, functions, stored formats, extension and sw.js unchanged. Nothing merged or deployed.
+gate: approved, held for the owner; independent review by another account.

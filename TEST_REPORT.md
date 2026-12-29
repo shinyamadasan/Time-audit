@@ -7576,10 +7576,19 @@ browser, partner, sharing, pairing, settings: 154 of 156. Red: wife-shared-accou
 untested: hosted CI, a real phone, the Android app, Safari, Firefox, real accounts, the live database. The accounting, full-storage and offline browser files were still running when this was written; the result goes to the coordinator.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-task141-r2/
 
-## TASK-142 WORK IN PROGRESS, not ready for review · 2026-12-28 (Claude, the builder)
-Paused by the coordinator at 13:10 because the PC was overloaded. The browser runs below were cut short and count as NOT RUN.
-done: live 6ae42cb2 8 of 9 forced cases red; app code of 83707cd0: not all nine ran to a counted end, repeat it. With the fix: the nine forced cases and the learning case green, in parts. npm test 3,335 tests, 3,334 passed, 1 skipped; lint 0 errors; list 3,127 = 912 + 2,190 + 25.
-cut short (run / planned): Focus and learning files 321 / 334; accounting-staged-effects, focus-authority, acceptance-boundary, partial-log-anchor, stale-command 380 / 503; account-successors, qualification-closure, offline-checkin, overtaken, install-interruption, full-storage (Focus, check-in, reload, break) 73 / 333; full-storage-ends side by side with 81894f9a 6 / 8 on each side.
-open: full-storage-ends "offline: Focus that was on is ended", "near the line: break from a session", "near the line: Focus from nothing" were red here once under load. Not known yet if the fix or the load is the cause.
-open, not from TASK-141 or 142 files: offline-opening "cut in the middle" is red now and then; the new page ran an older life-feed-model.js for 60 s. Not shown on 7c0f5225 yet.
-evidence: D:/ChronaSenseQualificationEvidence/20261228-task142/
+## TASK-142 After a reload the next Focus round keeps the chosen length · 2026-12-28/29 (Claude, the builder)
+forced cases (tests/focus-length-reload.spec.js, 9): live 6ae42cb2 8 red, 1 green; app code of 83707cd0 8 red, 1 green; with the fix 9 green. The learning case in learning-my-day-focus.spec.js green.
+npm test 3,335 tests, 3,334 passed, 1 skipped, 0 failed; lint 0 errors; list 3,127 = 912 + 2,190 + 25.
+browser groups, one run at a time, 1 worker, each started below 60 % CPU, complete:
+- Focus and learning files: 266 of 334 passed, 68 red, 66 of them on the known list; the two others are below.
+- accounting-staged-effects, focus-authority, acceptance-boundary, partial-log-anchor, stale-command: 499 of 503, 4 red, all on the known list.
+- account-successors, qualification-closure, offline-checkin, overtaken, install-interruption, full-storage (Focus, check-in, reload, break): 331 of 333, 2 red, both on the known list. An earlier run of this group was cut at 99 by the 2 hour limit and is not counted.
+- full-storage-ends complete, with the new waits: 64 of 64 with the fix, 64 of 64 with the app files of 81894f9a. learning-sync 13 of 13 with its new wait.
+reds that were open, each tried equally with and without the fix; none comes from it:
+- full-storage-ends (Focus that was on, a log by hand, near the line): the case went on while its own start was still being sent; settle() ends after 0.7 s without a change. Each PATCH held 2.5 s: 6 of 6 red with, 6 of 6 red without, at the same lines. With the new wait and the same hold: 9 of 9 and 9 of 9 green, "Away" cases included. a64bcdbd.
+- learning-sync "resumed on the other": PlanAuthority.current() is null until the server's first answer, and the probe threw. Server data 6 s late: 2 of 2 red with, 2 of 2 red without; with the new wait 2 of 2 green. 90fe836c. A first try to force it (4 s, by path) held nothing and proves nothing.
+- account-successors "logout/login detaches": was a 30 s test timeout on the overloaded PC. Calm: 6 of 6 with, 6 of 6 without, about 6 s each. No change made; the time limit is thin on a slow PC.
+- focus-my-day-controls "closed by keyboard: the task button is in view": red 1 of 1 in the group, then 2 of 4 with and 0 of 4 without; traced 3 of 12 and 0 of 12. The smooth scroll goes from 5724 to 459 in 1.20 to 1.22 s in both; the case looked after about 1.15 s, at the very edge. Looking 0.1 s earlier: not in view 5 of 5 with and 5 of 5 without; 0.2 s later: in view 5 of 5 and 5 of 5. Now waited for, 12 of 12. 4ada2428.
+- learning-plan-ui "Start Focus control remains usable": 4 of 4 red with, 4 of 4 without. Known test fault, already corrected in TASK-137 (4c4d53bd), which is not in this base.
+not checked: hosted run, a real phone, Android, the extension; offline-opening "cut in the middle" was not looked at again.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-task142/ (resume/ for the complete groups)
