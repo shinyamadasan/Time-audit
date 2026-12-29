@@ -8969,3 +8969,14 @@ tests: 21 new cases in tests/focus-length-reload.spec.js, one in learning-ui.tes
 limits: an ordinary task that was changed, ticked, moved or deleted during its run, or that a learning session still names, counts as not known: 25 after a reload, as on live. The same after a take-over with a reload.
 token: 20261228-lent-length; 20261228-focus-length is retired. Count: 912 mandatory (unchanged), 2,211 wider (2,190 + 21). Known-failures list, rules, functions, stored and shared formats, extension and sw.js unchanged. Nothing merged or deployed.
 gate: approved, held for the owner; independent recheck by another account.
+
+## Small fixes release: TASK-140, 141 and 142 together · 2026-12-29 (built by Claude)
+base: 55006e1b (live). Merged: 3df08d18 (TASK-140) and 65e44236 (TASK-142, which has 22e5677b of TASK-141 in it). Conflicts: the version token, the counts and pins in ci.yml, the ends of the four record files (both sides kept) and one comment in accounting-staged-effects.spec.js. No app line of any side was lost.
+ab697103, review M1 of TASK-140: "Not stopped ... still running" is shown only while the server's timer is still the session for which the Stop was kept.
+385ca4d4, S3: a "Take over" that did not count says that the other device had already changed the timer.
+cdf318ff, S1: a check-in in one tab behind a quick save in the other is settled (timer-command.js, `block-already-renewed`). A device that 55006e1b had locked this way comes free.
+way back: `git revert -m 1` of the merge, which gives 55006e1b byte for byte (DECISIONS #94). The way back on the page of TASK-140 was wrong and now points to docs/RELEASE_SMALL_FIXES.md.
+tests: 6 new in stop-while-pc-switches, 8 in two-tabs-same-instant, 7 in the new small-fixes-release.spec.js, more checks in timer-command.test.js.
+found, not changed: TASK-144 (note N1) and TASK-145 (a confirmed Focus round stands at 0:00 when the app was opened without a connection). 55006e1b does the second one too.
+token: 20261229-small-fixes. Count: 1,074 mandatory, 2,276 wider, 25 others. Pins recomputed, also for the off switch. sw.js, rules, functions, stored formats and the known-failures list unchanged. Nothing merged to main or deployed.
+gate: approved, held for the owner; independent review by another account.

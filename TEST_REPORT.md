@@ -7754,3 +7754,19 @@ browser, one run at a time, 1 worker, started below 60 % CPU: learning-my-day-fo
 the reviewer's own file (zzrv142.spec.js) on this code: 22 of 23. A: 25, 25; B: 25; ordinary runs 45, 45. The red one, "04 closed for hours", was red in the review too, with and without TASK-142: "Start next session" does not start while the task field is empty.
 not checked: hosted run, a real phone, Android, the extension; together with TASK-139 and TASK-140; the groups with successors, install-interruption, offline-checkin and the other full-storage files were not repeated for round 2.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-task142/resume/ (r2-*, r3-*, r4-*)
+
+## Small fixes release (TASK-140, 141, 142) · 2026-12-29 (Claude, the builder)
+red before, green after, the same new cases:
+- M1: 4 red of 6 (third task; stop and a third task at 600; stop and the same name at 600; quick save, then a third task). The other 2 (quick save, check-in there: the line stays) were green before and after.
+- S3: 3 red of 3. S1: 4 red of 7 (online 0, 2 and 5 ms, and a device that 55006e1b had locked); the 3 offline cases were green before too.
+npm test 3,347 tests, 3,346 passed, 1 skipped, 0 failed; lint 0 errors; list 3,375 = 1,074 + 2,276 + 25.
+browser, one run at a time, 1 worker, started below 60 % CPU:
+- two-tabs-same-instant and stop-while-pc-switches 106 of 106; two-tabs once more with the case for 55006e1b, in the third group.
+- focus-length-reload, learning-my-day-focus, integrated-release, partner-totals-wait 106 of 106.
+- small-fixes-release, two-tabs, accounting-account-successors, install-interruption 107 of 112. The 5 red ones are all in install-interruption and all on the known list, which is unchanged.
+- offline-checkin, full-storage, full-storage-overtaken 101 of 101.
+way back, in a throwaway clone: merge gives the release; revert gives 55006e1b exactly; revert of that gives the release; back a second time gives 55006e1b; the same after the off switch was pushed and reverted; from there the way-back build of #91 merges without a conflict.
+way back, in the browser with the real files of both builds: a Stop and a Start waiting, sharing OFF, ON, OFF just pressed offline, ON just pressed offline: 4 of 4. Times right, the partner got what was chosen, the total never went down, the stored copy changed to that release, and forward again. A pair of the same instant waiting: 55006e1b refuses presses, loses nothing, and this release frees it.
+the new file was corrected before it was green; no app change came from it: the partner total is in another place with sharing ON; sessions of a few seconds count 0 minutes for the partner; opened without a connection the app refuses to stop another device's session (55006e1b too); TASK-145.
+not checked: a real phone, Android, the extension, Safari, Firefox, real accounts, the live database; a Stop pressed during the switch of the PC on 55006e1b's files (from the review: it can log under the old name).
+evidence: D:/ChronaSenseQualificationEvidence/20261229-small-fixes/
