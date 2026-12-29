@@ -8991,3 +8991,9 @@ answers ad1cc406 (approved, subject to a green hosted run). No app file, token, 
 way back: the release is published by fast-forward, so there is no merge to revert. The branch rollback/20261229-small-fixes is one commit on top of the final head with the whole tree of 55006e1b. The owner page and DECISIONS #94 say so.
 owner page and DECISIONS #92: the three pairs that still lock are named; new task TASK-146. The page also says that a Stop during the PC's switch can end the PC's new task on the files of before.
 timer-command.test.js: the condition `proven` of the rule for a quick save and a check-in is guarded.
+
+## Small fixes release: a red hosted case that read half a record · 2026-12-29 (built by Claude)
+answers hosted run 52498832710 on 77250f44, wider shard 3. No app file, token, pin or count changed.
+tests/partner-sharing-text.spec.js, `received()`: the partner can read `public` and `shared` only one by one, and the app wrote both between the two reads. The helper now reads `public` again after `shared` and takes the record only when it is the same. What is compared did not change; all cases of the file use it.
+way back: made again on the new head as rollback/20261229b-small-fixes. The branch without the b belongs to 77250f44 and is not to be used.
+new task: TASK-147, found on the way; 55006e1b does the same.

@@ -22,15 +22,16 @@ Close all ChronaSense tabs and open the app once with internet, on every device.
 - After a quick save and a switch on the PC, "Take over" on the phone can keep an older start of the session in the background. The minutes that are logged are right. This is not new and has its own task.
 - If you open the app without internet during Focus, the clock can stand at 0:00 when the round is over. The round is logged with its right time once you are online, and the break starts then. This is not new and has its own task.
 - **The Android app gets none of this** until it has its own new version.
+- If someone never logged anything, their partner reads "Partner" in Settings, not the name. This is not new and has its own task.
 
 ## How to go back
 Nothing new is stored, so your time, plans and texts stay. Going back gives the release of December 29. If something else went live after this release, stop and ask first.
 
 1. If you can: open the app with internet on each device until nothing says "waiting" or "saving", and close the other tabs.
-2. The way back is ready as a branch, `rollback/20261229-small-fixes`: one commit on top of this release, with all files as they were on December 29.
+2. The way back is ready as a branch, `rollback/20261229b-small-fixes`: one commit on top of this release, with all files as they were on December 29.
    `git fetch origin`
-   Check: `git diff --stat 55006e1b origin/rollback/20261229-small-fixes` prints nothing.
-   `git push origin origin/rollback/20261229-small-fixes:refs/heads/main`
+   Check: `git diff --stat 55006e1b origin/rollback/20261229b-small-fixes` prints nothing.
+   `git push origin origin/rollback/20261229b-small-fixes:refs/heads/main`
 3. If git refuses the push, something else is on `main`. Do not force it. Stop and ask.
 4. After about two minutes open the app again with internet, twice.
 

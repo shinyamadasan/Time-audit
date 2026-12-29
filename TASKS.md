@@ -6707,11 +6707,27 @@ acceptance:
 
 constraints: Hard Rules 7 and 9. Never settle something that carries time without proof. Gate `approved`, held for the owner. Independent review.
 
+### TASK-147 - The partner's name shows in Settings also before anything was logged
+status: todo
+owner: not assigned; independent review by another account
+source: found 2026-12-29 with the red case of hosted run 52498832710; 55006e1b does exactly the same (compared)
+priority: P3 (only a name in one place; nothing wrong is shared)
+depends-on: none
+files: index.html (`renderPartnerSettings`), www/index.html, tests
+
+context: an account that never logged anything sends the partner its shared day but not the small older record (`/public`), because that one goes only with a change of the entries. In Settings the partner then reads "Partner" as the name at "Accountability Partner", until the first entry. Every other place shows the right name: it falls back to the name in the shared day, as `renderPartnerSees` does.
+
+acceptance:
+  - [ ] an account without entries, linked: Settings shows the partner's name; red before, green after
+  - [ ] with neither record there it still says "Partner"
+
+constraints: no change of what is stored or shared. Gate `approved`, held for the owner. Independent review.
+
 ### Release of TASK-140, 141 and 142 (branch release-small-fixes)
 status: review
 owner: claude (builder); review by another account
 base: 55006e1b (live). Merged: 3df08d18, 22e5677b (inside 65e44236), 65e44236. Token 20261229-small-fixes
-added: TASK-140 review M1, S1 and S3 mended; way back worked out again (DECISIONS #94, branch rollback/20261229-small-fixes); tests/small-fixes-release.spec.js
+added: TASK-140 review M1, S1 and S3 mended; way back worked out again (DECISIONS #94, branch rollback/20261229b-small-fixes); tests/small-fixes-release.spec.js
 owner page: docs/RELEASE_SMALL_FIXES.md
 constraints: Gate `approved`, held. No merge to main and no deploy without the owner's own OK.
 

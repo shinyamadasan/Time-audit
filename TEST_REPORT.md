@@ -7782,3 +7782,13 @@ evidence: D:/ChronaSenseQualificationEvidence/20261229-small-fixes/ (gc1, gc2, c
 ## The four points of the review of the small fixes release · 2026-12-29 (Claude, the builder)
 timer-command.test.js: 46 of 46; with `proven` taken out of the rule 1 red (a check-in that was sent without an answer would be settled), put back: green.
 rollback, rehearsed in a throwaway clone with the commands of the owner page: see the report to the coordinator for the commit; the branch cannot be named by number here, because it is made on top of this commit.
+
+## The red case of hosted run 52498832710 · 2026-12-29 (Claude, the builder)
+"before noon with an empty day ...", `public` not named. It was null: the test had read `public` before the app wrote it and `shared` after it.
+trace: one try, between 145,778 and 145,810 ms; the download of her entries was answered at 145,755, and the app sends both parts after that. The order of the writes is not in the trace; it was measured here.
+measured (writes in the order the server stored them): this release waits for the entries, then stores `public`, and `shared` 5 to 14 ms later. 55006e1b stores `shared` first and `public` about 0.2 s later in these runs, so there the test found both. On this release no record with `shared` and without `public` was seen, except for an account without entries: that never gets `public`, in both builds (TASK-147).
+forced (the first read before the writes, the second after them): old helper red 5 of 5 with the same text; new helper green 5 of 5. An app that never sends `public`: the new helper is red, 2 of 2.
+repeats, 1 worker, started below 60 % CPU: the two cases that compare the whole record 40 of 40; the whole file 3 times, 90 of 90; partner-totals-wait, sharing-off-reconnect and small-fixes-release 46 of 46.
+the same pattern elsewhere: sharing-off-reconnect and small-fixes-release read only `shared`, in one read. partner-totals-wait reads both, but never compares one with the other.
+npm test 3,347 tests, 3,346 passed, 1 skipped, 0 failed; lint 0 errors; list 3,376, unchanged.
+evidence: D:/ChronaSenseQualificationEvidence/20261229-small-fixes/ (p209*, proof/) and 20261229-release4-ci/ev3/

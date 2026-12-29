@@ -2859,7 +2859,7 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 
 ## 94. Three small fixes in one release, and its way back is one commit with the files of before (December 29, 2026)
 
-**Decision.** TASK-140, 141 and 142 go live together, on top of the integrated release (55006e1b, #91). The tested commit itself is published, by fast-forward, so there is no merge commit to revert. The way back is the branch `rollback/20261229-small-fixes`: one commit on top of the release whose whole tree is that of 55006e1b. It goes to main by fast-forward as well, and git refuses that when something else is on main.
+**Decision.** TASK-140, 141 and 142 go live together, on top of the integrated release (55006e1b, #91). The tested commit itself is published, by fast-forward, so there is no merge commit to revert. The way back is the branch `rollback/20261229b-small-fixes`: one commit on top of the release whose whole tree is that of 55006e1b. It goes to main by fast-forward as well, and git refuses that when something else is on main.
 
 **Why the files of before are safe here, although they were not in #91.** 55006e1b already has the rule of #87 (sharing OFF sends no day) and the same `sw.js`, so neither the partner's copy nor the stored copy of the app is left in a state it cannot handle. The three parts store nothing new: the order of two presses is worked out when it is read, "what the partner may get now" lives in memory, and the Focus lengths come from the record that was there before.
 
