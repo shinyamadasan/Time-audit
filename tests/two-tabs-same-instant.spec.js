@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test';
 import { holdEvaluates } from './accounting-retained-action.js';
 import { T0, MIN, checkNow, serverSince, settle } from './full-storage-support.js';
-import { act, back, cut, device, keepOn, lab, log, none, offered, openLab, peer, reload, running, sent, start, takesNew, to } from './overtaken-support.js';
+import { act, back, cut, device, keepOn, lab, log, none, offered, openLab, peer, reload, review, running, sent, start, takesNew, to } from './overtaken-support.js';
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, timezoneId: 'America/Phoenix' });
 holdEvaluates(test); test.setTimeout(180_000);
 test.beforeAll(openLab); test.afterAll(() => lab?.stop()); test.afterEach(() => { lab.build = null; });
@@ -191,6 +191,7 @@ for (const [what, press, want] of [['Stop', () => { stopAndLog(); }, [['PC work'
     await to(one, 10); await cut(d, 'offline'); const mine = await one.evaluate(async () => { const c = accountingCoordinator(), capture = c.submit; let id; c.submit = (input, o) => capture.call(c, input, { ...o, onCaptured(op) { id = op.id; o?.onCaptured?.(op); } }); takeOverActiveTimer(); await new Promise(r => setTimeout(r, 300)); return id; });
     expect(mine).toBeTruthy(); const press1 = await takeOut(one, 0); await peer(browser, d, [[14, press]]); await to(one, 15); await back(d); await sent(one);
     expect(await putBack(one, [await overNew(one, press1)])).toBe(true); await to(one, 16); await reload(d); await checkNow(one); await sent(one);
+    await expect(review(one)).toContainText('the other device had already changed the timer'); await expect(review(one)).not.toContainText('not proven');
     expect(await server(d)).toEqual(want); expect(await locked(one)).toBeNull();
     await to(one, 20); if (!await running(one)) await takesNew(d, 20); else { await act(one, () => { takeOverActiveTimer(); }); await sent(one); expect(await one.evaluate(() => timerOwnerDeviceId === syncedDeviceId)).toBe(true); }
     none(d);

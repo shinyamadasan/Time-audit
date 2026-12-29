@@ -5913,7 +5913,8 @@ function accountingSpanText(span) {
 /** TASK-140: kept for review because this device itself had changed the timer: in another tab, or just before. */
 const accountingChangedHere = operation => !!operation?.hold?.serverTimer && operation.hold.serverTimer.updatedBy === operation.device && operation.hold.reason !== 'clock-behind';
 const accountingHoldWhy = operation => accountingChangedHere(operation) && ['not-overtaken-by-peer', 'timer-command-stale', 'session-changed', 'session-ended-elsewhere'].includes(operation.hold.reason)
-  ? 'the timer had already changed on this device' : ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed';
+  ? 'the timer had already changed on this device' : operation.input.name === 'takeover-timer' && operation.hold.reason === 'not-overtaken-by-peer' && operation.hold.serverTimer?.updatedBy
+    ? 'the other device had already changed the timer' : ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed';
 /** TASK-140: a Stop of another device's session, kept because the next one had begun there, while that device still runs: nobody may think that all stopped. */
 function accountingStillOn(operation) {
   if (!operation?.input.remoteStop || operation.hold?.reason !== 'session-changed') return '';
