@@ -5658,3 +5658,53 @@ npm test: 3,279 tests, 3,278 passed, 0 failed, 1 skipped. Lint 0 errors, 210 war
 A real phone, the Android app, other browsers, real accounts, SMOKETEST.md by hand. The whole accounting browser suite was not repeated (the hosted run did it). M1 was not looked for on live or the other releases; there the Stop is refused while old entries wait.
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261228-task135-review/ (logs, harness, suggested.patch).
+
+## TASK-140, two tabs in the same instant, and Stop during a switch - CHANGES NEEDED (2026-12-29, head 3df08d1, base f76735f, live)
+
+**One must-fix, in part 2: a line that says something untrue. It touches no logged time.** Part 1 has no must-fix.
+Hosted run 52446628374: green on this head, first attempt. Gate after the fix: `approved`, held for the owner (accounting).
+**Part 2 is worth its risk: keep it, with M1 mended.** Without it, Stop ended a task the person had not seen and logged its minutes under the old name in 4 of 8 forced cases on f76735f; here in 0 of 8.
+
+### Must fix
+- **M1. "Not stopped: ... and it is still running" names a session that the Stop had nothing to do with.** `accountingStillOn()` looks at whatever the other device runs now, not at the session for which the Stop was kept.
+  - `line-third`: the PC switches to PC two at 31; Stop on the phone at 45; the PC switches to Email at 55. The line then says "went on with Email".
+  - `line-nextday`: the same, but the PC stops at 55 and begins Email at minute 600. The line had gone, and comes back: "Not stopped: other device went on with Email, and it is still running. Press Stop again to end it." Seen in 2 of 2 runs each.
+  - It invites the person to stop a session that is fine. The owner page and DECISIONS #93 say that the line ends when that task ends.
+  - Way to mend it: show it only while the server's timer is still that session. Its session start (`trackingStartedAt || taskStartTime`) is not later than `hold.serverTimer.taskStartTime`; a quick save there moves only the latter, forward. Take the start from the server's timer, not from the screen: the screen can keep an older start (N1).
+  - Tests: a third task, a stop and a new task later, the same name again, a quick save there (the line stays), each also after a reload.
+
+### Should fix
+- **S1. One pair still locks the device: a quick save in one tab and a check-in in the other, online.** The check-in stays in `observation-timer-source-changed`: `classify()` returns null for a check-in of the same session of this device, so nothing settles it. Every press is refused, also after a reload and "Check now".
+  - Forced: 3 of 3 here; 1 of 1 on f76735f and on 6ae42cb. Not forced: 1 of 2 at 0 ms, 0 of 10 from 3 to 120 ms. Offline it is right.
+  - Not new, and there is a way out: "Keep server version" is offered and frees it, and so does taking over on another device. No time was lost.
+  - A check-in comes by itself, in every open tab. So mend it in this round if it stays small; if not, the page and #92 must name it, because they promise that the app no longer locks.
+- **S2. The way back on the owner page is wrong for its place in the queue.** It sends the reader to page 120, and so to way-back-task-128. After 55006e1 that is forbidden (#91): it would send the day to the partner again with sharing OFF. The steps are in answer 7.
+- **S3. The review line for a "Take over" that did not count says "the timer changed, but not proven by another device"**, also when the PC simply stopped or switched. Say that the other device had already changed it.
+
+### Notes
+- **N1. The builder's suspicion is true, and live does it too.** After a quick save and then a switch on the PC, the phone keeps the start of the session before (0 instead of 31), and "Take over" writes it to the server as `trackingStartedAt`. Seen on 6ae42cb, f76735f and here. The minutes logged after it were right. Own task.
+- N2. Quick save 3 to 30 ms after a check-in in the other tab, online: it was not logged and nothing was kept; Work ran on and was logged in full. I did not look at the message in that tab, nor run this order on live.
+
+### Answers
+1. **The lock.** Gone in all pairs that I tried except S1: 26 offline, 26 online, 6 on a full device, 3 with old entries, 18 with the end of Focus. "Take over" and Stop while the PC's stop, switch, quick save or check-in is being read, also with a dropped line: 18 of 18 settle. With old entries or a full device a "Take over" is refused with a message; a Stop is kept and right: 16 of 16.
+   39 random histories (2 or 3 tabs, 5 steps): 38 right, 1 is S1. No minute was logged twice and none was lost for good.
+2. **The order of presses.** None was dropped: the one that did not count was in the review list, with its free minutes. A device in such a state from 6ae42cb or f76735f was right after opening this version: 26 of 26, of which 6 had shown the locked message. An older tab beside it: 8 of 8 right after closing it; until then it refuses presses, as the page says.
+   The new "keep for review" rule in `classify()` takes only presses that could never have been sent (from the code).
+3. **Part 2.** 16 cases of what the PC did unseen (switch, quick save and switch, the same task again, Away, break, Focus, undo, two switches), read late or offline: the right session goes on, names and minutes right. The line is right at first; later see M1.
+   If the answer never comes: the Stop is kept, the screen still shows the task running, and a second Stop or a Start is refused with a message. The same on f76735f. When the line returned, it was right.
+4. **The correction.** Right. Without its device condition the unit test turns red. The end of Focus in two tabs: 18 of 18. The PC had taken the Focus over or ended it before: 2 of 2, kept or settled, nothing twice. I found no other place that mixes up tab and device: the pair rule needs the same device, and the other rules ask who owns or wrote the timer (from the code).
+5. **Repeated after the correction:** all of the above ran on this head. The case that was red before is green in the hosted run.
+6. See N1.
+7. **The way back to f76735f with something waiting:** 27 of 27 there and forward again, nothing lost or twice. While a pair waits, or a "Take over" that was pressed during the PC's switch, that version refuses presses until this one is back. A Stop pressed during the PC's switch logs under the old name there (1 of 1).
+   **Steps, when this is released on top of 55006e1:** open the app online on each device until nothing waits, and close other tabs; then revert the merge of TASK-140 alone (`git revert -m 1 <that merge>`) and push once. That gives 55006e1, whose accounting files are those of f76735f. Never f76735f itself or way-back-task-128. To go back behind 55006e1, use its own page. I tested the accounting part of this, not that git step.
+8. **Release records right:** token, three pins (worked out again), count 1058 (listed), `www/` the same, rules and known-failures list unchanged. The two changed older tests are not weaker.
+
+**With 55006e1: no conflict in meaning found.** Its accounting-command.js and timer-command.js are those of f76735f, and index.html merges without a conflict apart from the version token. The merged build needs its own token, pins, count, hosted run and the corrected way back. The combination itself was not run.
+
+### Tests
+296 browser cases of my own, one worker, one run at a time: 273 on this head, the rest on f76735f and 6ae42cb to compare. Lint 0 errors. I did not run `npm test` in full; the hosted run did.
+
+### Not verified
+A real phone, the Android app, other browsers, real accounts, SMOKETEST.md by hand, the look of the new line, a lock by an automatic log in place of the check-in (the code suggests the same as S1).
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261229-task140-review/ (logs, harness, pins.txt).
