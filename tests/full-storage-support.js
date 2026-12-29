@@ -46,7 +46,7 @@ export async function startHarness() {
       app.database().useEmulator('127.0.0.1',${emulator.port},{mockUserToken:${JSON.stringify(token(who.uid))}});
       app.database().INTERNAL.forceWebSockets();
       const user={uid:${JSON.stringify(who.uid)},displayName:'Local proof',email:'proof@example.invalid',getIdToken:()=>Promise.resolve(${JSON.stringify(token(who.uid))})};
-      firebase.auth=()=>({currentUser:user,onAuthStateChanged:fn=>{globalThis.__authChanged=fn;globalThis.__authUser=user;setTimeout(()=>fn(user),0);return()=>{};},signOut:async()=>{}});
+      firebase.auth=()=>({currentUser:user,onAuthStateChanged:fn=>{setTimeout(()=>fn(user),0);return()=>{};},signOut:async()=>{}});
       firebase.auth.GoogleAuthProvider=class{};firebase.auth.GoogleAuthProvider.credential=()=>({});
     })();` }));
     await context.addInitScript(T0 => {

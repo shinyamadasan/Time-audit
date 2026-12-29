@@ -160,8 +160,6 @@ function makeSharedDb() {
     // only after that sync has heard the saved choice (TASK-124), so these pages start it too, and wait for its first answers.
     await page.evaluate(() => startSync());
     await page.waitForFunction(() => ['settings', 'live'].every(source => _planningSync.heard.has(source)));
-    // This stand-in has no accounting server: here the entries of the page are the account's, as after that first read (TASK-141).
-    await page.evaluate(() => partnerEntriesLoaded(_planningSync.link));
   }
   return {
     attach,

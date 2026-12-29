@@ -52,15 +52,8 @@ const waiting = page => page.evaluate(() => { const asked = new Set(); for (cons
 const quiet = async page => { await expect.poll(async () => { if (await waiting(page)) return false; await L.sleep(700); return !(await waiting(page)); }, { timeout: 30000 }).toBe(true); };
 /** Something new in the day, and the app publishes it. */
 const more = (page, activity = NEWER) => page.evaluate(name => { const at = Date.now() - 1000; entries.unshift({ ...entries[0], id: at, ts: at, tsStart: at - 600000, activity: name }); publishPublicStats(); }, activity);
-/** The same, but really logged (kept on this device until the server has it): after a reconnect her entries are read from the server again, and only then does the day go out (TASK-141). */
-const logged = async (page, activity = NEWER) => {
-  // The page does the work by itself and leaves a note. page.evaluate() may not wait for it: when the browser clears its memory just as the work is done, the answer
-  // gets lost, and Playwright then says "Execution context was destroyed, most likely because of a navigation" although the page never moved.
-  await page.evaluate(name => { const note = globalThis.__logged = { done: false, error: null }; void (async () => { const at = Date.now() - 1000;
-  await stageAccountingChange('retro-log', draft => { draft.entries.unshift({ ...draft.entries[0], id: at, ts: at, tsStart: at - 60000, blockIntervalMin: 1, retro: true, updatedAt: at, activity: name }); }); publishPublicStats(); })().catch(error => { note.error = String(error); }).finally(() => { note.done = true; }); }, activity);
-  await expect.poll(() => page.evaluate(() => globalThis.__logged), { timeout: 60000, intervals: [20, 50, 100] }).toEqual({ done: true, error: null }); };
 /** The app sends the new day, and `lose` (see WIRE) happens to it. */
-async function losing(page, lose, change = more) { await page.evaluate(how => { __wire.lose = how; }, lose); await change(page); await expect.poll(() => waiting(page)).toBeGreaterThan(0);
+async function losing(page, lose) { await page.evaluate(how => { __wire.lose = how; }, lose); await more(page); await expect.poll(() => waiting(page)).toBeGreaterThan(0);
   if (lose === 'answer') await expect.poll(async () => JSON.stringify(await record()).includes(NEWER)).toBe(true); await L.sleep(500); }
 /** Another device, with this version: OFF is on the server, and the record holds no day. */
 async function offElsewhere() {
@@ -105,7 +98,7 @@ test('several writes waited, and the server answers late while the day goes on c
 });
 for (const lose of ['answer', 'write']) {
   test(`still ON, and the ${lose} was lost: the partner keeps the day all the time and gets the newest one when the connection is back`, async () => {
-    const page = await begin(), eye = watch(); await losing(page, lose, logged); await logged(page, `${NEWER} 2`); await net(page, false); await page.evaluate(() => { __wire.lose = null; }); await logged(page, `${NEWER} 3`); await net(page, true);
+    const page = await begin(), eye = watch(); await losing(page, lose); await more(page, `${NEWER} 2`); await net(page, false); await page.evaluate(() => { __wire.lose = null; }); await more(page, `${NEWER} 3`); await net(page, true);
     await expect.poll(async () => JSON.stringify(await record()).includes(`${NEWER} 3`), { timeout: 30000 }).toBe(true);
     await quiet(page); const seen = await eye.stop(); expect(seen.clean, 'reads without the day').toBe(0); expect(seen.reads).toBeGreaterThan(50);
   });

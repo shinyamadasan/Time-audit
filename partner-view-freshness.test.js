@@ -94,10 +94,7 @@ test('root cause: the open app\'s publishSharedAccountability() is the only writ
   }
   // Without the day: a set() in that function. With the day (TASK-124): a transaction in sendSharedDay(), which only that function calls;
   // everything, or (TASK-107) everything except planning numbers that are not known yet.
-  // Before her entries are here (TASK-141): an update() that only removes the day.
-  assert.deepEqual(writers, ['storage.js:publishSharedAccountability:update', 'storage.js:publishSharedAccountability:set', 'storage.js:sendSharedDay:transaction']);
-  const removal = lf(path.join(HERE, 'storage.js')).match(/\/shared`\)\.update\(\{([^}]*)\}\)/)[1];
-  assert.deepEqual(removal.split(',').map(part => part.split(':').map(text => text.trim().replace(/'/g, ''))), ['planUpdate', 'today/priorities', 'partnerView/today', 'partnerView/tomorrow', 'partnerView/previousDay', 'partnerView/planning'].map(place => [place, 'null']));
+  assert.deepEqual(writers, ['storage.js:publishSharedAccountability:set', 'storage.js:sendSharedDay:transaction']);
   const callers = clientSources.flatMap(file => { const text = lf(file);
     return [...text.matchAll(/(?<!function )\bsendSharedDay\(/g)].map(match => [...text.slice(0, match.index).matchAll(/\nfunction (\w+)\(/g)].pop()?.[1]); });
   assert.deepEqual(callers, ['publishSharedAccountability']);

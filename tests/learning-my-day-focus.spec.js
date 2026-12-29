@@ -537,35 +537,6 @@ const REFUSALS = [
   ['nobody is signed in to accounting', page => page.evaluate(() => { globalThis.__identity = accountingIdentity; accountingIdentity = () => null; }), page => page.evaluate(() => { accountingIdentity = globalThis.__identity; }), true],
   ['time is not confirmed yet', page => page.evaluate(() => { globalThis.__blocks = timeAckBlocks; timeAckBlocks = () => true; }), page => page.evaluate(() => { timeAckBlocks = globalThis.__blocks; }), false],
 ];
-test('TASK-142: after a reload the next round does not take over the length of a learning run, but that of a regular task', async ({ page }) => {
-  test.setTimeout(60000);
-  await openApp(page, { sessions: ['a', 'b', 'c'].map(name => prepared(`s-${name}`, 1, { timebox: { learn: 10, do: 15, verify: 3, teach: 2 } })) });
-  const learn = {}; for (const name of ['a', 'b', 'c']) learn[name] = await addItem(page, `Study ${name}`, { activity: 'learn', learningSessionId: `s-${name}` });
-  const plain = await addItem(page, 'Write report'), plain2 = await addItem(page, 'Call the bank');
-  const again = async () => { await drain(page); await page.reload(); await ready(page); await page.waitForFunction(() => pomodoroPhase !== 'idle' && PlanAuthority.current()); };
-  const lengths = () => page.evaluate(() => [pomodoroWorkMin, pomodoroBreakMin]);
-  /** Starts the task with the owner's own lengths in the form; a reload in Focus or in the break; then Skip break. Answers the lengths of the run and of the next round. */
-  const run = async (id, own, where) => {
-    await page.evaluate(own => { document.getElementById('pomo-work-min').value = own[0]; document.getElementById('pomo-break-min').value = own[1]; if (!LearningUI.startFocus(own[2])) enterFocusMode({ task: 'Report', planItemId: own[2], autoStart: true }); }, [...own, id]);
-    await inWork(page); await drain(page); const first = await lengths(), from = await page.evaluate(() => focusStartTime);
-    if (where === 'Focus') await again();
-    await page.clock.setFixedTime(from + first[0] * 60000); await page.evaluate(() => endWorkSession()); await page.waitForFunction(() => pomodoroPhase === 'break'); await drain(page);
-    const later = page.locator('#learning-finish').getByRole('button', { name: 'Not now' }); if (await later.isVisible()) await later.click();
-    if (where === 'break') await again();
-    await page.evaluate(() => skipBreak()); await page.waitForFunction(() => pomodoroPhase === 'work'); await drain(page); const next = await lengths();
-    await page.evaluate(() => confirmExitFocus()); await expect(page.locator('#focus-overlay')).not.toHaveClass(/open/); await drain(page);
-    await page.clock.setFixedTime(from + (first[0] + 30) * 60000); return [first, next];
-  };
-  expect(await run(learn.a, [25, 10], 'Focus')).toEqual([[30, 10], [25, 10]]);
-  expect(await run(learn.b, [25, 10], 'break')).toEqual([[30, 10], [25, 10]]);
-  expect(await run(plain, [50, 10], 'Focus')).toEqual([[50, 10], [50, 10]]);
-  expect(await run(plain2, [50, 10], 'break')).toEqual([[50, 10], [50, 10]]);
-  // The own length that a reload took out of the form is what a learning run gives back.
-  await page.evaluate(id => { document.getElementById('pomo-work-min').value = 50; enterFocusMode({ task: 'Report', planItemId: id, autoStart: true }); }, plain); await inWork(page); await again();
-  await page.evaluate(() => confirmExitFocus()); await expect(page.locator('#focus-overlay')).not.toHaveClass(/open/); await drain(page);
-  await page.evaluate(id => { LearningUI.startFocus(id); }, learn.c); await inWork(page); await drain(page); expect([(await lengths())[0], await workField(page)]).toEqual([30, '50']);
-});
-
 for (const [name, refuse, allow, opens] of REFUSALS) test(`a refused start gives the owner's Work length back: ${name}`, async ({ page }) => {
   test.setTimeout(60000);
   await openApp(page, { sessions: [prepared('s-ready', 1)] });

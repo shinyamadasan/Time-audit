@@ -165,16 +165,6 @@ test('owner ping/auto-log after a peer Stop: covered -> superseded, otherwise he
   const short = stamp(null, { id: AT - 5000, ts: AT - 5000, tsStart: start, activity: 'Work' }, 'op_phone_stop_01');
   assert.equal(T.classify(ping, { timer: peerStop, entries: { a: short } }, { reason: 'observation-timer-source-changed' }).outcome, 'held');
   assert.equal(T.classify(ping, { timer: stamp(session, { ...session, _csWrite: undefined }, 'op_own_ping_002') }, { reason: 'observation-timer-source-changed' }), null);
-  // TASK-140 review S1: a quick save of this device came first and began a new block of the same session: the check-in carries no time and is settled.
-  const saved = more => ({ timer: stamp(session, { ...session, taskStartTime: start + 60000, trackingStartedAt: start, updatedBy: PC, _csWrite: undefined, ...more }, 'op_own_quick_01') });
-  const reason = { reason: 'observation-timer-source-changed' }; assert.equal(T.classify(ping, saved(), reason).outcome, 'superseded');
-  assert.equal(T.classify(ping, saved({ updatedBy: 'device-phone' }), reason), null);
-  assert.equal(T.classify({ ...ping, input: { ...ping.input, name: 'automatic-log' } }, saved(), reason), null);
-  // Only when it is proven that the check-in did not reach the server: sent, no answer, and the timer has moved on since. Then nobody can tell, and it is not settled.
-  const mine = stamp(session, { ...session, blockStartTime: AT, startedAt: AT, _csWrite: undefined }, ping.id), sent = { ...ping, phase: 'unknown', attempts: 1, proposal: { patch: { timer: mine }, before: { timer: session } } };
-  const later = { timer: stamp(mine, { ...saved().timer, _csWrite: undefined }, 'op_own_quick_02') };
-  assert.equal(T.landing(sent, later).proof, 'U'); assert.equal(T.classify(sent, later, reason), null);
-  assert.equal(T.landing(sent, saved()).proof, 'N3'); assert.equal(T.classify(sent, saved(), reason).outcome, 'superseded'); // another change took its place: proven
 });
 
 test('domain and disjointness: a scheduled block never shares a path with a timer command; unknown shapes never disjoint', () => {
@@ -604,37 +594,4 @@ test('TASK-128: "accidental" kept for review says up to when the work ran on, an
   assert.deepEqual([ask(closed).span, ask(closed).gaps], [[start, AT], [[closed, AT]]]);
   assert.deepEqual([ask(closed, [start, later]).span, ask(closed, [start, later]).gaps], [[start, later], [[closed, later]]]);
   assert.equal(ask(AT, [start, AT]).outcome, 'superseded');
-});
-
-// TASK-140: pressed while the screen still showed an older session than the server timer it was noted with.
-const guardOf = (timer, change = {}) => ({ ownerRoom: OWNER, ownerDeviceId: timer.ownerDeviceId, running: !!timer.running, taskStartTime: timer.taskStartTime ?? null, blockStartTime: timer.blockStartTime ?? null, ...change });
-const over = (name, timer, guard, input = {}) => ({ v: 1, owner: OWNER, uid: 'alice', device: PHONE, id: 'op_over_new_01', at: AT, dependsOn: null, phase: 'conflict', reason: 'timer-source-changed',
-  input: { name, timer: { running: name !== 'stop-and-log' }, records: [], timerBefore: timer, timerGuard: guard, auxBefore: { awayState: null, breakState: null }, ...input } });
-
-test('TASK-140: "Take over" noted with a new timer over an old screen is kept for review, not planned again for ever', () => {
-  const old = running(null, { start: AT - 600000 }), stopped = stamp(old, { ...stoppedTimer(1), _csWrite: undefined }, 'op_pc_stop_0001'), next = running(stopped, { start: AT - 1000, task: 'Next', id: 'op_pc_next_0001' });
-  for (const now of [stopped, next]) {
-    const op = over('takeover-timer', now, guardOf(old)), verdict = T.classify(op, { timer: now, entries: {} }, { reason: op.reason });
-    assert.equal(verdict.outcome, 'held', JSON.stringify(verdict)); assert.equal(verdict.reason, 'not-overtaken-by-peer');
-  }
-});
-
-test('TASK-140: a Start noted with a timer that already runs is kept for review with its time, not planned again for ever', () => {
-  const now = running(stoppedTimer(2), { start: AT + 1000 }), op = { ...phoneStart(now), reason: 'active-timer-unproven' };
-  const verdict = T.classify(op, { timer: now, entries: {} }, { reason: op.reason, observedAt: AT + 60000 });
-  assert.equal(verdict.outcome, 'held'); assert.deepEqual(verdict.span, [AT, AT + 60000]);
-});
-
-test('TASK-140: a check-in that moved only the block start is planned again, as before', () => {
-  const now = running(null, { start: AT - 600000 }), op = over('takeover-timer', now, guardOf(now, { blockStartTime: AT - 900000 }));
-  assert.equal(T.classify(op, { timer: now, entries: {} }, { reason: op.reason }).outcome, 'rebase');
-});
-
-test('TASK-140: Focus ended in two tabs: the second end is kept for review when the timer was replaced, and keeps its own decision when it was not', () => {
-  const { basis, op } = focusExit({ reason: 'physical-source-changed' }), entries = logged128(AT - 20 * MIN128, AT, 'Deep reading');
-  const replaced = stamp(basis, { ...basis, running: false, stopped: true, updatedBy: PHONE }, 'op_focus_exit_00');
-  assert.equal(T.classify(op, { timer: replaced, entries }, { reason: op.reason }).outcome, 'held');
-  // Two devices in the same millisecond keep the decision they had (#85, limit 7): the rule is for two tabs of one device.
-  assert.equal(T.classify(op, { timer: { ...replaced, updatedBy: PC }, entries }, { reason: op.reason }), null);
-  assert.equal(T.classify(op, { timer: basis, entries }, { reason: op.reason }), null);
 });

@@ -23,14 +23,14 @@ function browser() {
     const identity = { owner: `uid_${uid}`, uid, device: 'pc', generation: 0 };
     const coordinator = AccountingCommand.createCoordinator({ storage, identity: () => identity.uid && { ...identity }, lock: async (_, work) => work(),
       transport: {}, randomId: () => `idle_test_${String(++sequence).padStart(5, '0')}`, same: TimeAckCore.same, prepare: () => ({ status: 'wait' }), project: () => null, reconcile: () => null, apply: () => {} });
-    const app = { TimeAckCore, _accountingCoordinator: coordinator, accountingIdentity: () => identity.uid && { ...identity }, AccountingCommand, cloneUndoValue: structuredClone,
+    const app = { _accountingCoordinator: coordinator, accountingIdentity: () => identity.uid && { ...identity }, AccountingCommand, cloneUndoValue: structuredClone,
       validateOrdinaryAccounting() {}, focusModeOn: false, awayActive: false, breakActive: false, running: false, currentTask: null, currentTaskPlanItemId: null, settings: { intervalMin: 30 },
       roomCode: `uid_${uid}`, _shownTimer: null, queueMicrotask: work => work() }; // every question here is a drawing of its own
     // TASK-120 round 4: what an end or a log by hand leaves is part of the answer, with its own three lists of names.
     // TASK-135: and what counts as old entries that wait for a decision.
     const names = html.match(/\nconst WAITING_ENDS = [\s\S]*?\nconst WAITING_FOCUS = .*/)[0] + html.match(/\nconst accountingOldEntries = .*/)[0] + '\n';
     const source = names + slice('accountingFollowable') + slice('draftBreakResumed') + slice('accountingLeftBehind') + slice('accountingWaitingBefore')
-      + slice('accountingHeld') + slice('ordinaryTwins') + slice('ordinaryTwinCounted') + slice('ordinaryOrder') + slice('ordinaryProvisionalState') + slice('shownTimer') + slice('timerRunsForPlanItem') + slice('runningPlanItemId');
+      + slice('accountingHeld') + slice('ordinaryProvisionalState') + slice('shownTimer') + slice('timerRunsForPlanItem') + slice('runningPlanItemId');
     const run = src => new Function('app', `with (app) { ${src}; return { view: ordinaryProvisionalState, row: timerRunsForPlanItem, item: typeof runningPlanItemId === 'function' ? runningPlanItemId : null }; }`)(app);
     const now = run(source);
     // The same function, but the record is parsed on every question.

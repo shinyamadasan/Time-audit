@@ -122,18 +122,10 @@ async function open(browser, who, {sharing, clock = NOW, size = PHONE, before} =
   return {context, page, card: page.locator('#partner-sees'), lines: page.locator('#partner-sees li'), tick: page.locator('#partner-share-daily-tasks')};
 }
 const settings = page => page.evaluate(() => showView('settings'));
-/**
- * What the partner's own account gets from the server, through the real rules. The rules give the two parts only one by one, and her app can
- * write both between the two reads. So `public` is read again after `shared`: only when it is still the same did both exist at one moment.
- */
+/** What the partner's own account gets from the server, through the real rules. */
 async function received() {
   const read = async node => (await fetch(`http://127.0.0.1:${env.emulatorPort}/uid_${HER}/${node}.json?ns=${env.rtdb.name}&auth=${token(ME)}`)).json();
-  for (let before = await read('public'), tries = 0; tries < 50; tries++) {
-    const shared = await read('shared'), after = await read('public');
-    if (JSON.stringify(after) === JSON.stringify(before)) return {public: after, shared};
-    before = after;
-  }
-  throw new Error('her app changed `public` during each of 50 reads');
+  return {public: await read('public'), shared: await read('shared')};
 }
 async function until(ready) {
   let record;

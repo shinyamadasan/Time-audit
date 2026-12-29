@@ -805,8 +805,7 @@ for (const how of ['keyboard', 'mouse']) test(`the run ends elsewhere while the 
   await page.waitForTimeout(1100);
   if (how === 'mouse') { expect(await page.evaluate(() => scrollY)).toBe(before); return; }
   await expect(finish).toBeFocused();
-  // The page scrolls there smoothly, about 1.25 s for this distance: look at where it ends, not at a moment on the way.
-  await expect.poll(() => keyboard(page)).toMatchObject({ on: 'my-day', shown: true, inView: true, clear: true });
+  expect(await keyboard(page)).toMatchObject({ on: 'my-day', shown: true, inView: true, clear: true });
 });
 test.describe('without the service worker', () => { // it would fetch the files out of reach of the test
   test.use({ serviceWorkers: 'block' });

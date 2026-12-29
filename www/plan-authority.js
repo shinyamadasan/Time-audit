@@ -1401,11 +1401,6 @@ export function createPlanAuthority(deps = {}) {
     return map;
   }
 
-  /** Every copy of one item that this device holds, on any day and in any store, tombstones too. Says nothing about which one counts. */
-  function storedCopies(itemId) {
-    return Object.values(allDayRecords()).flatMap(record => (Array.isArray(record?.items) ? record.items : [])).filter(item => item?.id === itemId);
-  }
-
   /** Every known day without the live copies that lost to a later move: those are in no plan (TASK-111). */
   function visibleDays() {
     const canonical = relocationIndex();
@@ -1900,7 +1895,7 @@ export function createPlanAuthority(deps = {}) {
     calendarCarryoverFor, supersededPlans, itemInstants, calendarTarget,
     current, upcoming, containing, next, previous, daysOverlappingCalendarDate,
     dayAhead, dayForCalendarDate, dayForScheduledDate, scheduledDateForTarget, civilDateForTimeInTarget, upcomingDays,
-    record, rawItems, storedCopies, items, saveItems, addItem, assertDirectSchedulingTarget,
+    record, rawItems, items, saveItems, addItem, assertDirectSchedulingTarget,
     preparation, consistency, readyNow, preparedState, confirmPreparation,
     validateItem, itemStartInstant, evidenceWindow, reviewEvidenceWindow, classifyItemActual,
     routineTarget, routinesForTarget, templatesForTarget,
