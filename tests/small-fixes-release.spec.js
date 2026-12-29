@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 import * as L from './offline-lab.mjs';
 
 const BEFORE = '55006e1b5921ef1f0bd6f4c1f9ba995fd28dbd10'; // the integrated release: what the way back gives
+const BUILD = process.env.SMALL_FIXES_BUILD || null; // another commit, to show what an older version does
 const MIN = 60000, ROOM = L.room('anna'), SECRET = 'Secret walk';
 let lab, d, world, totals, watching;
 test.describe.configure({ timeout: 240000 });
@@ -44,7 +45,8 @@ const pressShare = async (page, on) => { await page.evaluate(() => showView('set
 async function arrived(page, count, sharing) {
   await expect.poll(async () => (await sessions()).length, { timeout: 30000 }).toBe(count); await L.settle(page);
   expect(await page.evaluate(() => [accountingHasPending(), window._accountingLegacyLoadError || null])).toEqual([false, null]);
-  const minutes = 1 + (await sessions()).filter(entry => entry.energy === 'deep').reduce((sum, entry) => sum + entry.blockIntervalMin, 0);
+  // The app adds the exact times and rounds once: 10:20 + 10:20 + 1:00 is 22 minutes, although the two entries say 10 min each. No tolerance.
+  const minutes = Math.round((MIN + (await sessions()).filter(entry => entry.energy === 'deep').reduce((sum, entry) => sum + entry.ts - entry.tsStart, 0)) / MIN);
   await expect.poll(total, { timeout: 30000 }).toBe(minutes); await expect.poll(async () => holdsDay(await shared()), { timeout: 20000 }).toBe(sharing);
   const seen = totals.filter(value => value !== null); expect(seen.length).toBeGreaterThan(3); expect(seen.every((value, i) => !i || value >= seen[i - 1]), `Ben's total went down: ${[...new Set(seen)]}`).toBe(true);
 }
@@ -65,11 +67,24 @@ for (const [name, before, press] of [['OFF', false, null], ['ON', true, null], [
     lab.state.build = null; page = await open('server'); expect(await token(page), 'and forward again').toBe(mine); await arrived(page, 2, choice); expect(d.errors).toEqual([]);
   });
 
+test('the partner total is the exact time, rounded once: neither the rounded entries added up, nor a minute of the running task', async () => {
+  const page = await begin(BUILD, true), lengths = [10 * MIN + 20000, 10 * MIN + 20000, 10 * MIN + 40000]; let exact = MIN, rounded = 1;
+  for (const [i, length] of lengths.entries()) {
+    const from = await start(page, `Session ${i}`); await L.settle(page); await later((length - 4000 - (await now(page) - from)) / MIN); await L.sleep(1500); await page.evaluate(() => publishPublicStats()); await L.sleep(1000);
+    expect(await total(), 'the running task is not in it').toBe(Math.round(exact / MIN)); await expect.poll(async () => await now(page) - from, { intervals: [20] }).toBeGreaterThanOrEqual(length);
+    await stop(page); await expect.poll(async () => (await sessions()).length, { timeout: 30000 }).toBe(i + 1); const entry = (await sessions())[i]; exact += entry.ts - entry.tsStart; rounded += entry.blockIntervalMin;
+    if (i === 1) expect([Math.round(exact / MIN), rounded], 'the two ways of adding differ here, so this case can tell them apart').toEqual([22, 21]);
+    await arrived(page, i + 1, true); expect(await total()).toBe(Math.round(exact / MIN)); test.info().annotations.push({ type: 'measured', description: JSON.stringify({ exact, rounded, partner: await total() }) });
+  }
+  expect(d.errors).toEqual([]);
+});
+
 test('opened from the stored copy in two tabs, Stop in both in the same instant: logged once, and the partner total only rises to the right one', async () => {
   let page = await begin(null, true); const from = await start(page, 'Session A'); await L.settle(page); await page.close();
   await d.net('offline'); await later(1); page = await open('stored'); const two = await open('stored'); await later(9); await keepOn(page); await keepOn(two); await expect.poll(() => runs(two)).toBe(true);
   const at = await page.evaluate(() => performance.timeOrigin + performance.now()) + 1200;
-  const ends = await Promise.all([page, two].map(tab => tab.evaluate(at => new Promise(done => { const go = () => { if (performance.timeOrigin + performance.now() < at) return setTimeout(go, 0); const now = Date.now(); stopAndLog(); done(now); }; go(); }), at)));
+  await Promise.all([page, two].map(tab => tab.evaluate(at => { const go = () => { if (performance.timeOrigin + performance.now() < at) return setTimeout(go, 0); globalThis.__end = Date.now(); stopAndLog(); }; go(); }, at)));
+  const ends = await Promise.all([page, two].map(tab => tab.waitForFunction(() => globalThis.__end).then(end => end.jsonValue())));
   for (const tab of [page, two]) { await expect.poll(() => runs(tab)).toBe(false); expect(await tab.evaluate(() => window._accountingLegacyLoadError || null)).toBeNull(); }
   await L.settle(page, true); await two.close(); await page.close(); await d.net('on'); page = await open('server'); await arrived(page, 1, true);
   near((await sessions())[0], 'Session A', from, Math.min(...ends)); expect(await page.evaluate(() => accountingReviewItems().filter(item => item.loggable).length)).toBe(0); expect(d.errors).toEqual([]);
