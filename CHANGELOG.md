@@ -8975,7 +8975,7 @@ base: 55006e1b (live). Merged: 3df08d18 (TASK-140) and 65e44236 (TASK-142, which
 ab697103, review M1 of TASK-140: "Not stopped ... still running" is shown only while the server's timer is still the session for which the Stop was kept.
 385ca4d4, S3: a "Take over" that did not count says that the other device had already changed the timer.
 cdf318ff, S1: a check-in in one tab behind a quick save in the other is settled (timer-command.js, `block-already-renewed`). A device that 55006e1b had locked this way comes free.
-way back: `git revert -m 1` of the merge, which gives 55006e1b byte for byte (DECISIONS #94). The way back on the page of TASK-140 was wrong and now points to docs/RELEASE_SMALL_FIXES.md.
+way back: first planned as `git revert -m 1` of the merge; changed after the review (see below), because the tested commit is published by fast-forward (DECISIONS #94). The way back on the page of TASK-140 was wrong and now points to docs/RELEASE_SMALL_FIXES.md.
 tests: 6 new in stop-while-pc-switches, 8 in two-tabs-same-instant, 7 in the new small-fixes-release.spec.js, more checks in timer-command.test.js.
 found, not changed: TASK-144 (note N1) and TASK-145 (a confirmed Focus round stands at 0:00 when the app was opened without a connection). 55006e1b does the second one too.
 token: 20261229-small-fixes. Count: 1,074 mandatory, 2,276 wider, 25 others. Pins recomputed, also for the off switch. sw.js, rules, functions, stored formats and the known-failures list unchanged. Nothing merged to main or deployed.
@@ -8985,3 +8985,9 @@ gate: approved, held for the owner; independent review by another account.
 answers hosted run 52485824381 on 55689bf4, wider shard 4. No app file, token or pin changed.
 tests/small-fixes-release.spec.js: the expected partner total is now worked out as the app does it, from the exact times and rounded once. New case for it. Count: 2,277 wider (+ 1).
 tests/sharing-off-reconnect.spec.js, `logged()`: the page notes that it is done, and the test looks at the note. The two-tab case in small-fixes-release does the same.
+
+## Small fixes release: the four points of its review · 2026-12-29 (built by Claude)
+answers ad1cc406 (approved, subject to a green hosted run). No app file, token, pin or browser count changed.
+way back: the release is published by fast-forward, so there is no merge to revert. The branch rollback/20261229-small-fixes is one commit on top of the final head with the whole tree of 55006e1b. The owner page and DECISIONS #94 say so.
+owner page and DECISIONS #92: the three pairs that still lock are named; new task TASK-146. The page also says that a Stop during the PC's switch can end the PC's new task on the files of before.
+timer-command.test.js: the condition `proven` of the rule for a quick save and a check-in is guarded.

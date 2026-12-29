@@ -7778,3 +7778,7 @@ evidence: D:/ChronaSenseQualificationEvidence/20261229-small-fixes/
    cause: Playwright gives this text for every browser error it does not know, also for "Promise was collected". The browser says that when it clears its memory after the work is done and before the answer is sent. No app promise was left open: 48 of 48 settled, 24 of them with the memory cleared all the time.
    forced (memory cleared right after the work): the old helper red 4 of 4 with the same error at the same place, the page had finished the work and never moved; the new helper green 4 of 4. That this happened in the hosted run follows from the trace; the browser's own error text is not in it.
 evidence: D:/ChronaSenseQualificationEvidence/20261229-small-fixes/ (gc1, gc2, c1a, c1b, r1 to r3, proof/) and 20261229-release4-ci/ev4/
+
+## The four points of the review of the small fixes release · 2026-12-29 (Claude, the builder)
+timer-command.test.js: 46 of 46; with `proven` taken out of the rule 1 red (a check-in that was sent without an answer would be settled), put back: green.
+rollback, rehearsed in a throwaway clone with the commands of the owner page: see the report to the coordinator for the commit; the branch cannot be named by number here, because it is made on top of this commit.

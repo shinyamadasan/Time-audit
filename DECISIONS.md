@@ -2839,6 +2839,7 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 2. A tab that still has an older version refuses every press while such a pair waits. This version sends both, and then that tab goes on.
 3. Point 6 looks at the last writer of the timer. If another device changes the timer between the two ends of Focus, the second end can still ask for "Keep server version", as before.
 4. A Focus reset that an older version kept (point 6) stays as it is; stored data is not repaired.
+5. Three rarer pairs in the same instant still lock the device: Undo of a quick save and a check-in; a quick save and an automatic block of PC time; a check-in and an automatic block. 55006e1b does the same. No minute is lost, and "Keep server version" frees it (review of the small fixes release, ad1cc406). TASK-146.
 
 **The way back.** See #94. The way-back build 08abd2d7 and every release before this one refuse every press while such a pair waits, and lose nothing. A pair that is sent before going back is no longer there. This version frees such a device when it opens (tested).
 
@@ -2856,13 +2857,13 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 
 **The way back.** An older version shows the kept Stop with its usual text. A Stop that still waits is handled there as before, so it can log under the old name.
 
-## 94. Three small fixes in one release, and its way back is a plain revert (December 29, 2026)
+## 94. Three small fixes in one release, and its way back is one commit with the files of before (December 29, 2026)
 
-**Decision.** TASK-140, 141 and 142 go live together, on top of the integrated release (55006e1b, #91). The way back is `git revert -m 1` of that one merge. It gives the app files of 55006e1b byte for byte.
+**Decision.** TASK-140, 141 and 142 go live together, on top of the integrated release (55006e1b, #91). The tested commit itself is published, by fast-forward, so there is no merge commit to revert. The way back is the branch `rollback/20261229-small-fixes`: one commit on top of the release whose whole tree is that of 55006e1b. It goes to main by fast-forward as well, and git refuses that when something else is on main.
 
-**Why a revert is safe here, although it was not in #91.** 55006e1b already has the rule of #87 (sharing OFF sends no day) and the same `sw.js`, so neither the partner's copy nor the stored copy of the app is left in a state it cannot handle. The three parts store nothing new: the order of two presses is worked out when it is read, "what the partner may get now" lives in memory, and the Focus lengths come from the record that was there before.
+**Why the files of before are safe here, although they were not in #91.** 55006e1b already has the rule of #87 (sharing OFF sends no day) and the same `sw.js`, so neither the partner's copy nor the stored copy of the app is left in a state it cannot handle. The three parts store nothing new: the order of two presses is worked out when it is read, "what the partner may get now" lives in memory, and the Focus lengths come from the record that was there before.
 
-**What the older files do with what waits.** An ordinary Stop, Start or sharing choice that waits is sent there. A pair of the same instant (#92) waits there and blocks until this release is back. A Stop pressed during the switch of the other device can log under the old name there (#93). So the owner page says: send everything first.
+**What the older files do with what waits.** An ordinary Stop, Start or sharing choice that waits is sent there. A pair of the same instant (#92) waits there and blocks until this release is back. A Stop pressed during the switch of the other device can end the new task there and log its time under the old name (#93). So the owner page says: send everything first.
 
 **Going further back** goes through 55006e1b and the way-back build of #91, never straight to f76735f4 or older.
 

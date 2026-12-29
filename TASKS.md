@@ -6690,11 +6690,28 @@ acceptance:
 
 constraints: Hard Rules 4, 6, 8 and 9. Gate `approved`, held for the owner. Independent review.
 
+### TASK-146 - Three more pairs in two tabs in the same instant never lock the device
+status: todo
+owner: not assigned; independent review by another account
+source: review of the small fixes release (ad1cc406 on review/release-small-fixes, should-fix 2), 2026-12-29. 55006e1b does the same, each compared
+priority: P3 (rare; no minute was lost, "Keep server version" freed the device in all three)
+depends-on: TASK-140
+files: timer-command.js (`classifyStale`), index.html, www mirrors, tests/two-tabs-same-instant.spec.js
+
+context: pressed or logged in the same instant in two tabs, online: (a) Undo of a quick save and a check-in; (b) a quick save and an automatic block of PC time; (c) a check-in and an automatic block. The app then refuses every press until "Keep server version". The rule for a quick save and a check-in (`block-already-renewed`) does not cover these: an automatic block carries time, and an Undo moves the unlogged start back.
+
+acceptance:
+  - [ ] each pair forced in both orders, online and offline: red before, green after
+  - [ ] every minute is logged once or offered; an automatic block is never dropped without a word
+  - [ ] a device that an older version locked this way works again
+
+constraints: Hard Rules 7 and 9. Never settle something that carries time without proof. Gate `approved`, held for the owner. Independent review.
+
 ### Release of TASK-140, 141 and 142 (branch release-small-fixes)
 status: review
 owner: claude (builder); review by another account
 base: 55006e1b (live). Merged: 3df08d18, 22e5677b (inside 65e44236), 65e44236. Token 20261229-small-fixes
-added: TASK-140 review M1, S1 and S3 mended; way back worked out again (DECISIONS #94); tests/small-fixes-release.spec.js
+added: TASK-140 review M1, S1 and S3 mended; way back worked out again (DECISIONS #94, branch rollback/20261229-small-fixes); tests/small-fixes-release.spec.js
 owner page: docs/RELEASE_SMALL_FIXES.md
 constraints: Gate `approved`, held. No merge to main and no deploy without the owner's own OK.
 
