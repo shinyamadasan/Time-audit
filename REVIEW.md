@@ -6753,3 +6753,36 @@ Lint 0 errors, 210 warnings. Planted faults: 3 of 3 noticed (the rule for Stop, 
 A real phone, the Android app, other browsers, real accounts, SMOKETEST.md by hand. The PC's Focus taken over here while it changes was not forced. The merged later releases do not exist yet.
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261228-task135-r2-review/ (logs, harness; builds/ has the comparison of the builds).
+
+## Release 4, small fixes (TASK-140 + 141 + 142) - APPROVED, subject to a green hosted run (2026-12-29, head 3311c801, base 55006e1 = live)
+
+Reviewer: claude1; I built none of this. Reviewed on 55689bf4. The commits after it (up to 3311c801) change only two test files, ci.yml's count and records; no app file.
+**Gate: `approved`, held for the owner** (timer logic, saved time). No must-fix. My TASK-140 must-fix (M1) and S1, S3 are solved.
+**Condition:** hosted green on 3311c801 or on the head that is really merged. Run 52485824381 was red on 55689bf4; I saw no hosted run for 3311c801.
+
+### Should fix (words only; best before the owner uses the page)
+1. **docs/RELEASE_SMALL_FIXES.md has no publishing step, and the way back depends on it.** A plain `git merge` moves main forward without a merge commit; `git revert -m 1 <the merge of this release>` then has nothing right to point at, and the merges inside the branch (9959d0c5, c5a1ee64) can be taken for it. Say: publish with `git merge --no-ff`, write down that commit's number, and use that number in step 2. Rehearsed in a scratch copy: with `--no-ff` the revert gives 55006e1b exactly, and reverting the revert gives the release exactly.
+2. **"No longer lock the app" is a little too wide.** Three rarer pairs in two tabs in the same instant still lock: Undo of a quick save + check-in; quick save + automatic block of PC time; check-in + automatic block. 55006e1b does exactly the same (each compared), so it is not new. No minute was lost: "Keep server version" freed the device in all three, and the whole time was logged afterwards. Name it under "Known limits" and in DECISIONS #92, with its own task.
+3. "How to go back": a Stop pressed just when the PC switched does more there than log under the old name: it also **ends the PC's new task**. Seen: PC work 0-31, "PC work" 31-32, nothing running. Step 1 on the page avoids it; the sentence should say it.
+4. Test gap: removing `proven` from the S1 rule is not noticed by a test. The other three parts of the rule are guarded.
+
+### The six questions
+1. **M1: good.** The line shows only while the server's timer is still that session. It stays after a reload and after a check-in or quick save there; it goes when the task ends, with a new session of the same name, Focus, Away, Archive, Take over, another account, and it does not return nine hours later. After a break it comes back, rightly: the PC goes on with the same task.
+2. **S1: good.** The rule applies to a check-in only, needs the proven answer of the server, the same device, and a later start of the block. Quick save + check-in, both orders, online, offline and with a silent line, forced and not forced (0 to 30 ms), three tabs, and Stop, Switch or a second quick save behind it: no lock, nothing twice, no minute missing. Devices locked by 55006e1b are free after opening this version (4 of 4), and a Stop refused there loses nothing. When the check-in is first, the quick save is kept for review and its minutes stay in the running task.
+3. **S3: good.** "the other device had already changed the timer" appears for Take over only. Stop, Focus and quick save keep their own words.
+4. **Combination: good.** No line of 55006e1b, 140, 141 or 142 is lost (patches compared); tokens new for all six changed scripts; `www/` equal; sw.js, rules, functions unchanged. The code that sends the partner's day is the approved one; sharing OFF and offline opening by the builder's combination cases, which I ran.
+5. **Way back:** both states run on 55006e1b's files. Two presses of the same instant waiting: refuses new presses there, nothing lost, forward again sends them. Stop during the PC's switch: see should-fix 3. Otherwise the page is true, short and clear.
+6. **Tests not weakened;** known-failures list unchanged; pins worked out again and equal, also for the off switch; 1,074 mandatory listed. I did not list the wider count (2,277).
+
+### The two red hosted cases
+- 22 against 21: **rounding in the test, no wrong total.** The app adds the exact times and rounds once (`sumEntryMinutes`); the test added rounded parts. The new expectation is exact, without tolerance.
+- "Execution context was destroyed": the test now lets the page leave a note and reads that. It checks as much as before. The builder's explanation (the browser cleared its memory) fits, but I did not prove it.
+
+### What I ran
+Browser, emulator, one run at a time: 102 own cases on 55689bf4 and, for comparison, 55006e1b. 101 completed; 1 failed in my own setup (account change) and was replaced by a simpler one that passed. That one switches the account inside the page, not by a real sign-in. Locks only in the three pairs of should-fix 2.
+The builder's 7 combination cases on 55689bf4: 7 of 7. On 3311c801 the 6 cases around the two red ones: 6 of 6. Unit tests for the changed parts: 106 of 106. Planted faults in the S1 rule: 3 of 4 noticed.
+
+### Not verified
+A real phone, the Android app, the extension, Safari, Firefox, real accounts, the live database, SMOKETEST.md by hand, the full local suites (hosted does those), the real push. The automatic block was forced by my harness, not by a real PC time feed.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261229-small-fixes-review/ (logs, harness).
