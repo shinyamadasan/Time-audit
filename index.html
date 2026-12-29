@@ -5917,10 +5917,12 @@ const accountingHoldWhy = operation => accountingChangedHere(operation) && ['not
 /** TASK-140: a Stop of another device's session, kept because the next one had begun there, while that device still runs: nobody may think that all stopped. */
 function accountingStillOn(operation) {
   if (!operation?.input.remoteStop || operation.hold?.reason !== 'session-changed') return '';
-  const now = getActiveTimerOwnerSnapshot(), before = operation.input.before?.currentTask || '';
-  if (!now?.task) return '';
-  const same = activityGroupKey(now.task) === activityGroupKey(before);
-  return `Not stopped: ${now.ownerName} ${same ? 'began' : 'went on with'} “${now.task}”${same ? ' again' : ''}, and it is still running.${now.focus ? '' : ' Press Stop again to end it.'}`;
+  const now = getActiveTimerOwnerSnapshot(), before = operation.input.before?.currentTask || '', heard = _accountingRawTimer;
+  // Only while the SERVER's timer is still the session for which the Stop was kept: a later one is nothing the Stop had to do with. A quick save
+  // there moves only the unlogged start, forward. The screen can lag behind, or keep an older start.
+  if (!now?.task || !heard?.running || !((heard.trackingStartedAt || heard.taskStartTime) <= operation.hold.serverTimer?.taskStartTime)) return '';
+  const task = now.focus ? now.task : heard.lastTask || now.task, same = activityGroupKey(task) === activityGroupKey(before);
+  return `Not stopped: ${now.ownerName} ${same ? 'began' : 'went on with'} “${task}”${same ? ' again' : ''}, and it is still running.${now.focus ? '' : ' Press Stop again to end it.'}`;
 }
 const ACCOUNTING_CHANGED_HERE = 'Not applied: the timer had already changed on this device. It is kept for review.';
 const ACCOUNTING_HOLD_TEXT = {

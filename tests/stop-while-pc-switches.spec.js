@@ -28,6 +28,22 @@ for (const reloads of [false, true]) test(`the new task goes on, nothing is unde
   await to(page, 50); await act(page, () => { stopAndLog(); }); await sent(page); expect(await server(d)).toEqual([['PC work', 0, 31], ['PC two', 31, 50]]);
   await expect(review(page), 'it no longer runs, so the line does not say so').not.toContainText('still running'); none(d);
 });
+// The line is for the session that the Stop left running, and for no other: "Press Stop again to end it" must never point at a task that is fine.
+const email = () => { switchToTask('Email'); }, stopThere = () => { stopAndLog(); };
+for (const [what, there, at, still] of [
+  ['the PC goes on with a third task', [[55, email]], 60, false],
+  ['the PC stops, and begins a third task much later', [[55, stopThere], [600, () => { startOrSwitchTask('Email'); }]], 605, false],
+  ['the PC stops, and begins the same task again much later', [[55, stopThere], [600, () => { startOrSwitchTask('PC two'); }]], 605, false],
+  ['a quick save on the PC: the same session goes on', [[55, () => { quickLogBusy = false; _doQuickSave('PC quick', 'deep'); }]], 60, true],
+  ['a check-in on the PC: the same session goes on', [[55, () => { doPing(); }]], 60, true],
+  ['a quick save on the PC and then a third task', [[50, () => { quickLogBusy = false; _doQuickSave('PC quick', 'deep'); }], [55, email]], 60, false],
+]) test(`${what}: the line ${still ? 'stays' : 'is gone'}, also when the phone is opened again`, async ({ context, browser }) => {
+  const d = await pressed(context, browser, `ps_line_${what.length}_${still}`, 45), { page } = d; await expect(review(page)).toContainText(LINE);
+  await peer(browser, d, there); await to(page, at); await checkNow(page); const now = await timer(d); expect(now[0]).toBe(still || /same task/.test(what) ? 'PC two' : 'Email');
+  const right = async () => { await expect.poll(() => page.evaluate(() => [currentTask, _accountingRawTimer?.taskStartTime])).toEqual([now[0], T0 + now[1] * MIN]);
+    if (still) await expect(review(page)).toContainText(LINE); else { await expect(review(page)).toContainText('Kept for review'); await expect(review(page)).not.toContainText('Not stopped'); } };
+  await right(); await reload(d); await checkNow(page); await right(); none(d);
+});
 test('the line stays until the person closes it', async ({ context, browser }) => {
   const d = await pressed(context, browser, 'ps_close', 45), { page } = d; await to(page, 60); await checkNow(page); await reload(d); await expect(review(page)).toContainText(LINE);
   await review(page).getByRole('button', { name: /Archive/ }).first().click(); await page.waitForTimeout(500);
