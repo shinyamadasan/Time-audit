@@ -524,7 +524,16 @@ export function createLearningUi({
 
   return {
     finish, formHtml, takeActivity, chipHtml, badgeHtml, startLabel, startFocus, renderFocusPanel, clearSop,
-    isLearning(itemId) { return isLearn(find(itemId)?.item); }, // also false while the plan is still loading
+    /** What a run of this task that began here at `startedAt` was: 'learning', 'ordinary', or null when that cannot be known. From what this
+     *  device has stored, so also before the plan of the day is known. A task that was changed, moved or deleted since then may have been
+     *  a learning one, and so may one that a session still names. */
+    kindOfRun(itemId, startedAt) {
+      const copies = authority()?.storedCopies?.(itemId) || [];
+      if (copies.some(isLearn)) return 'learning';
+      if (!copies.length || copies.some(item => item.deleted || !(item.updatedAt <= startedAt)) || position.get()?.itemId === itemId
+        || sessions.listSessions().some(session => session.planItemRef?.itemId === itemId)) return null;
+      return 'ordinary';
+    },
     /** Another device or tab changed a session or a plan. The task form is left alone, so nothing being typed is lost. */
     refreshFromSync() { if (shown) refreshMyDay(); renderFocusPanel(); },
     attach(doc = document) {
