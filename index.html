@@ -3521,8 +3521,16 @@ function prepareRemoteStop(operation, raw) {
     return peer && (discard || !gaps.length) ? { status: 'superseded', reason: 'session-ended-elsewhere', verdict: { span, gaps: [], serverTimer: summary } }
       : held('session-ended-elsewhere');
   }
-  if (t.mode === 'focus' || t.ownerRoom !== operation.owner || sessionKey(t) !== stop.session.key || t.lastTask !== stop.session.lastTask
+  if (t.mode === 'focus' || t.ownerRoom !== operation.owner || sessionKey(t) !== stop.session.key
     || t.ownerDeviceId === operation.device) return held('session-changed');
+  // TASK-140: a Stop ends the session that the screen showed, never the next one. `session.taskStartTime` is the start of the unlogged time on
+  // that screen: never before the start of its own session, and always before the start of a later one. So a switch there that was still being
+  // read here is told apart, also to a task with the same name.
+  if (Number.isFinite(stop.session.taskStartTime) && stop.session.taskStartTime < sessionKey(t)) return held('session-changed');
+  // The same session under another name is a rename: it ends, under the name it has now. If its unlogged time moved as well, it is not proven.
+  const shown = input.before?.currentTask || stop.session.lastTask || '';
+  const renamed = !!t.lastTask && activityGroupKey(shown) !== activityGroupKey(t.lastTask);
+  if (renamed && t.taskStartTime !== stop.session.taskStartTime) return held('session-changed');
   if (raw.awayState?.active === true || raw.breakState?.active === true) return held('session-paused');
   const start = t.taskStartTime;
   // Clock skew or an auto-log that advanced the anchor past the pressed endpoint: no valid interval exists.
@@ -3541,7 +3549,10 @@ function prepareRemoteStop(operation, raw) {
   if (Object.values(raw.entries || {}).some(item => item && String(item.id) === String(id))) return held('stop-endpoint-taken', { span: [start, end] });
   const others = TimerCommand.uncoveredIntervals(start, end, { entries: accountingCoverageRaw(raw, id).entries, timer: null });
   if (others.length !== 1 || others[0][0] !== start || others[0][1] !== end) return held('stop-span-covered', { span: [start, end] });
-  const entry = { ...cloneUndoValue(stop.entry), id, ts: end, tsStart: start, blockIntervalMin: Math.max(1, Math.round((end - start) / 60000)),
+  const named = cloneUndoValue(stop.entry);
+  if (t.lastTask) named.activity = canonicalizeActivityInput(t.lastTask); // the name it has now
+  if (renamed) delete named.planItemId;
+  const entry = { ...named, id, ts: end, tsStart: start, blockIntervalMin: Math.max(1, Math.round((end - start) / 60000)),
     date: toDateKey(new Date(end)) };
   entry.category = getBucket(entry); entry.originalLabel = entry.energy || null;
   try { validateEntry(entry); } catch { return held('remote-stop-unreadable'); }
@@ -4590,8 +4601,8 @@ function accountingOutcome(submitted, onOutcome = null, ends = false) {
     // TASK-065: another device changed the same time first; the original is kept (for review, or archived with a notice).
     if (outcome.status === 'held' || outcome.status === 'superseded') {
       const own = outcome.status === 'held' && _accountingCoordinator.snapshot().queue.find(item => item.id === outcome.capturedId);
-      showToast(accountingChangedHere(own) ? ACCOUNTING_CHANGED_HERE : outcome.status === 'held' ? 'Not applied: another device changed this first. It is kept for review.'
-        : 'Not applied: another device changed this first. Your original is kept.');
+      showToast(accountingStillOn(own) || (accountingChangedHere(own) ? ACCOUNTING_CHANGED_HERE : outcome.status === 'held' ? 'Not applied: another device changed this first. It is kept for review.'
+        : 'Not applied: another device changed this first. Your original is kept.'));
       return false;
     }
     const after = ends && outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied) ? shownTimer() : null;
@@ -5895,6 +5906,14 @@ function accountingSpanText(span) {
 const accountingChangedHere = operation => !!operation?.hold?.serverTimer && operation.hold.serverTimer.updatedBy === operation.device && operation.hold.reason !== 'clock-behind';
 const accountingHoldWhy = operation => accountingChangedHere(operation) && ['not-overtaken-by-peer', 'timer-command-stale', 'session-changed', 'session-ended-elsewhere'].includes(operation.hold.reason)
   ? 'the timer had already changed on this device' : ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed';
+/** TASK-140: a Stop of another device's session, kept because the next one had begun there, while that device still runs: nobody may think that all stopped. */
+function accountingStillOn(operation) {
+  if (!operation?.input.remoteStop || operation.hold?.reason !== 'session-changed') return '';
+  const now = getActiveTimerOwnerSnapshot(), before = operation.input.before?.currentTask || '';
+  if (!now?.task) return '';
+  const same = activityGroupKey(now.task) === activityGroupKey(before);
+  return `Not stopped: ${now.ownerName} ${same ? 'began' : 'went on with'} “${now.task}”${same ? ' again' : ''}, and it is still running.${now.focus ? '' : ' Press Stop again to end it.'}`;
+}
 const ACCOUNTING_CHANGED_HERE = 'Not applied: the timer had already changed on this device. It is kept for review.';
 const ACCOUNTING_HOLD_TEXT = {
   'session-ended-elsewhere': 'another device ended this session first',
@@ -6094,7 +6113,7 @@ function accountingReviewItems(without = null) {
     const span = heldSpan(operation);
     const gaps = inStop(operation, span) ? [] : accountingGapsNow(span, accountingCoverFor(cover, operation));
     items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
-      span, gaps, loggable: gaps.length > 0, pauseOnly: operation.input.name === 'focus-end-break', why: accountingHoldWhy(operation) });
+      span, gaps, stillOn: accountingStillOn(operation), loggable: gaps.length > 0, pauseOnly: operation.input.name === 'focus-end-break', why: accountingHoldWhy(operation) });
   }
   const recent = Date.now() - 7 * 86400000;
   for (const operation of state.history) {
@@ -6204,6 +6223,7 @@ function renderAccountingReview() {
       + (item.loggable && item.shut !== undefined ? `${item.shut ? `The app was not open here from ${_accountingReviewClock(item.shut[0])} to ${_accountingReviewClock(item.shut[1])}` : 'This device cannot tell whether the app was open all that time'}, so check before you log it. ` : item.loggable && item.byItself ? 'Log it only if you did work then. ' : '') + (item.loggable ? `It is not logged yet.${open}` : 'Another session covers this time. Kept for review.');
     else if (item.pauseOnly && !item.loggable) text.textContent = 'The end of a Focus pause was not needed: that Focus had already changed on another device. No work time is missing, so you can archive this line.';
     else if (item.checkIn) text.textContent = `${item.activity} · ${accountingSpanText(item.span)} was still running here at its check-in: ${item.why}. It is not logged yet.${open}`;
+    else if (item.stillOn) text.textContent = `${item.stillOn} Your Stop was meant for “${item.activity}”.${open}`;
     else if (item.kind === 'held') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span) || 'time not known'} — not applied: ${item.why}. Kept for review.${open}`;
     else if (item.reason === 'scheduled-not-logged') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was not logged: you kept the saved version, which does not have it. A copy is backed up on this device and not counted.${open}`;
     else if (item.kind === 'kept-server') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} — you kept the saved version. This change is backed up on this device and not counted.${open}`;

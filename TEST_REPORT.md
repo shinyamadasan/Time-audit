@@ -7412,3 +7412,9 @@ npm test: all pass (1 skipped, as before); lint 0 errors.
 
 **Older, not changed:** on a line that is up but gives no answer, a Stop of the PC's session pressed here is kept, but the screen shows the session as running until the answers come. The same on f76735f4.
 **Not tested:** a real phone, the Android app, other browsers, real accounts, the manual SMOKETEST.
+
+## TASK-140 - 2026-12-28 - Stop while the other device's switch is still being read (part 2)
+tests/stop-while-pc-switches.spec.js, 17 cases. 16 of them on f76735f4: 11 red, 5 green (counter-tests and what was right before); the 17th (the same task begun again, news still being read) was not run there, but a planted fault turns it red.
+With the fix: 15 of 15, then the full 16 of 16, then the 17th.
+Covered: news still being read (the reading gets no answer), offline, reload, closing the line, a full device with a restart, the way-back version beside the kept Stop and back again, a Stop that the way-back version kept, a rename (written into the emulator: no press does it), a check-in and a quick save.
+UI quick checks: pass. The line at 360, 390 and 1280 px and with 200% text: no sideways scrolling, the button is 44 px high and can be pressed. Contrast: existing colours, not measured. Pictures in `shots/`.

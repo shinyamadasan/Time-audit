@@ -2600,3 +2600,17 @@ The stored format, database rules and server are unchanged; the note of point 10
 3. A Focus reset that an older version kept (point 6) stays as it is; stored data is not repaired.
 
 **The way back.** The way-back build 08abd2d7 and live refuse every press while such a pair waits, and lose nothing. A pair that is sent before going back is no longer there. This version frees such a device when it opens (tested).
+
+## 93. Stop ends only the task that the screen showed (TASK-140, December 28, 2026)
+
+**Problem.** Stop on the phone while the switch on the PC was still being read: the Stop carried the new session of the PC, and the old name and start of the screen. It ended the new task and logged its time under the old name.
+
+**Decision.**
+1. `prepareRemoteStop()` compares sessions, not names. The Stop holds the start of the unlogged time that the screen showed. That is never before the start of its own session, and always before the start of a later one. If the timer's session (`trackingStartedAt`, or `taskStartTime` when that is empty) began later, the Stop is kept for review and nothing is logged. This also covers a Stop that already waited, and a new session with the same name.
+2. The same session under another name is stopped at the pressed moment and logged under the name it has now, without the plan link of the old name. The app has no way to rename a running task today: every press that names a task starts a session, and "clean up activity names" changes entries only. So this is for a later version or another writer.
+3. The review line says that the other device went on with the new task and that it is still running, until the person archives the line or that task no longer runs.
+4. The line is made from the kept Stop (`accountingStillOn`), not from a separate note. So nothing new is stored, it is per account like the Stop, it survives a restart also on a full device, and older versions ignore it.
+
+**Known limit.** A renamed session whose unlogged time also moved (a quick save) before the phone read either is not proven to be the same, so that Stop is kept and the line is shown. No press in the app makes this today.
+
+**The way back.** An older version shows the kept Stop with its usual text. A Stop that still waits is handled there as before, so it can log under the old name.

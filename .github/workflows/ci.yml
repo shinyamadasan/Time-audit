@@ -72,6 +72,7 @@ env:
     tests/legacy-phone-stuck-read.spec.js
     tests/stop-while-old-entries-wait.spec.js
     tests/two-tabs-same-instant.spec.js
+    tests/stop-while-pc-switches.spec.js
     tests/accounting-superseded-start.spec.js
     tests/accounting-stale-command.spec.js
     tests/c1-scheduled-autolog-coverage.spec.js
@@ -93,8 +94,8 @@ env:
   # TASK-133: 912 -> 922 (10 cases in the new tests/legacy-phone-stuck-read.spec.js; WIDER_COUNT unchanged; playwright --list).
   # TASK-135: 922 -> 943 (21 cases in the new tests/stop-while-old-entries-wait.spec.js; WIDER_COUNT unchanged; playwright --list).
   # TASK-135 round 2: 943 -> 965 (22 more cases in tests/stop-while-old-entries-wait.spec.js; WIDER_COUNT unchanged; playwright --list).
-  # TASK-140: 965 -> 1041 (76 cases in tests/two-tabs-same-instant.spec.js; WIDER_COUNT unchanged; playwright --list).
-  MANDATORY_COUNT: 1041
+  # TASK-140: 965 -> 1058 (76 cases in tests/two-tabs-same-instant.spec.js, 17 in tests/stop-while-pc-switches.spec.js; WIDER_COUNT unchanged; playwright --list).
+  MANDATORY_COUNT: 1058
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -351,9 +352,9 @@ env:
   # TASK-133 (9e4f7c0): index.html, storage.js, accounting-command.js, root and www/, token 20261228-stuck-refresh. Was web 6c47033a..., bundle b2f4d083... Rules unchanged.
   # TASK-135 (bc98530): index.html, root and www/, token 20261228-stop-waits. Was web d7ab31cd..., bundle cf008b2b... Rules unchanged.
   # TASK-135 round 2 (e60803c2): index.html, root and www/, token 20261228-stop-checkin. Was web 20b7a264..., bundle 72543429... Rules unchanged.
-  # TASK-140 part 1: index.html, accounting-command.js, timer-command.js, root and www/, token 20261228-two-tabs. Was web 6f2a845c..., bundle a7ad356e... Rules unchanged.
-  RELEASE_WEB_TREE: 0dee84ff5bb5d5b0e45a27dff81583588bb43dacd0a33dcf92f1661f955370e6
-  RELEASE_BUNDLE_TREE: eb2c96c3947743dac64beeb4bcd39e1c14e965d43fef302198a15280574eb38a
+  # TASK-140 parts 1 and 2: index.html, accounting-command.js, timer-command.js, root and www/, token 20261228-two-tabs. Was web 6f2a845c..., bundle a7ad356e... Rules unchanged.
+  RELEASE_WEB_TREE: 769576aad87e2fc40884b92e81247632409af66d2d7a1c4cb75154cbaa4aaed9
+  RELEASE_BUNDLE_TREE: 5cf3522b220cf86aeb1211e00e741a4b96011a05866699360e88282be1d373da
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

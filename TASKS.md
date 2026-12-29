@@ -6479,9 +6479,10 @@ acceptance:
   - [ ] one Stop is kept and sent once; the session is logged once with the first press's time
   - [ ] a device that an older version locked works again
   - [ ] "Take over" while the PC's Stop, switch or quick save is still being read never locks the phone
+  - [ ] a Stop ends only the session that the screen showed; nothing is logged under a wrong name; the phone says what still runs
 
 constraints: Hard Rules 4, 7 and 9. Gate `approved`, held for the owner. Independent review. Emulator and made-up data only.
-result: DECISIONS #92; TEST_REPORT.md.
+result: DECISIONS #92 and #93; TEST_REPORT.md.
 
 <!-- Paste new tasks above this line. -->
 
