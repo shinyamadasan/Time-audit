@@ -8980,3 +8980,8 @@ tests: 6 new in stop-while-pc-switches, 8 in two-tabs-same-instant, 7 in the new
 found, not changed: TASK-144 (note N1) and TASK-145 (a confirmed Focus round stands at 0:00 when the app was opened without a connection). 55006e1b does the second one too.
 token: 20261229-small-fixes. Count: 1,074 mandatory, 2,276 wider, 25 others. Pins recomputed, also for the off switch. sw.js, rules, functions, stored formats and the known-failures list unchanged. Nothing merged to main or deployed.
 gate: approved, held for the owner; independent review by another account.
+
+## Small fixes release: two red hosted cases, both faults of the tests · 2026-12-29 (built by Claude)
+answers hosted run 52485824381 on 55689bf4, wider shard 4. No app file, token or pin changed.
+tests/small-fixes-release.spec.js: the expected partner total is now worked out as the app does it, from the exact times and rounded once. New case for it. Count: 2,277 wider (+ 1).
+tests/sharing-off-reconnect.spec.js, `logged()`: the page notes that it is done, and the test looks at the note. The two-tab case in small-fixes-release does the same.
