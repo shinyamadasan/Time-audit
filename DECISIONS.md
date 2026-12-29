@@ -1754,14 +1754,6 @@ This works offline without a server offset and orders successive edits to the sa
 device can leave logical times ahead of wall time until clocks catch up. Concurrent devices editing the same
 version still use the existing conflict rules. Creation, validation of old records, Action API attribution,
 claim arbitration, plan destinations, Firebase rules and logged time are unchanged.
-
-**The lengths after a reload (TASK-142; December 28, 2026).** The next round and its break are read from the form, and a reload puts that back at 25 and 5; so after a reload in Focus or in the break they were 25 and 5 again, also on live 6ae42cb2. The running Focus already stores both lengths, so nothing new is stored: `restoreFocusLengths()` puts them back into the form, and a length changed there later wins.
-- Only the device that started this run does it, and it proves that with its own start command (`focus-start`, `focus-skip-break`, or a break's end that began the round). After a take-over the record has only the length of the current phase and not the task, so that device uses its own form for the next round, as before. Curing that needs a new field in the shared timer.
-- A learning run only borrows the Work length (#69), so that length must not go into the form. `LearningUI.kindOfRun()` answers 'ordinary', 'learning' or null from the copies of the task that this device has stored, not from the plan of the day, which is not known yet right after opening. **Not known is not ordinary:** then the Work field stays at 25, as without this change. Not known are a task that is not on this device, was changed, moved, deleted or ticked since the run began, or is still named by a learning session. (The first version counted "not known" as ordinary; the review showed the borrowed length coming back into every later round.)
-- Another account does not get these lengths: `takeBackRestoredLengths()` at an account change, unless the person typed something else.
-- After a reload during a learning run the owner's own Work length is not known, so the next round has 25 minutes, as before. A length typed without starting Focus is not stored either.
-- There is one break length; the app has no long break.
-
 ## 62. Learning Plans and SOPs sync per account as mergeable field registers at `uid_<uid>/learning/{plans,sops}`; local storage stays the app's source (December 21, 2026, TASK-084)
 
 (#61 is reserved for TASK-083 and #63 for TASK-085, on their own branches.)
@@ -2730,15 +2722,6 @@ live one in today both had number 1, the tie went to tomorrow by name, and the t
 - Not cured: an app version before this one that is still open on another device; and the way from the moment OFF is stored until the other device's clean record is there.
 - Not cured either (found by the review): the compare looks at the record, not at the choice. If the smaller record is stored just before OFF itself and a day arrives between the two, the server refuses that day, but the device has not heard OFF yet and sends it again. Forced with 0.26 s between the two: readable for 0.11 s, then that device cleans it. If its line ends right then, the day stays until it is back. This needs an OFF that was pressed without internet, or a choice that had to be sent twice; pressed online, the choice goes first (8 of 8 presses). 99c24578 has the same limit.
 
-**No total before her entries are here (TASK-141; December 28, 2026).** The publish waited for the choice, not for the entries. A new device sent 75 -> 0 -> 75, and closed in between the 0 stayed. A device with an older copy of the entries sent its older, lower total (115 -> 75 -> 115), at an opening and after a reconnect, with ON and OFF, also as `deepHrsToday` in `/public`.
-- `partnerEntriesKnown()` (storage.js) is asked before every total, timeline and task state, also in `sendSharedDay()` and `publishPublicStats()`. It is true when a read of the server was applied on this connection (`hydrateAccounting()` -> `partnerEntriesLoaded(link)`). What waited is sent then. A reconnect asks again, and so does every change of the entries that the server reports: until that change is read here, this device sends no total (review S1; 115 -> 75 -> 115 on an open device when a plan changed right after another device logged time).
-- A device with a full storage cannot keep such a read. If it shows exactly the entries the server's listener sent, it sends as before; with an older copy it sends nothing.
-- **OFF never waits, and a press always sends.** The removal is left out only when this device sent the same with OFF before and has neither heard ON nor had a press on the tick since. Both clear `_lastSharedPayloadSignature`: ON in `publishSharedAccountability()`, a press in `setPartnerDailyTaskSharing()`. The press covers a device that never heard ON (no connection, or a line that only looks alive); ON covers an OFF that is heard, not pressed (review M1). Before her entries are here it sends an `update()` that only removes the places of the day. If that record was made with ON, the total was inside the day and goes with it; it is missing (not 0) until the entries are read. An `update()` without an answer is sent again after a reconnect, like the `set()` of OFF.
-- Rejected: reading the record first to keep that total (OFF would need one more answer of the server); the marker of the automatic log (`_accountingConfirmedSync`), which lives on through a lost connection on purpose.
-- **How long the wait can be.** Normally one read. A read that failed is tried again at the next change from the server, at a reconnect, or at the check every 2 minutes; a read without an answer ends after 60 s. So up to about 2 minutes after reads work again, and only while the app is open. Closed before that, the partner keeps the old record until one of the devices opens.
-- When OFF does not go at once: only without a connection; then it goes when the app is online again. Nothing else holds it.
-- Limit: while the entries cannot be read, the partner keeps the last record with its own time, and new plans or ticks wait too. A `set()` that was already on its way when the line broke is still sent again by the SDK.
-
 **Going back, after the offline opening (#83).** Only TASK-124: revert its merge. Only the offline opening: the branch `way-back-with-sharing-off`, which is `way-back-offline-opening` with TASK-124. It has the release as its parent, so one ordinary merge gives exactly its files.
 The time release: `way-back-task-128`, without TASK-124; a build with it does not exist yet.
 
@@ -2813,58 +2796,3 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 **Known fault, for a later task (TASK-143): "Timer was running" can come after an early Stop.** The question opens 0.6 s after loading, also when Stop was pressed before that. "No, it was accidental" then says "Timer resumed", but the Stop counts. Offline, "Yes, I closed it" does nothing then and the question stays. f76735f4 does the same. No time is lost: 8 of 8 tries saved the session once, with the right time.
 
 **Rejected.** *Going back one part after the other:* each step is a build nobody has tested with the others. *The planning fixes in the way back:* then it differs from the release only by the opening offline, and the off switch does that already.
-
-## 92. Of two presses in the same instant the first one counts (TASK-140, December 28, 2026)
-
-(Number 91 is the integrated release.)
-
-**Problem.** With the app open in two tabs, both can keep a press within a few milliseconds, before either sees the other. Both then follow the same earlier command. `ordinaryProvisionalState()` accepts one line only, so it threw, and the device refused every press; offline nothing was ever sent and nothing freed it. The same on live 6ae42cb2.
-
-**Decision.**
-1. Nothing stored changes, and nothing is removed. Only the reader changes: it takes the presses in the order in which they are sent (the record first, then the slots by time and name). That order is the same in every tab and after a reload.
-2. The first press counts. The other one, and what was pressed after it, counts only where it still changes something: a Stop while its own session runs, a Start while nothing runs. The server decides the same when it is sent; what does not count is kept for review, and minutes that nobody has are offered.
-3. Only for presses that are intact, of the same device, account and room, on the same timer and after the same known command (`ordinaryTwins`). Anything else refuses, as before.
-4. The same holds behind a Switch, Away, the end of Focus or a reset that the other tab did not know of. Before, the screen could say that nothing runs while the server ended with the new task.
-5. A check-in in one tab and Stop in the other: the accepted Stop is applied here although the check-in changed the session, by the rule of #90 point 6, and only for the same session (`TimerCommand.sameSession`). The Stop may already hold the timer from after the check-in and still the screen from before it.
-6. The end of Focus in both tabs: the second is kept for review like every other timer command, when the timer was replaced as well; before, it asked for a decision and blocked. Only when this device itself replaced the timer (`updatedBy`): two devices that end one Focus in the same millisecond keep #85, limit 7. `stopAndLog()` during Focus ends Focus with its time; before, it wrote a reset that no device can read. No screen offers Stop during Focus.
-7. A second Start that did not count never ran, so no time is offered for it.
-8. The second press may already carry the timer that the first one wrote: its basis then has the first one's own operation id. That counts as the same basis; another id, device, account or room does not.
-9. A press made while newer timer news was still being read here has the new timer beside the old screen. It could never be planned again, yet it asked for that forever and blocked the device (also "Take over" while the Stop, switch or quick save of the other device was being read). It is now kept for review (`otherSession` in timer-command.js). A check-in that only moved the block start does not count as another session, so planning again stays possible there. A Start noted with a timer that already runs is the same case.
-10. A Start or Switch that the screen showed running and that is then kept for review offers its minutes. A Switch behind such a Start, which rests on its own proven timer, is sent by itself.
-11. The text says "the timer had already changed on this device" when no other device was involved. For a "Take over" that did not count because the other device had stopped or switched, it says that the other device had already changed the timer.
-12. A quick save in one tab and a check-in in the other: when the quick save came first, the check-in is settled. It carries no time, and the quick save already began a new block of the same session. Only for a check-in, only when this device wrote the timer, and only when the unlogged start moved forward (`classifyStale` in timer-command.js). Before, nothing settled it and the device refused every press; live does the same.
-
-**Known limits.**
-1. At the same millisecond the order is by the random name of the slot. It is the same everywhere, but it need not be the tab that was touched first.
-2. A tab that still has an older version refuses every press while such a pair waits. This version sends both, and then that tab goes on.
-3. Point 6 looks at the last writer of the timer. If another device changes the timer between the two ends of Focus, the second end can still ask for "Keep server version", as before.
-4. A Focus reset that an older version kept (point 6) stays as it is; stored data is not repaired.
-5. Three rarer pairs in the same instant still lock the device: Undo of a quick save and a check-in; a quick save and an automatic block of PC time; a check-in and an automatic block. 55006e1b does the same. No minute is lost, and "Keep server version" frees it (review of the small fixes release, ad1cc406). TASK-146.
-
-**The way back.** See #94. The way-back build 08abd2d7 and every release before this one refuse every press while such a pair waits, and lose nothing. A pair that is sent before going back is no longer there. This version frees such a device when it opens (tested).
-
-## 93. Stop ends only the task that the screen showed (TASK-140, December 28, 2026)
-
-**Problem.** Stop on the phone while the switch on the PC was still being read: the Stop carried the new session of the PC, and the old name and start of the screen. It ended the new task and logged its time under the old name.
-
-**Decision.**
-1. `prepareRemoteStop()` compares sessions, not names. The Stop holds the start of the unlogged time that the screen showed. That is never before the start of its own session, and always before the start of a later one. If the timer's session (`trackingStartedAt`, or `taskStartTime` when that is empty) began later, the Stop is kept for review and nothing is logged. This also covers a Stop that already waited, and a new session with the same name.
-2. The same session under another name is stopped at the pressed moment and logged under the name it has now, without the plan link of the old name. The app has no way to rename a running task today: every press that names a task starts a session, and "clean up activity names" changes entries only. So this is for a later version or another writer.
-3. The review line says that the other device went on with the new task and that it is still running, until the person archives the line or that task no longer runs. The server's timer decides that: its session (`trackingStartedAt`, or `taskStartTime` when that is empty) must not be later than the session for which the Stop was kept (`hold.serverTimer`). A third task, or the same name begun again, is nothing the Stop had to do with, so the line is gone. A quick save there moves only the unlogged start, so the line stays. The screen is not asked: it can lag behind or keep an older start.
-4. The line is made from the kept Stop (`accountingStillOn`), not from a separate note. So nothing new is stored, it is per account like the Stop, it survives a restart also on a full device, and older versions ignore it.
-
-**Known limit.** A renamed session whose unlogged time also moved (a quick save) before the phone read either is not proven to be the same, so that Stop is kept and the line is shown. No press in the app makes this today.
-
-**The way back.** An older version shows the kept Stop with its usual text. A Stop that still waits is handled there as before, so it can log under the old name.
-
-## 94. Three small fixes in one release, and its way back is one commit with the files of before (December 29, 2026)
-
-**Decision.** TASK-140, 141 and 142 go live together, on top of the integrated release (55006e1b, #91). The tested commit itself is published, by fast-forward, so there is no merge commit to revert. The way back is the branch `rollback/20261229-small-fixes`: one commit on top of the release whose whole tree is that of 55006e1b. It goes to main by fast-forward as well, and git refuses that when something else is on main.
-
-**Why the files of before are safe here, although they were not in #91.** 55006e1b already has the rule of #87 (sharing OFF sends no day) and the same `sw.js`, so neither the partner's copy nor the stored copy of the app is left in a state it cannot handle. The three parts store nothing new: the order of two presses is worked out when it is read, "what the partner may get now" lives in memory, and the Focus lengths come from the record that was there before.
-
-**What the older files do with what waits.** An ordinary Stop, Start or sharing choice that waits is sent there. A pair of the same instant (#92) waits there and blocks until this release is back. A Stop pressed during the switch of the other device can end the new task there and log its time under the old name (#93). So the owner page says: send everything first.
-
-**Going further back** goes through 55006e1b and the way-back build of #91, never straight to f76735f4 or older.
-
-**Rejected.** *A build of its own as the way back:* it would hold the same files. *Reverting one part alone:* TASK-140 and 142 both change index.html and the version token, and nobody has tested such a mix.

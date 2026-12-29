@@ -28,12 +28,6 @@ async function device(context, uid, { count = 20, items = ['Call the bank'], bui
 }
 const reload = async d => { await lab.open(d.page, d.who, { ready: d.how !== 'offline' }); await settle(d.page); };
 const act = async (page, action, arg) => { const result = await page.evaluate(action, arg); await settle(page); return result; };
-/** The same on a device that is online: goes on only when the change has arrived, not while it is still being sent. */
-const actSent = async (page, action, arg) => {
-  await page.evaluate(action, arg);
-  await expect.poll(async () => [await waiting(page), await page.evaluate(() => accountingHasPending())], { timeout: 40_000 }).toEqual([{ stored: [], page: [] }, false]);
-  await settle(page);
-};
 async function cut(d, how) {
   d.how = how;
   if (how === 'full') return fillTo(d.page, 30_000);
@@ -78,8 +72,8 @@ for (const how of ['full', 'offline']) for (const name of Object.keys(STATES)) f
   test.setTimeout(150_000);
   const state = STATES[name], d = await device(context, `ends_${how}_${name}_${reloads}`), { page } = d, card = page.locator('#household-timer');
   const again = async () => { if (reloads) await reload(d); };
-  await actSent(page, () => { _startTimer('Work'); }); await advance(page, 10);
-  await actSent(page, state.begin); expect(await page.evaluate(state.confirmed)).toBe(true);
+  await act(page, () => { _startTimer('Work'); }); await advance(page, 10);
+  await act(page, state.begin); expect(await page.evaluate(state.confirmed)).toBe(true);
   await advance(page, 5); await cut(d, how); await again(); await advance(page, 5);
   await pressEnd(page, state);
   if (how === 'offline') await expect(toast(page)).toContainText(`${state.over}. That is saved on this device and is sent when you are online again.`);
@@ -117,11 +111,11 @@ for (const [name, from] of [['Away', 'a session'], ['break', 'a session'], ['Foc
   const state = STATES[name], begun = [];
   for (const over of [16_500, 19_000, 31_000, 33_000, 47_000, 52_000]) {
     const d = await device(context, `line_${name}_${from.length}_${over}`), { page } = d;
-    if (from !== 'nothing') await actSent(page, () => { _startTimer('Work'); });
+    if (from !== 'nothing') await act(page, () => { _startTimer('Work'); });
     await advance(page, 5);
-    if (from === 'a break') { await actSent(page, () => { startBreak(90); }); await advance(page, 5); }
+    if (from === 'a break') { await act(page, () => { startBreak(90); }); await advance(page, 5); }
     const was = await shown(page); await nearLine(page, over);
-    await actSent(page, state.begin);
+    await act(page, state.begin);
     const began = await page.evaluate(state.confirmed); begun.push(began);
     if (!began) {
       expect(await shown(page), `${over}`).toBe(was); expect(await waiting(page)).toEqual({ stored: [], page: [] });
@@ -146,8 +140,8 @@ for (const [name, from] of [['Away', 'a session'], ['break', 'a session'], ['Foc
 for (const name of Object.keys(STATES)) for (const ended of [false, true]) test(`${name} begun with the released version${ended ? ', its end pressed there too' : ''}: with this version it can be ended and work goes on`, async ({ context }) => {
   test.setTimeout(150_000);
   const state = STATES[name], d = await device(context, `live_${name}_${ended}`, { build: PREVIOUS }), { page } = d;
-  await actSent(page, () => { _startTimer('Work'); }); await advance(page, 5);
-  await actSent(page, state.begin); expect(await page.evaluate(state.confirmed)).toBe(true); await advance(page, 30);
+  await act(page, () => { _startTimer('Work'); }); await advance(page, 5);
+  await act(page, state.begin); expect(await page.evaluate(state.confirmed)).toBe(true); await advance(page, 30);
   if (ended) { await cut(d, 'offline'); await act(page, state.end); d.who.offline = false; } // there the end only waits when offline
   lab.build = null; await fillTo(page, 30_000); d.how = 'full'; await reload(d);
   if (!ended) { expect(await page.evaluate(state.confirmed)).toBe(true); await act(page, state.end); }
@@ -163,7 +157,7 @@ for (const name of Object.keys(STATES)) for (const ended of [false, true]) test(
 for (const how of ['full', 'offline']) test(`${how}: a break that runs out goes back to the work by itself, once, and that can be stopped`, async ({ context }) => {
   test.setTimeout(120_000);
   const d = await device(context, `runs_out_${how}`), { page } = d;
-  await actSent(page, () => { _startTimer('Work'); }); await advance(page, 10); await actSent(page, () => { startBreak(5); }); await cut(d, how);
+  await act(page, () => { _startTimer('Work'); }); await advance(page, 10); await act(page, () => { startBreak(5); }); await cut(d, how);
   await advance(page, 5); await expect.poll(() => shown(page)).toBe('running'); await settle(page);
   await page.waitForTimeout(2_500); expect((await waiting(page)).stored).toEqual(['break-end']);
   await reload(d); expect(await shown(page)).toBe('running'); await expect(page.locator('#recovery-overlay')).toBeHidden();
@@ -209,7 +203,7 @@ for (const how of ['full', 'offline']) for (const reloads of [false, true]) test
 for (const how of ['full', 'offline']) for (const name of ['Away', 'break', 'Focus', 'session']) test(`${how}: ${name === 'session' ? 'a session' : name} is ended although a log by hand waits`, async ({ context }) => {
   test.setTimeout(120_000);
   const state = STATES[name], d = await device(context, `hand_${how}_${name}`), { page } = d;
-  await actSent(page, () => { _startTimer('Work'); }); await advance(page, 10); if (state) await actSent(page, state.begin);
+  await act(page, () => { _startTimer('Work'); }); await advance(page, 10); if (state) await act(page, state.begin);
   await advance(page, 5); await cut(d, how);
   await act(page, at => { const input = { id: at - 60_000, ts: at - 60_000, tsStart: at - 6 * 60_000, blockIntervalMin: 5, date: toDateKey(new Date(at)), activity: 'By hand', energy: 'shallow', onPlan: true, retro: true };
     stageAccountingChange('retro-log', draft => { draft.entries.unshift(input); }); }, T0 - 30 * MIN);
@@ -228,7 +222,7 @@ for (const how of ['full', 'offline']) for (const name of ['Away', 'break', 'Foc
 for (const from of ['Away', 'break']) test(`full: a new task out of ${from} ends it, runs, and can be stopped`, async ({ context }) => {
   test.setTimeout(90_000);
   const state = STATES[from], d = await device(context, `switch_${from}`), { page } = d, card = page.locator('#household-timer');
-  await actSent(page, () => { _startTimer('Work'); }); await advance(page, 10); await actSent(page, state.begin); await advance(page, 5); await cut(d, 'full'); await advance(page, 5);
+  await act(page, () => { _startTimer('Work'); }); await advance(page, 10); await act(page, state.begin); await advance(page, 5); await cut(d, 'full'); await advance(page, 5);
   await act(page, () => { startOrSwitchTask('Reading'); });
   expect(await shown(page)).toBe('running'); await expect(card).toContainText('Reading'); await expect(card).toContainText('Running · saved here, waiting for room');
   await reload(d); await expect(card).toContainText('Reading'); await advance(page, 10); await press(page, /^Stop$/); expect(await shown(page)).toBe('nothing');
@@ -240,8 +234,8 @@ test('an end that not even fits on the device says so: the state stays on, nothi
   test.setTimeout(120_000);
   for (const name of Object.keys(STATES)) {
     const state = STATES[name], d = await device(context, `page_${name}`), { page } = d;
-    await actSent(page, state.begin === STATES.break.begin ? () => { _startTimer('Work'); } : () => {});
-    await actSent(page, state.begin); expect(await page.evaluate(state.confirmed)).toBe(true); await advance(page, 10);
+    await act(page, state.begin === STATES.break.begin ? () => { _startTimer('Work'); } : () => {});
+    await act(page, state.begin); expect(await page.evaluate(state.confirmed)).toBe(true); await advance(page, 10);
     await fillTo(page, 300); await act(page, () => accountingCoordinator().makeRoom(1_000_000)); await fillTo(page, 300); // nothing is left that the app could free
     await act(page, state.end); expect((await waiting(page)).page).toHaveLength(1);
     expect(await page.evaluate(state.confirmed)).toBe(true);
@@ -260,8 +254,8 @@ test('an automatic refresh that found no room itself does not stand in the way: 
   const states = { ...STATES, session: { begin: () => { _startTimer('Work'); }, end: () => { stopAndLog(); }, logged: 'Work' } };
   for (const [name, state] of Object.entries(states)) {
     const d = await device(context, `refresh_${name}`), { page } = d, heldNames = () => page.evaluate(() => accountingCoordinator().failedCaptures(roomCode).map(operation => operation.input.name));
-    if (name === 'break') await actSent(page, () => { _startTimer('Work'); });
-    await actSent(page, state.begin); await advance(page, 10);
+    if (name === 'break') await act(page, () => { _startTimer('Work'); });
+    await act(page, state.begin); await advance(page, 10);
     await expect(async () => {
       // An earlier refresh that did fit would be used again: everything is sent first, and the last room goes in the same moment as the new one.
       await page.evaluate(() => localStorage.removeItem('zz-filler')); await checkNow(page); await settle(page);
@@ -286,7 +280,7 @@ test('an automatic refresh that found no room itself does not stand in the way: 
 
 test('the end of a break that fits only after the app has freed room is kept at once, and the message says so', async ({ context }) => {
   const d = await device(context, 'freed'), { page } = d;
-  await actSent(page, () => { _startTimer('Work'); }); await actSent(page, STATES.break.begin); await advance(page, 10); await fillTo(page, 300);
+  await act(page, () => { _startTimer('Work'); }); await act(page, STATES.break.begin); await advance(page, 10); await fillTo(page, 300);
   await act(page, STATES.break.end); expect(await waiting(page)).toEqual({ stored: ['break-end'], page: [] });
   await expect(toast(page)).toContainText('Your break has ended. That is saved on this device'); expect(await shown(page)).toBe('running');
   d.how = 'full'; await back(d); expect(await serverSince(d.world, d.uid)).toEqual([['Break', 0, 10]]);
@@ -371,7 +365,7 @@ for (const how of ['full', 'offline']) test(`${how}: a second tab shows the end 
 for (const name of Object.keys(STATES)) test(`the plain released version stops at the task behind the waiting end of ${name} (so never go back to it), and with this version everything still arrives`, async ({ context }) => {
   test.setTimeout(120_000);
   const state = STATES[name], d = await device(context, `rollback_${name}`), { page } = d;
-  await actSent(page, () => { _startTimer('Work'); }); await advance(page, 10); await actSent(page, state.begin); await advance(page, 5); await cut(d, 'offline'); await advance(page, 5);
+  await act(page, () => { _startTimer('Work'); }); await advance(page, 10); await act(page, state.begin); await advance(page, 5); await cut(d, 'offline'); await advance(page, 5);
   await act(page, state.end); await advance(page, 5); if (state.left === 'running') { await act(page, () => { stopAndLog(); }); await advance(page, 5); }
   await act(page, () => { _startTimer('Next'); }); await advance(page, 10); await act(page, () => { stopAndLog(); });
   const kept = (await waiting(page)).stored.length;
@@ -391,7 +385,7 @@ for (const name of Object.keys(STATES)) test(`the plain released version stops a
 for (const how of ['full', 'offline', 'ordinary']) for (const name of Object.keys(STATES)) test(`${how}: going back to the way-back build while the end of ${name} waits with a session running behind it: every press is taken there, and all arrives with its own times`, async ({ context }) => {
   test.setTimeout(120_000);
   const state = STATES[name], d = await device(context, `wayback_${how}_${name}`), { page } = d, online = how === 'ordinary';
-  await actSent(page, () => { _startTimer('Work'); }); await advance(page, 10); await actSent(page, state.begin); await advance(page, 5);
+  await act(page, () => { _startTimer('Work'); }); await advance(page, 10); await act(page, state.begin); await advance(page, 5);
   await cut(d, how === 'full' ? 'full' : 'offline');
   if (how === 'full') await fillPastLine(page);
   await advance(page, 5); await act(page, state.end); if (state.left === 'running') { await advance(page, 2); await act(page, () => { stopAndLog(); }); await advance(page, 3); } else await advance(page, 5);

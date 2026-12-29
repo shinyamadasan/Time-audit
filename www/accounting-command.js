@@ -1483,11 +1483,7 @@
           }
           // TASK-128: a Start names no time of the press before it, so it is asked for itself: it goes on, or is kept with its known start.
           // The same for work that goes on after a break.
-          // TASK-140: and for a change that was pressed on the confirmed session itself (a Switch, Away), not on what waits in front of it.
-          const { timerGuard: guard, timerBefore: basis } = candidate.input;
-          const onConfirmed = !!candidate.input.timer && !candidate.input.ordinary && !!guard && basis?.running === true
-            && Object.keys(guard).every(field => same(guard[field] ?? null, basis[field] ?? null));
-          const alone = blockedBy && typeof classify === 'function' && (candidate.input.ordinary?.kind === 'start' || candidate.input.name === 'break-end' || onConfirmed);
+          const alone = blockedBy && typeof classify === 'function' && (candidate.input.ordinary?.kind === 'start' || candidate.input.name === 'break-end');
           if (blockedBy && !alone && !(typeof domain === 'function' && disjointDomains(domain(candidate), blockedBy.hold.domain || ['*']))) {
             const held = await holdOperation(state, candidate, context, { v: 1, outcome: 'held', reason: 'held-predecessor', proof: null,
               domain: typeof domain === 'function' ? domain(candidate) : ['*'], span: null });

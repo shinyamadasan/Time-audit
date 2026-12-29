@@ -555,13 +555,11 @@ test('current staged listener retains raw source and requests coherent accountin
   const h = harness(); h.bind('uid_A', []);
   const raw = { e_sample: entry() }; let reads = 0;
   h.context._accountingRawEntries = {};
-  const link = {}, sync = h.context._planningSync = { heard: new Set(['live', 'entries']), link };
-  h.context.requestAccountingRefresh = () => { reads++; assert.notEqual(sync.link, link); return Promise.resolve(false); };
+  h.context.requestAccountingRefresh = () => { reads++; return Promise.resolve(false); };
   h.context.syncAccountingCompatibility = name => { assert.equal(name, 'syncEntries'); return Promise.resolve(false); };
   h.listen({ current: true })(raw);
   assert.deepEqual(clone(h.context._accountingRawEntries), raw);
   assert.equal(reads, 1); assert.equal(h.context._accountingSourcesSeen.has('entries'), true);
-  assert.deepEqual([...sync.heard], ['live']); // TASK-141: what is here is old until the read that starts now
   assert.deepEqual(h.rows(), []); assert.equal(await h.context.syncEntries(), false);
   assert.equal(h.writes.length, 0);
 });
