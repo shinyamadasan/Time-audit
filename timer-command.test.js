@@ -165,6 +165,11 @@ test('owner ping/auto-log after a peer Stop: covered -> superseded, otherwise he
   const short = stamp(null, { id: AT - 5000, ts: AT - 5000, tsStart: start, activity: 'Work' }, 'op_phone_stop_01');
   assert.equal(T.classify(ping, { timer: peerStop, entries: { a: short } }, { reason: 'observation-timer-source-changed' }).outcome, 'held');
   assert.equal(T.classify(ping, { timer: stamp(session, { ...session, _csWrite: undefined }, 'op_own_ping_002') }, { reason: 'observation-timer-source-changed' }), null);
+  // TASK-140 review S1: a quick save of this device came first and began a new block of the same session: the check-in carries no time and is settled.
+  const saved = more => ({ timer: stamp(session, { ...session, taskStartTime: start + 60000, trackingStartedAt: start, updatedBy: PC, _csWrite: undefined, ...more }, 'op_own_quick_01') });
+  const reason = { reason: 'observation-timer-source-changed' }; assert.equal(T.classify(ping, saved(), reason).outcome, 'superseded');
+  assert.equal(T.classify(ping, saved({ updatedBy: 'device-phone' }), reason), null);
+  assert.equal(T.classify({ ...ping, input: { ...ping.input, name: 'automatic-log' } }, saved(), reason), null);
 });
 
 test('domain and disjointness: a scheduled block never shares a path with a timer command; unknown shapes never disjoint', () => {

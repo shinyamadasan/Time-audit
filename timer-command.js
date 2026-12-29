@@ -383,7 +383,11 @@
       && first.input.observation?.facts?.intentional && first.input.observation.facts.session === session) {
       return verdict('superseded', 'answered-before', land.proof, { serverTimer: server, span: null });
     }
-    if (r?.running && r.ownerDeviceId === op.device && (r.trackingStartedAt || r.taskStartTime) === session) return null;
+    if (r?.running && r.ownerDeviceId === op.device && (r.trackingStartedAt || r.taskStartTime) === session) {
+      // A quick save in another tab of this device came first and began a new block of this session. A check-in carries no time: it is settled.
+      return op.input.name === 'ping' && proven && r.updatedBy === op.device && r.taskStartTime > b?.taskStartTime
+        ? verdict('superseded', 'block-already-renewed', land.proof, { serverTimer: server, span: null }) : null;
+    }
     const span = k === 'automatic-log' && facts.entry ? [facts.entry.tsStart, facts.entry.ts] : [session ?? op.at, op.at];
     if (!finite(span[0]) || !finite(span[1])) return held('session-ended-elsewhere', land.proof, op, { serverTimer: server });
     // TASK-128: "No, it was accidental" said that the session still ran, after another device had ended it: it ran on here (`began`).

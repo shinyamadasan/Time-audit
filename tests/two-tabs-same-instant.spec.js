@@ -249,6 +249,20 @@ for (const how of ['online', 'offline']) for (const [a, b] of [['ping', 'stop'],
   const t = await tabs(context, `tt_${a}_${b}_${how}`, { how, at: 31 }), { d, all: [one, two] } = t;
   await together([[one, P[a]], [two, P[b]]]); await finish(t, 40); expect(await server(d)).toEqual([['Work', 0, 31]]); expect(await running(one)).toBe(false); await takesNew(d, 50); none(d);
 });
+const QUICK = () => { quickLogBusy = false; _doQuickSave('Quick', 'deep'); };
+for (const how of ['online', 'offline']) for (const gap of [0, 2, 5]) test(`a quick save in one tab and a check-in in the other, ${gap} ms apart, ${how}: the check-in is settled and the device goes on`, async ({ context }) => {
+  const t = await tabs(context, `tt_qp_${how}_${gap}`, { how }), { d, all: [one, two] } = t;
+  await together([[one, QUICK], [two, P.ping]], gap); for (const page of [one, two]) expect(await locked(page)).toBeNull();
+  await to(one, 15); if (how === 'online') { await sent(one); expect(await kept(one)).toEqual([]); for (const page of [one, two]) expect((await page.locator('#toast').innerText()).toLowerCase()).not.toContain('another device'); }
+  await act(one, P.stop); expect(await running(one)).toBe(false); await finish(t, 20);
+  expect(await server(d)).toEqual([['Quick', 0, 10], ['Work', 10, 15]]); expect(await offered(one)).toEqual([]); await expect(review(one)).not.toContainText('another device'); await takesNew(d, 30); none(d);
+});
+test('the same, on a device that the version before had locked: this version frees it', async ({ context }) => {
+  const t = await tabs(context, 'tt_qp_old', { how: 'online', build: '55006e1b5921ef1f0bd6f4c1f9ba995fd28dbd10' }), { d, all: [one, two] } = t;
+  await together([[one, QUICK], [two, P.ping]]); await expect.poll(() => kept(one), { message: 'the version before is locked' }).toEqual(['ping:conflict']);
+  lab.build = null; await finish(t, 15); await act(one, P.stop); await sent(one);
+  expect(await server(d)).toEqual([['Quick', 0, 10], ['Work', 10, 15]]); expect(await offered(one)).toEqual([]); await takesNew(d, 30); none(d);
+});
 test('a Stop that already had the timer from after the other tab\'s check-in, and the screen from before it: it is taken over here', async ({ context }) => {
   const t = await tabs(context, 'tt_over_ping', { at: 31, count: 1 }), { d, all: [one] } = t;
   await act(one, P.stop); const mine = await takeOut(one, 0); await back(d); await act(one, P.ping); await sent(one); const over = await overNew(one, mine);
