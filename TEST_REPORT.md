@@ -7592,3 +7592,14 @@ reds that were open, each tried equally with and without the fix; none comes fro
 - learning-plan-ui "Start Focus control remains usable": 4 of 4 red with, 4 of 4 without. Known test fault, already corrected in TASK-137 (4c4d53bd), which is not in this base.
 not checked: hosted run, a real phone, Android, the extension; offline-opening "cut in the middle" was not looked at again.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-task142/ (resume/ for the complete groups)
+
+## TASK-142 round 2 · 2026-12-29 (Claude, the builder)
+tests/focus-length-reload.spec.js, the 21 new cases, the same file against three builds:
+- new code: 21 green (the whole file 30 of 30).
+- 61252c6a: 15 red, 6 green. Route A (closed over the break; closed over run and break) 30 instead of 25; route B (taken over and reloaded) 90 instead of 25; learning task deleted, moved or unlinked during its run 30 instead of 25; ordinary task deleted, moved or taken over 45 instead of 25 (a guess, not a borrowed length); account change: the break of 9 stays in the form of the other account. Green: a learning run reloaded in work or break, and the four ordinary runs.
+- 81894f9a (without TASK-142): 5 red, 16 green: only the ordinary runs, which is the fault this task cures. Every "not known" case has the same lengths there as with the new code.
+npm test 3,336 tests, 3,335 passed, 1 skipped, 0 failed; lint 0 errors; list 3,148 = 912 + 2,211 + 25.
+browser, one run at a time, 1 worker, started below 60 % CPU: learning-my-day-focus, focus-my-day-controls and learning-sync 150 of 150; full-storage-ends 64 of 64; accounting-staged-effects and focus-authority 310 of 310.
+the reviewer's own file (zzrv142.spec.js) on this code: 22 of 23. A: 25, 25; B: 25; ordinary runs 45, 45. The red one, "04 closed for hours", was red in the review too, with and without TASK-142: "Start next session" does not start while the task field is empty.
+not checked: hosted run, a real phone, Android, the extension; together with TASK-139 and TASK-140; the groups with successors, install-interruption, offline-checkin and the other full-storage files were not repeated for round 2.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-task142/resume/ (r2-*, r3-*, r4-*)

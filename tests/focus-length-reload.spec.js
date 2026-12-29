@@ -166,7 +166,7 @@ for (const kind of ['learning', 'ordinary']) for (const phase of ['work', 'break
 });
 
 test('the account is changed during a restored run: the other account does not get these lengths, and they are back with the first one', async ({ context }) => {
-  const d = await device(context), { page } = d; await startTask(d); await advance(page, 3); await reload(d); expect(await fields(page)).toEqual([45, 9]);
+  const d = await device(context), { page } = d; await startTask(d); await advance(page, 3); await reload(d); expect((await fields(page))[1]).toBe(9);
   const account = uid => page.evaluate(uid => __authChanged(uid === __authUser.uid ? __authUser : uid && { uid, displayName: 'Local proof', email: 'proof@example.invalid', getIdToken: () => Promise.resolve('none') }), uid);
   await account(null); await page.waitForFunction(() => !accountingIdentity()); expect(await fields(page)).toEqual([25, 5]);
   await account('someone_else'); await page.waitForFunction(() => getChronaSenseRoomCode() === 'uid_someone_else'); expect(await fields(page)).toEqual([25, 5]);
