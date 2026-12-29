@@ -6385,3 +6385,35 @@ My own round trip, with sharing ON and with OFF: the release writes, the way bac
 
 ### Not checked
 The end of the two hosted runs; the whole npm test chain, household-my-day, pairing and settings-sync on these heads (builder and hosted only; settings-sync and npm test passed here on 63cfd488, same storage.js); a real phone, the Android app, Safari, Firefox, real accounts, the live database, GitHub Pages.
+
+## TASK-142 · 7a957486..61252c6a (and fbec6aab) · 2026-12-28 · independent review of `task-142-focus-length` (Claude, not the builder)
+
+**Verdict: 61252c6a: NOT APPROVED, one must-fix.** It is small, no time is lost, and the fix does what it should for every ordinary run. Gate after the fix: `approved`, held for the owner (timer, crash recovery).
+Nothing merged or deployed, no app code changed on this branch. Evidence and my cases (`zzrv142.spec.js`): D:/ChronaSenseQualificationEvidence/20261228-task142-review/. "Without" is 7a957486, the same head without TASK-142.
+
+### Must
+- **M1. The borrowed length of a learning run can become the length of every later round.** DECISIONS says it does not go into the form. Two ways, each seen twice, with automatic rounds on:
+
+  | | without | 61252c6a |
+  |---|---|---|
+  | A. Own Work length 45, learning run of 30. The app is closed when the break ends (or run and break) and opened within 2 minutes | next rounds 25, 25 | 30, 30 |
+  | B. Learning run of 90 on the PC. The phone takes it over and is reloaded during the run | next round 25 | **90** |
+
+  A: the next round starts during the restore. `settleRestoredWork()` then finds `LearningUI`, but `PlanAuthority.current()` is still null, so `isLearning()` says no. In a normal reload the plan is there in time and 25 is right.
+  B: after a take-over the record on that device has no `activeFocusPlanItemId`, so `restoreFocusLengths()` puts the length back at once without asking. This is worse than without the fix, also against "a device that takes over uses its own form".
+  Directions, not tried: when it cannot be told whether the run is a learning run, leave the form alone. For B, restore only for a run that this device started itself, not for one taken over. For A, ask something that is on the device without the plan, such as the session's own saved place. Closing the app over the break of an ordinary run must stay right (45 stays 45 now). Add both as forced tests.
+
+### Your questions
+1. **Fault and fix.** Without: 7 of my cases on lengths red. With: right in four rounds with two reloads in every phase, closed over the end of the work, of the break, of both, closed for hours, Skip break, and Exit. Focus has no pause. The builder's nine: 9 of 9 with, 8 red without.
+2. **Hard Rules.** 4: no crash notice after any reload, no heartbeat left after Stop. 6, 7, 8: that code is unchanged, and the lengths go back only on the owning device, before the end of a break is handled. 9: every logged entry had the right start, end and length, none doubled or missing. Odd stored lengths (missing, 0, negative, text): refused as before, and the server's timer stays as it was. 2.5: not put in the form. A huge one goes into the form, but the running part already has it.
+3. **The form.** A length changed after the reload wins, also after another reload, and later checks or a reconnect do not overwrite it. During Focus and the break the form is hidden, so nothing can be typed there. Learning runs: right after a reload in the run and in its break, wrong in M1.
+4. **Second device.** Showing: its own form. Taking over an ordinary run: the same as without; with a reload the next round is 47 instead of 25, which is better. Taking over a learning run: M1 B.
+5. **The doubt is settled: test timing.** Original test, alternating, load 12 to 33%: 13 of 24 red with, 12 of 24 red without, always the same line. The scroll itself, 10 times each: starts at 40 to 82 ms, 5722 to 459, ends at 1,224 to 1,249 ms with and 1,223 to 1,265 ms without. The fix does not delay or change it. "0 of 16" was chance. With the new wait 5 of 5; with the scroll taken out it goes red.
+6. **Test changes.** As strict as before. full-storage-ends waits for the server, no check left out, 64 of 64. learning-sync 13 of 13 with and 13 of 13 without the fix. staged-effects "Focus timing freezes" now also asks for the length: green with, red without (1,500 s instead of 60), so stricter.
+7. **Release data.** Token 20261228-focus-length is new, never on `main`, the old one is gone; www identical; web c65b5104, bundle dfab04eb, rules 14031b8f, off switch 873e5929 and 37efbf10 recomputed and equal; 3,127 = 912 + 2,190 + 25; known list, rules, functions, extension and sw.js unchanged.
+
+### Tests run here
+npm test: 3,335 tests, 3,334 passed, 0 failed, 1 skipped; lint 0 errors. Browser, normal limits, one worker: focus-length-reload 9, learning-my-day-focus 47, focus-my-day-controls 90, learning-sync 13, full-storage-ends 64, all green.
+
+### Not checked
+The builder's larger groups (staged-effects as a whole, focus-authority, successors and so on) were not repeated. A change of account during a restored run; a plan item deleted or moved more than a day away during the run; this change together with TASK-139 and TASK-140, which are not in this head. A hosted run, a real phone, the Android app, Safari, Firefox, real accounts, the live database.
