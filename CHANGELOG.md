@@ -8738,7 +8738,7 @@ docs/RELEASE_TASK_135_STOP_WHILE_OLD_ENTRIES_WAIT.md: what happens to the PC's s
 ## TASK-140 - 2026-12-28 - Two tabs, one instant; and a Stop never ends the next task (built by Claude)
 base f76735f4 (TASK-135, approved). Token 20261228-two-tabs. No rules or functions change, nothing new is stored.
 Part 1 (DECISIONS #92). index.html: `ordinaryTwins`, `ordinaryTwinCounted`, `ordinaryOrder`, used by `ordinaryProvisionalState`, `ordinaryCaptureAllowed` and `accountingWaitingBefore`; `project()`, `accountingBeganTail`, `stopAndLog` during Focus; `accountingChangedHere`, `accountingHoldWhy` (words).
-  timer-command.js: `otherSession` in `classify`; `overtakenFocus` also after an entry conflict, only when the timer was replaced too. accounting-command.js: `onConfirmed` in `drainLocked`.
+  timer-command.js: `otherSession` in `classify`; `overtakenFocus` also after an entry conflict, only when this device itself replaced the timer. accounting-command.js: `onConfirmed` in `drainLocked`.
   `project()` `ownSession`: a Stop of the same session is taken over here also when a check-in came between. A Start noted with a running timer is held, not planned for ever.
 Part 2 (DECISIONS #93). index.html: `prepareRemoteStop` compares session starts, not names; `accountingStillOn` and its line.
 new: tests/two-tabs-same-instant.spec.js (76), tests/stop-while-pc-switches.spec.js (17), both in the mandatory hosted list (965 -> 1058); 4 cases in timer-command.test.js.

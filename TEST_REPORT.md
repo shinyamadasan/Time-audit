@@ -7418,3 +7418,8 @@ tests/stop-while-pc-switches.spec.js, 17 cases. 16 of them on f76735f4: 11 red, 
 With the fix: 15 of 15, then the full 16 of 16, then the 17th.
 Covered: news still being read (the reading gets no answer), offline, reload, closing the line, a full device with a restart, the way-back version beside the kept Stop and back again, a Stop that the way-back version kept, a rename (written into the emulator: no press does it), a check-in and a quick save.
 UI quick checks: pass. The line at 360, 390 and 1280 px and with 200% text: no sideways scrolling, the button is 44 px high and can be pressed. Contrast: existing colours, not measured. Pictures in `shots/`.
+
+## TASK-140 - 2026-12-29 - hosted run, and the red it found
+Hosted run 52432063184 on 0690f6f0: accounting 1058 of 1058. Wider suite: one red that is not on the known list, overtaken-second-half "two devices end one Focus in the same millisecond". **It came from this change.** The new Focus rule (part 1) also took this case, of two devices; the accepted design is for tabs of one device, and #85 limit 7 says that this case asks. The rule now needs the timer's last writer to be this device. timer-command.test.js: the new line was red before and is green now. The test itself was not changed.
+Part 1 alone (1967546d, before this correction): all 76 two-tab cases in one local run, one worker.
+After the correction, locally: the red case 3 passed (three repeats), the Focus cases of two-tabs-same-instant 12 passed.

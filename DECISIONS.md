@@ -2587,7 +2587,7 @@ The stored format, database rules and server are unchanged; the note of point 10
 3. Only for presses that are intact, of the same device, account and room, on the same timer and after the same known command (`ordinaryTwins`). Anything else refuses, as before.
 4. The same holds behind a Switch, Away, the end of Focus or a reset that the other tab did not know of. Before, the screen could say that nothing runs while the server ended with the new task.
 5. A check-in in one tab and Stop in the other: the accepted Stop is applied here although the check-in changed the session, by the rule of #90 point 6, and only for the same session (`TimerCommand.sameSession`). The Stop may already hold the timer from after the check-in and still the screen from before it.
-6. The end of Focus in both tabs: the second is kept for review like every other timer command, when the timer was replaced as well; before, it asked for a decision and blocked. `stopAndLog()` during Focus ends Focus with its time; before, it wrote a reset that no device can read. No screen offers Stop during Focus.
+6. The end of Focus in both tabs: the second is kept for review like every other timer command, when the timer was replaced as well; before, it asked for a decision and blocked. Only when this device itself replaced the timer (`updatedBy`): two devices that end one Focus in the same millisecond keep #85, limit 7. `stopAndLog()` during Focus ends Focus with its time; before, it wrote a reset that no device can read. No screen offers Stop during Focus.
 7. A second Start that did not count never ran, so no time is offered for it.
 8. The second press may already carry the timer that the first one wrote: its basis then has the first one's own operation id. That counts as the same basis; another id, device, account or room does not.
 9. A press made while newer timer news was still being read here has the new timer beside the old screen. It could never be planned again, yet it asked for that forever and blocked the device (also "Take over" while the Stop, switch or quick save of the other device was being read). It is now kept for review (`otherSession` in timer-command.js). A check-in that only moved the block start does not count as another session, so planning again stays possible there. A Start noted with a timer that already runs is the same case.
@@ -2597,7 +2597,8 @@ The stored format, database rules and server are unchanged; the note of point 10
 **Known limits.**
 1. At the same millisecond the order is by the random name of the slot. It is the same everywhere, but it need not be the tab that was touched first.
 2. A tab that still has an older version refuses every press while such a pair waits. This version sends both, and then that tab goes on.
-3. A Focus reset that an older version kept (point 6) stays as it is; stored data is not repaired.
+3. Point 6 looks at the last writer of the timer. If another device changes the timer between the two ends of Focus, the second end can still ask for "Keep server version", as before.
+4. A Focus reset that an older version kept (point 6) stays as it is; stored data is not repaired.
 
 **The way back.** The way-back build 08abd2d7 and live refuse every press while such a pair waits, and lose nothing. A pair that is sent before going back is no longer there. This version frees such a device when it opens (tested).
 

@@ -624,5 +624,7 @@ test('TASK-140: Focus ended in two tabs: the second end is kept for review when 
   const { basis, op } = focusExit({ reason: 'physical-source-changed' }), entries = logged128(AT - 20 * MIN128, AT, 'Deep reading');
   const replaced = stamp(basis, { ...basis, running: false, stopped: true, updatedBy: PHONE }, 'op_focus_exit_00');
   assert.equal(T.classify(op, { timer: replaced, entries }, { reason: op.reason }).outcome, 'held');
+  // Two devices in the same millisecond keep the decision they had (#85, limit 7): the rule is for two tabs of one device.
+  assert.equal(T.classify(op, { timer: { ...replaced, updatedBy: PC }, entries }, { reason: op.reason }), null);
   assert.equal(T.classify(op, { timer: basis, entries }, { reason: op.reason }), null);
 });

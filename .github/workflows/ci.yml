@@ -353,8 +353,8 @@ env:
   # TASK-135 (bc98530): index.html, root and www/, token 20261228-stop-waits. Was web d7ab31cd..., bundle cf008b2b... Rules unchanged.
   # TASK-135 round 2 (e60803c2): index.html, root and www/, token 20261228-stop-checkin. Was web 20b7a264..., bundle 72543429... Rules unchanged.
   # TASK-140 parts 1 and 2: index.html, accounting-command.js, timer-command.js, root and www/, token 20261228-two-tabs. Was web 6f2a845c..., bundle a7ad356e... Rules unchanged.
-  RELEASE_WEB_TREE: 769576aad87e2fc40884b92e81247632409af66d2d7a1c4cb75154cbaa4aaed9
-  RELEASE_BUNDLE_TREE: 5cf3522b220cf86aeb1211e00e741a4b96011a05866699360e88282be1d373da
+  RELEASE_WEB_TREE: 555597cedfe28e0b11a66c3ce854eff33a30325ab1fe758303b1fa8cca389ab9
+  RELEASE_BUNDLE_TREE: cd9623becde0541f2079e4100e85a991b9733c3900961e12d32704b997f6c399
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

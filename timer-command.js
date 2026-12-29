@@ -398,8 +398,8 @@
    * with the time it would have logged; or settled, when another device ended that Focus and the server has all of that time.
    */
   function overtakenFocus(op, raw, ctx, reason, same) {
-    // TASK-140: an entry conflict counts only when the timer was replaced as well (Focus ended in two tabs); alone it keeps its own decision.
-    const replaced = EDIT_REASONS.has(reason) && !same(raw?.timer ?? null, op.input.timerBefore ?? null);
+    // TASK-140: an entry conflict counts only when this device itself replaced the timer (Focus ended in two tabs); otherwise it keeps its own decision.
+    const replaced = EDIT_REASONS.has(reason) && !!op.device && raw?.timer?.updatedBy === op.device && !same(raw?.timer ?? null, op.input.timerBefore ?? null);
     if (!STALE_REASONS.has(reason) && !replaced && !['focus-timer-source-changed', 'focus-session-changed'].includes(reason)) return null;
     const land = landing(op, raw, same), server = summarize(raw?.timer), input = op.input, r = raw?.timer;
     if (land.landed === true) return verdict('applied', 'operation-on-server', land.proof, { serverTimer: server });
