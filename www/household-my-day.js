@@ -2,7 +2,7 @@
   showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, shownTimer, waitingStartWords,
   currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared, partnerPlanUpdateShared,
   partnerSharedReadState, _partnerSharedListener, settings, getDateInTZ,
-  runningPlanItemId, longTimerShownStart, ordinaryProvisionalState, accountingOnline, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
+  runningPlanItemId, longTimerShownStart, ordinaryProvisionalState, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
 // Household execution home: one presentation over existing authorities:
 //   • My daily tasks  — ChronaSense PlanAuthority + the existing Start / Stop / Mark done handlers.
 //   • Partner's tasks — the partner's own `/shared` projection (reciprocal-partner rules), full list
@@ -152,12 +152,10 @@
   async function focusOnRunning() {
     const {running, waits, stopHeld, task, planItemId} = shownTimer();
     if (focusPressed || !running || waits || stopHeld) return;
-    // The end of the session must be confirmed before Focus can start. Without a connection it would end and no Focus would follow.
-    if (!accountingOnline()) { showToast('Focus needs a connection to start. Your timer keeps running.'); return; }
     focusPressed = true;
     try {
-      await (planItemId && globalThis.LearningUI?.startFocus(planItemId, {saveShort: true})
-        || globalThis.enterFocusMode({task: task || 'Work block', planItemId, autoStart: true, saveShort: true}));
+      await (planItemId && globalThis.LearningUI?.startFocus(planItemId, {fromCard: true})
+        || globalThis.enterFocusMode({task: task || 'Work block', planItemId, autoStart: true, fromCard: true}));
     } catch (err) { showToast(err.message); } finally { focusPressed = false; refresh(); }
   }
   function planningAndTimer() {
@@ -179,6 +177,7 @@
     const active = owner() && (remote || timer.running || focusModeOn || ['away','break'].includes(shell));
     bar.hidden = !active || !isViewingToday();
     for (const idle of [...byId('household-planning').querySelectorAll('button')].slice(1)) idle.hidden = !!active; // Start timer and Focus
+    byId('household-planning').lastElementChild.disabled = timer.waits; // a Stop that still waits: Focus could not start yet
     if (!active) { showRunningSince(null); bar.replaceChildren(); delete bar.dataset.renderKey; return; }
     const guided = todayGuidedAction();
     const mode = remote ? 'remote' : focusModeOn ? 'focus' : shell === 'away' ? 'away' : shell === 'break' ? 'break' : 'work';
@@ -377,7 +376,7 @@
       : item.id === focusItem ? 'In focus session' : labels[index];
 
     // Up Next hero.
-    if (changed(hero,[owner(),target.id,next,next && status(next, items.indexOf(next)),timerItem,focusItem,elsewhere && [remote.ownerName, remote.task],left,active,routineAction && guided,learning(next) && [learning(next),globalThis.LearningUI.badgeHtml({itemId:next.id,dayId:target.id},false)]])) {
+    if (changed(hero,[owner(),target.id,next,next && status(next, items.indexOf(next)),timerItem,focusItem,elsewhere && [remote.ownerName, remote.task],shownTimer().waits,left,active,routineAction && guided,learning(next) && [learning(next),globalThis.LearningUI.badgeHtml({itemId:next.id,dayId:target.id},false)]])) {
       hero.hidden = active;
       if (elsewhere) {
         hero.classList.remove('is-tracking');
@@ -404,7 +403,7 @@
         if (tracking) { const b = action('■ Stop', stop(next), 'primary'); b.setAttribute('aria-label', `Stop: ${next.task}`); row.append(b); }
         else if (next.id !== focusItem) { const label = learning(next) || 'Start', b = action(`▶ ${label}`, start(next), 'primary'); b.setAttribute('aria-label', `${label}: ${next.task}`); row.append(b); }
         // A learning item's own Start opens Focus already.
-        if (!tracking && next.id !== focusItem && !learning(next)) { const f = action('Focus', start(next, true)); f.setAttribute('aria-label', `Focus: ${next.task}`); row.append(f); }
+        if (!tracking && next.id !== focusItem && !learning(next)) { const f = action('Focus', start(next, true)); f.setAttribute('aria-label', `Focus: ${next.task}`); f.disabled = shownTimer().waits; row.append(f); }
         const d = action('✓ Done', toggle(next)); d.setAttribute('aria-label', `Mark done: ${next.task}`); row.append(d);
         hero.append(row);
       }
@@ -647,7 +646,7 @@
       : document.documentElement.dataset.signinState === 'restoring'); // that word stays after a sign-in, so it counts only while there is no account
     const yesterday = byId('household-yesterday'); // another account's tasks never wait here for the next redraw of the card
     if (yesterday.childElementCount && yesterday.dataset.pcOwner !== (owner() || '')) { yesterday.replaceChildren(); yesterday.hidden = true; }
-    if (root.hidden) { partnerTasks(); planningNumbers(); return; } // TASK-105: a withdrawn or signed-out partner's text never waits in the hidden card
+    if (root.hidden) { showRunningSince(null); partnerTasks(); planningNumbers(); return; } // TASK-105: a withdrawn or signed-out partner's text never waits in the hidden card
     captureAccount(); planningAndTimer(); ownTasks(); partnerTasks(); planningNumbers(); remember(); food();
     const nudge = byId('partner-card')?.querySelector('[onclick="sendNudge()"]');
     if (nudge) { nudge.textContent = 'Nudge · live encouragement'; nudge.title = 'Short-lived in-app encouragement, not a task reminder or reliable offline delivery.'; }

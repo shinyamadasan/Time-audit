@@ -187,6 +187,7 @@ test('a Start that still waits: the seconds count, Focus is off, Stop works', as
   await page.evaluate(() => { window.__timeAckDropPatch = true; }); await button(hero(page), 'Start: Write the report').click();
   await expect(card(page)).toBeVisible(); await expect(button(card(page), 'Focus')).toBeDisabled(); await expect(button(card(page), 'Stop')).toBeEnabled();
   const before = await elapsed(page).textContent(); expect(before).toMatch(/^0:\d\d$/); await expect(elapsed(page)).not.toHaveText(before);
+  await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden();
 });
 
 test('another device, Away and a break: no Focus button, and their own words instead of the seconds', async ({ page }) => {
@@ -194,6 +195,37 @@ test('another device, Away and a break: no Focus button, and their own words ins
   await page.evaluate(() => startAway('Walk')); await expect(card(page)).toContainText('Walk'); await expect(button(card(page), 'Focus')).toHaveCount(0);
   await drain(page); await page.evaluate(() => toggleAway()); await drain(page); await page.waitForFunction(() => !shownTimer().away);
   await page.evaluate(() => { if (!running) return _startTimer('Write the report'); }); await page.waitForFunction(() => running && !shownTimer().waits);
+  await page.evaluate(() => startBreak(5)); await expect(card(page).locator('strong')).toHaveText('Break'); await expect(elapsed(page)).toHaveText(/^Remaining/); await expect(button(card(page), 'Focus')).toHaveCount(0);
+  await drain(page); await page.evaluate(() => endBreak()); await drain(page); await page.waitForFunction(() => running && !shownTimer().waits && !shownTimer().pause);
   await page.evaluate(() => { const path = `rooms/${roomCode}/timer`; __fbTest.remoteWrite(path, { ...__fbTest.get(path), ownerDeviceId: 'other-phone', ownerDeviceName: 'Phone' }); });
   await expect(button(card(page), 'Take over')).toBeVisible(); await expect(button(card(page), 'Focus')).toHaveCount(0); await expect(elapsed(page)).toHaveText('');
+});
+
+for (const online of [false, true]) test(`past four hours Focus asks for the end first; ${online ? 'then it saves that time once and starts' : 'when the connection goes while it asks, nothing is stopped'}`, async ({ page }) => {
+  await openApp(page); const id = await addItem(page, 'Write the report'); await startTask(page, 'Write the report'); await advance(page, 250 * 60);
+  const from = await started(page);
+  await button(card(page), 'Focus').click(); const right = page.getByRole('button', { name: /^It is right as it is/ }); await expect(right).toBeVisible();
+  if (!online) await page.evaluate(() => { _timeAckOnline.online = false; });
+  await right.click();
+  if (online) { await inWork(page); expect(await saved(page)).toEqual([expect.objectContaining({ planItemId: id, tsStart: from, blockIntervalMin: 250 })]); return; }
+  await expect(page.locator('#toast')).toContainText('Your timer keeps running');
+  expect(await page.evaluate(() => [running, taskStartTime, focusModeOn, pomodoroPhase, accountingHasPending()])).toEqual([true, from, false, 'idle', false]);
+  expect(await saved(page)).toEqual([]);
+});
+
+test('a Stop that still waits: both Focus buttons are off until it is saved', async ({ page }) => {
+  await openApp(page); await addItem(page, 'Write the report'); await startTask(page, 'Write the report'); await advance(page, 480);
+  await page.evaluate(() => { window.__timeAckDropPatch = true; }); await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden();
+  const both = [button(header(page), 'Focus'), button(hero(page), 'Focus: Write the report')];
+  for (const focus of both) { await expect(focus).toBeVisible(); await expect(focus).toBeDisabled(); }
+  await expect(button(hero(page), 'Start: Write the report')).toBeEnabled();
+  await page.evaluate(() => { window.__timeAckDropPatch = false; }); await expect.poll(async () => { await drain(page); return both[0].isEnabled(); }, { timeout: 15000 }).toBe(true); await expect(both[1]).toBeEnabled();
+  expect(await saved(page)).toHaveLength(1);
+});
+
+test('another day on the screen: the seconds stand still, and count on from the same start when My Day is back', async ({ page }) => {
+  await openApp(page); await addItem(page, 'Write the report'); await startTask(page, 'Write the report'); await advance(page, 480); await expect(elapsed(page)).toHaveText(/^8:/);
+  await page.evaluate(() => { setViewDate('2026-12-09'); HouseholdMyDay.refresh(); }); const text = await elapsed(page).textContent();
+  await page.waitForTimeout(2300); expect(await elapsed(page).textContent()).toBe(text);
+  await advance(page, 60); await page.evaluate(() => { setViewDate(toDateKey(new Date())); HouseholdMyDay.refresh(); }); await expect(elapsed(page)).toHaveText(/^9:/);
 });

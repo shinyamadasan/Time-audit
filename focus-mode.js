@@ -1281,13 +1281,16 @@ async function enterFocusMode(options = {}) {
   const ended = awayActive ? 'Away has ended.' : breakActive ? 'Your break has ended.' : running ? 'Your session was stopped and saved.' : null;
   if (steps === 2) {
     const accepted = await stageAccountingChange('enter-focus', (draft, at) => {
+      // TASK-148, `fromCard` (the Focus button on the running card): without a connection the session would end and no Focus could follow, so
+      // nothing is changed. Asked here because this runs again after the question about a long timer, right before the change is kept.
+      if (launch.fromCard && !accountingOnline()) { showToast('Focus needs a connection to start. Your timer keeps running.'); return false; }
       if (draft.awayActive) draftAwayEnd(draft, at);
       if (draft.breakActive) draftBreakEndEntry(draft, at);
       const start = draft.taskStartTime || draft.blockStartTime;
       if (draft.running && start) {
         const duration = Math.round((at - start) / 60000);
-        // TASK-148: `saveShort` keeps a session under half a minute too, the way the one-press Stop from another device does.
-        if (duration >= 1 || launch.saveShort && at > start) {
+        // It also keeps a session under half a minute, the way the one-press Stop from another device does.
+        if (duration >= 1 || launch.fromCard && at > start) {
           const entry = { id: at, ts: at, tsStart: start, blockIntervalMin: Math.max(1, duration), date: toDateKey(new Date(at)),
             activity: canonicalFocusActivity(draft.currentTask || intention || 'Work block'),
             energy: draft.entries.find(e => !e.missed && !e.break && !e.away)?.energy || 'deep', onPlan: true, retro: false };
