@@ -6724,7 +6724,7 @@ acceptance:
 constraints: no change of what is stored or shared. Gate `approved`, held for the owner. Independent review.
 
 ### TASK-149 - The owner's request may come through the Orchestrator chat
-status: in-progress
+status: done
 owner: claude (at the owner's request); independent review by Codex
 source: owner-direct (2026-12-31, the owner's own message in the chat "My Day quick Focus controls", thread 7642e023-0b53-4aed-b523-4cd25f2745e1)
 priority: P2
@@ -6736,16 +6736,18 @@ goal: the owner asks in the Orchestrator chat and any ChronaSense chat can start
 scope: only the "Owner-Direct Tasks" rule, the other files that repeat it, and a DECISIONS.md entry.
 
 acceptance:
-  - [ ] a job passed on counts only if the agent reads the Orchestrator chat itself and finds the owner's own message, marked as sent by the user
-  - [ ] the Orchestrator may fill in constraints, checks and stop conditions, never widen what the owner asked
-  - [ ] a yes to a release counts the same way, only if it names that release
-  - [ ] a new Orchestrator chat counts only if the owner started it
-  - [ ] the files agree; the review passes
+  - [x] a job passed on counts only if the agent reads the Orchestrator chat itself and finds the owner's own message, marked as sent by the user
+  - [x] the Orchestrator may fill in constraints, checks and stop conditions, never widen what the owner asked
+  - [x] a yes to a release counts the same way, only if it names that release
+  - [x] a new Orchestrator chat counts only if the owner started it
+  - [x] the files agree; the review passes
 
 constraints: everything else in the rule stays. No app code. The owner allowed the push to main after the review, following PRODUCTION.md, if only these documents change and every app file stays the same.
 stop and ask: when it needs any other rule or a protection setting changed.
 test steps:
-  - [ ] `git diff --name-only` lists these files only; `node --test scripts/task-gating.test.js`; www parity
+  - [x] `git diff --name-only` lists these files only; `node --test scripts/task-gating.test.js`; www parity
+review: Codex, independent, 2026-12-31. Round 1 (9d8ffb8b) CHANGES NEEDED: inherited messages, mandatory ids, no context field. Round 2 (3289d512) APPROVED, no findings.
+checked: task-gating test 28 of 28; the web and bundle fingerprints are those of c28920a8 (live), so no app file changed.
 
 ### Release of TASK-140, 141 and 142 (branch release-small-fixes)
 status: review
