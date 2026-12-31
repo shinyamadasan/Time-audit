@@ -8999,8 +8999,8 @@ way back: made again on the new head as rollback/20261229b-small-fixes. The bran
 new task: TASK-147, found on the way; 55006e1b does the same.
 
 ## My Day: seconds and one-tap Focus (TASK-148) · 2026-12-31 (built by Claude)
-Runtime d89bdbb7 on base c28920a8, token 20261231-my-day-focus. My Day only: `8:24` / `1:02:09` on the running card; Focus beside Stop; idle, Focus beside "Start timer" and on "Do first". Start still only tracks.
-Focus itself, the server, the rules and the record are unchanged. New options of existing functions, used only by the running card: `enterFocusMode({ fromCard })`, `stageAccountingChange(…, { ready, roomAfter })`.
+Runtime eab26186 on base c28920a8, token 20261231-my-day-focus. My Day only: `8:24` / `1:02:09` on the running card; Focus beside Stop; idle, Focus beside "Start timer" and on "Do first". Start still only tracks.
+Focus itself, the server, the rules and the record are unchanged. New options of existing functions, used only by the running card: `enterFocusMode({ fromCard })`, `stageAccountingChange(…, { ready, room })`.
 `fromCard`: the connection and the room for Focus and its own end are asked right before the session ends, also after the question about a long timer and after room was made; if either is missing nothing is changed. It also saves a session under half a minute (counted as 1 minute, with its exact times).
-Codex review 1 (ef83fda0): offline during the question, idle Focus while a Stop waits, a ticker behind another day: mended in 67c26d26. Review 2 (16e25e5c): connection lost while room is made, too little room after the question: mended in d89bdbb7.
+Codex review 1 (ef83fda0): offline during the question, idle Focus while a Stop waits, a ticker behind another day: mended in 67c26d26. Review 2 (16e25e5c): connection lost while room is made, too little room after the question: mended in d89bdbb7. Review 3 (1a9ceb52): a task name of 1,100 characters needs more room than was asked: the room now grows with the record (measured: 7.4 times its size and 3,000 more; asked: 8 times, at least 48,000).
 Known, there before, not changed: a negative Work length typed in Focus setup is refused after the session was saved; a plain Stop still drops a session under half a minute.

@@ -7794,6 +7794,6 @@ npm test 3,347 tests, 3,346 passed, 1 skipped, 0 failed; lint 0 errors; list 3,3
 evidence: D:/ChronaSenseQualificationEvidence/20261229-small-fixes/ (p209*, proof/) and 20261229-release4-ci/ev3/
 
 ## My Day: seconds and one-tap Focus (TASK-148) · 2026-12-31 (Claude, the builder)
-tests/my-day-quick-focus.spec.js: 31 cases. The four new ones for review 2 are red on 16e25e5c (4 of 4) and green on d89bdbb7; the six long-timer cases 36 of 36, three runs side by side.
+tests/my-day-quick-focus.spec.js: 37 cases, all green on eab26186. Six for review 3 (names of 200 to 3,000 characters on a nearly full device): the three "nothing is stopped" are red on d89bdbb7. The four new ones for review 2 are red on 16e25e5c (4 of 4) and green on d89bdbb7; the six long-timer cases 36 of 36, three runs side by side.
 One red under load on the way: the check-in that was due was just saving, so Focus refused in words and the timer went on. The test pressed only once; it now waits for that save. No app change.
 Not checked: a real phone, Android, assistive technology, the live database, the hosted run (nothing is pushed).
