@@ -261,6 +261,10 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
     (`inputExtra.remoteStop`).
   - `household-my-day.js` timer card: `#household-timer-stop` ("Stop") beside "Take over" for a remote non-Focus
     session (`guided.remoteStop`); `household-my-day.css` 44 px card buttons.
+  - Same card, own running session (TASK-148): `clockText`, `tickRunning`, `showRunningSince` write the time with seconds in
+    `#household-timer-elapsed` (start from `longTimerShownStart()`, or from the Start that waits); `focusOnRunning` is its Focus button
+    (`enterFocusMode({ fromCard })`, or `LearningUI.startFocus(id, options)`). The top Focus button calls `focusTodayAction()`, the one
+    on "Do first" `DailyCommandCenter.startTask(…, true)`. Tests: `tests/my-day-quick-focus.spec.js`.
 - **MF6 backed-up fallback (owner decision 2026-12-09)**:
   - `accounting-command.js` `createCoordinator`: option `spanOf(op, observedAt)`; `verdicts` map + public
     `verdictOf(id)` (in memory: null = M2 found no verdict); `originalId`, `spanFor`; `dependentsOf(state, id)`;

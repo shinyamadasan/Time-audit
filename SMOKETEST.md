@@ -160,6 +160,12 @@ TASK-127 is in the time release before this one; without it this step fails.
 
 ---
 
+## 12a. Seconds and Focus on My Day (TASK-148)
+
+- [ ] Start a task → the card at the top counts every second
+- [ ] Focus beside Stop → Focus opens on the same task; the time before it is one entry of its own
+- [ ] Nothing running: Focus at the top, and Focus on "Do first", each start Focus in one tap; Start only tracks
+
 ## 12b. Learning sessions in My Day and Focus (TASK-095)
 
 - [ ] Add a task, Activity: Learn → it shows ○ Not prepared on the My Day home and in the timeline
