@@ -77,7 +77,8 @@ body.household-on #timer-current-task,body.household-on #switch-btn{display:none
  .household-grid{grid-template-columns:minmax(0,1fr);gap:12px}
  #household-food .household-meals{grid-template-columns:minmax(0,1fr)}
  .household-grid .command-tile{padding:14px}
- #household-planning-status{flex:1 0 100%;min-width:0}
+ .household-planning{display:grid;grid-template-columns:auto auto;justify-content:start}
+ #household-planning-status{grid-column:1/-1;min-width:0}
  .household-timer{top:0}
  .household-timer .btn{font-size:13px}
 }

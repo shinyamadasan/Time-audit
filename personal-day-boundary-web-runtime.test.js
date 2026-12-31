@@ -332,8 +332,7 @@ test('every entry tag for the group, and storage.js, carries the SAME release to
 // TASK-141 (no total before her entries are here: index.html, storage.js) on top of the planning release, which was published on the candidate branch as '20261228-resend-planning'; that one is retired.
 // Its review: a pressed OFF always removes the day, and a change of the entries is read before a total goes (index.html, storage.js). '20261228-totals-wait' was published on the candidate branch and is retired.
 // TASK-142 (the lengths of Focus after a reload: focus-mode.js, learning-ui.js) on top of that. '20261228-off-always' was published on the candidate branches and is retired.
-// TASK-148 (seconds and Focus on My Day: household-my-day.js/.css, focus-mode.js, learning-ui.js). '20261229-small-fixes' was published and is retired.
-const CURRENT_RELEASE = '20261231-my-day-focus';
+const CURRENT_RELEASE = '20261229-small-fixes';
 const BRAIN_DUMP_RELEASE = '20261224-task108-brain-dump-v1';
 // Brain Dump entry tokens that were published (on main or a candidate branch) and must never be reused.
 // (Its round-1 entries also used '20261002-brain-dump-eisenhower-v1-fix1', which is still the governed

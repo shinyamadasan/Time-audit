@@ -7792,11 +7792,3 @@ repeats, 1 worker, started below 60 % CPU: the two cases that compare the whole 
 the same pattern elsewhere: sharing-off-reconnect and small-fixes-release read only `shared`, in one read. partner-totals-wait reads both, but never compares one with the other.
 npm test 3,347 tests, 3,346 passed, 1 skipped, 0 failed; lint 0 errors; list 3,376, unchanged.
 evidence: D:/ChronaSenseQualificationEvidence/20261229-small-fixes/ (p209*, proof/) and 20261229-release4-ci/ev3/
-
-## My Day: seconds and one-tap Focus (TASK-148) · 2026-12-31 (Claude, the builder)
-tests/my-day-quick-focus.spec.js: 37 cases, all green on eab26186. Six for review 3 (names of 200 to 3,000 characters on a nearly full device): the three "nothing is stopped" are red on d89bdbb7. The four new ones for review 2 are red on 16e25e5c (4 of 4) and green on d89bdbb7; the six long-timer cases 36 of 36, three runs side by side.
-One red under load on the way: the check-in that was due was just saving, so Focus refused in words and the timer went on. The test pressed only once; it now waits for that save. No app change.
-The 49 browser files that touch the card, Focus and Learning, run on d89bdbb7: stopped by me after 882 of 2,015 because the code had changed; 851 green, 31 red, all 31 on scripts/ci-known-failures.json. The hosted run on this head covers all of them.
-Reviewer: 37 of 37 and 25 probes of its own on eab26186.
-Hosted run 52945194482 on e23c6819: red, attempt 1; one case outside the baseline, tests/my-day-daily-workflow.spec.js "TASK-115: one refresh with ten tasks parses the accounting record at most once". Repeated here: red 4 of 4 on e23c6819, green 4 of 4 on c7a203eb, green 5 of 5 on 45c75c4e. On 45c75c4e: that file and the 37 new cases 48 of 48; npm test 3,346 passed, 0 failed, 1 skipped; lint 0 errors; www parity OK. The local run stopped at 882 of 2,015 did not report this case, so it was no evidence for it.
-Not checked: a real phone, Android, assistive technology, the live database.
