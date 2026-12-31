@@ -6724,12 +6724,12 @@ acceptance:
 constraints: no change of what is stored or shared. Gate `approved`, held for the owner. Independent review.
 
 ### TASK-148 - My Day: the running time shows seconds, and Focus starts in one tap
-status: in-progress
+status: approved
 owner: claude (builder, at the owner's request); independent review by Codex
 source: owner-direct (2026-12-31, the owner's own message in the chat "My Day quick Focus controls")
 priority: P2
 depends-on: none
-files: household-my-day.js, household-my-day.css, focus-mode.js (`enterFocusMode`), learning-ui.js (`startFocus`), index.html (release token only), www mirrors, tests/my-day-quick-focus.spec.js
+files: household-my-day.js, household-my-day.css, focus-mode.js (`enterFocusMode`), learning-ui.js (`startFocus`), index.html (`stageAccountingChange` options `ready` and `room`, release token), www mirrors, tests/my-day-quick-focus.spec.js
 
 context: the owner could not find Focus, and the card of the running task shows whole minutes only. Focus mode is inside the closed tools, behind "⋯", and hidden while a timer runs.
 goal: "I can start Focus from My Day in one tap, and I can see my running time change every second."
@@ -6740,12 +6740,12 @@ scope (My Day only):
   3. When nothing is running: a Focus button beside Start timer and one on the "Do first" task.
 
 acceptance:
-  - [ ] works on phone (360 px) and computer; the time changes every second, `8:24`, and `1:02:09` after an hour, from the same start as the minutes today
-  - [ ] tracked time is saved exactly once when Focus starts from a running timer, also under one minute; the plan item link (and the learning session) stays
-  - [ ] a learning item whose Start already opens Focus has no second button for the same
-  - [ ] unchanged: running on another device (no Focus button), Away, break, a Start or Stop that still waits, a full device, a double tap; offline nothing is stopped
-  - [ ] no screen reader announcement every second, no redraw of My Day every second
-  - [ ] the project's tests pass; an agent that did not build it has reviewed it
+  - [x] works on phone (360 px) and computer; the time changes every second, `8:24`, and `1:02:09` after an hour, from the same start as the minutes today
+  - [x] tracked time is saved exactly once when Focus starts from a running timer, also under one minute; the plan item link (and the learning session) stays
+  - [x] a learning item whose Start already opens Focus has no second button for the same
+  - [x] unchanged: running on another device (no Focus button), Away, break, a Start or Stop that still waits, a full device, a double tap; offline nothing is stopped
+  - [x] no screen reader announcement every second, no redraw of My Day every second
+  - [x] the project's tests pass; an agent that did not build it has reviewed it
 
 constraints: Start still only tracks time. Focus itself stays the same. No server, database rule or live data changes. Hard Rules 4, 7, 9 and 10. Gate `approved`, held for the owner: no merge, release or push to main.
 stop and ask: when tracked time or task links could be lost, or when it needs a bigger change than this.
@@ -6753,8 +6753,10 @@ stop and ask: when tracked time or task links could be lost, or when it needs a 
 design brief: the card answers "how long, on what"; Stop stays its one main button, Focus is a plain button beside it. On "Do first" Start stays the main button. Existing `.btn` parts and tokens only. Check 320, 360, 390, 768 and 1280 px, 200% text, a long task name.
 
 test steps:
-  - [ ] npm test, lint, www parity
-  - [ ] tests/my-day-quick-focus.spec.js and the browser suites that touch the card, Focus and Learning
+  - [x] npm test, lint, www parity
+  - [x] tests/my-day-quick-focus.spec.js and the browser suites that touch the card, Focus and Learning
+review: Codex, independent, 2026-12-31, four rounds. Rounds 1 to 3 CHANGES NEEDED, all mended; round 4 (2e2a1a94, runtime eab26186) APPROVED WITH NITS, no change of the app needed.
+held for the owner: a merge needs their own yes for this release and a green hosted run on the head.
 
 ### TASK-149 - The owner's request may come through the Orchestrator chat
 status: done
