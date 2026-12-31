@@ -3,7 +3,7 @@
 > **Handoff document.** Claude writes tasks; Codex checks them off.
 > Tasks must come from an approved item in `planning/BUILD_QUEUE.md` (`source: BQ-<id>`) **or** an
 > explicit owner instruction (`source: owner-direct`, which Codex may also record — see CLAUDE.md
-> § Owner-Direct Tasks). Never from an agent's own idea.
+> § Owner-Direct Tasks, also for a job passed on by the owner's Orchestrator chat). Never from an agent's own idea.
 > One task = one atomic, independently testable unit.
 
 ## Status legend
@@ -6755,6 +6755,32 @@ design brief: the card answers "how long, on what"; Stop stays its one main butt
 test steps:
   - [ ] npm test, lint, www parity
   - [ ] tests/my-day-quick-focus.spec.js and the browser suites that touch the card, Focus and Learning
+
+### TASK-149 - The owner's request may come through the Orchestrator chat
+status: done
+owner: claude (at the owner's request); independent review by Codex
+source: owner-direct (2026-12-31, the owner's own message in the chat "My Day quick Focus controls", thread 7642e023-0b53-4aed-b523-4cd25f2745e1)
+priority: P2
+depends-on: none
+context: 2026-12-31, the owner's message 76b3e26d-18a5-40f5-944b-de1a843ad4d2 in that chat, asking for the rule described below
+files: CLAUDE.md, AGENTS.md, AI-DEV-OS.md, SYSTEM-OVERVIEW.md, WORKFLOW.md, planning/BUILD_QUEUE.md, TASKS.md, DECISIONS.md (#95, a note in #35)
+
+goal: the owner asks in the Orchestrator chat and any ChronaSense chat can start, without the owner repeating it.
+scope: only the "Owner-Direct Tasks" rule, the other files that repeat it, and a DECISIONS.md entry.
+
+acceptance:
+  - [x] a job passed on counts only if the agent reads the Orchestrator chat itself and finds the owner's own message, marked as sent by the user
+  - [x] the Orchestrator may fill in constraints, checks and stop conditions, never widen what the owner asked
+  - [x] a yes to a release counts the same way, only if it names that release
+  - [x] a new Orchestrator chat counts only if the owner started it
+  - [x] the files agree; the review passes
+
+constraints: everything else in the rule stays. No app code. The owner allowed the push to main after the review, following PRODUCTION.md, if only these documents change and every app file stays the same.
+stop and ask: when it needs any other rule or a protection setting changed.
+test steps:
+  - [x] `git diff --name-only` lists these files only; `node --test scripts/task-gating.test.js`; www parity
+review: Codex, independent, 2026-12-31. Round 1 (9d8ffb8b) CHANGES NEEDED: inherited messages, mandatory ids, no context field. Round 2 (3289d512) APPROVED, no findings.
+checked: task-gating test 28 of 28; the web and bundle fingerprints are those of c28920a8 (live), so no app file changed.
 
 ### Release of TASK-140, 141 and 142 (branch release-small-fixes)
 status: review

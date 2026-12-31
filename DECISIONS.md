@@ -735,7 +735,7 @@ The Worker authenticates to the backend with a dedicated HMAC service credential
 
 ## 35. Owner-direct tasks: an explicit owner instruction may authorize a bounded task without a BUILD_QUEUE relay; agents still never self-authorize
 
-**Status:** accepted by the owner (2026-10-06); governance/docs only.
+**Status:** accepted by the owner (2026-10-06); governance/docs only. "In the current session" is extended by #95 (2026-12-31).
 
 **Decision:** `TASKS.md` entries have two valid sources: an approved `planning/BUILD_QUEUE.md` item (normal path for planned, backlog and Claude/Tech-Lead-created work) or an explicit owner-direct instruction (`source: owner-direct`). Previously every task had to originate from `BUILD_QUEUE.md`, so even a fully specified owner instruction waited on a manual Claude relay. Owner-direct requires the owner's own message in the current session containing goal, allowed scope, constraints, acceptance/verification and stop conditions; Claude or Codex may then record the entry (`status: codex`), must re-read `TASKS.md` to verify it matches, and may not widen it. Missing/ambiguous instructions or an undecided product/architecture/security question: record nothing, stop and ask. Contract: `CLAUDE.md` § Owner-Direct Tasks.
 
@@ -2868,3 +2868,19 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 **Going further back** goes through 55006e1b and the way-back build of #91, never straight to f76735f4 or older.
 
 **Rejected.** *A build of its own as the way back:* it would hold the same files. *Reverting one part alone:* TASK-140 and 142 both change index.html and the version token, and nobody has tested such a mix.
+
+## 95. The owner's request may come through their Orchestrator chat (December 31, 2026)
+
+**Status:** asked for by the owner (2026-12-31, their own message in the chat "My Day quick Focus controls"); governance/docs only. Extends #35.
+
+**Decision.** The owner asks for work in one place, the Orchestrator chat (now T3 thread `8544d97b-3751-4e3d-a478-b73763621991`), and a ChronaSense chat can start without the owner repeating it. A job passed on this way is owner-direct only if the receiving agent reads that chat itself and finds the owner's own message, marked as sent by the user, asking for it. The Orchestrator may fill in constraints, checks and stop conditions, never widen the goal or the scope. A yes to a release counts the same way, only if it names that release. Contract: `CLAUDE.md` § Owner-Direct Tasks.
+
+**Why the source and not the message that was passed on.** On December 31 a job passed on by the Orchestrator was refused, rightly, because #35 did not count another agent's message. That stays so: the proof is the owner's message, not what an agent says about it. T3 shows messages from agents and scheduled tasks as `user_message` too, so the type proves nothing; `createdBy: user` without a `senderThreadId` does. The message must also have been sent in that chat (`visibility: local`, `sourceThreadId` equal to it): a fork can show the owner's older messages from another thread, and those are not a request, a yes or a new Orchestrator there.
+
+**A new Orchestrator chat** counts only if the owner started it. The thread id in the rule is where it is now, not a permission for whatever claims to be the Orchestrator.
+
+**Limit.** These are instructions, not a technical lock: the marks are as reliable as T3 records them.
+
+**Unchanged:** everything else in #35, with its gating (`tools/Task-Gating.ps1`), review, the risk-gated merge and the stop conditions. No app code, tool or protection setting changed.
+
+**Rejected.** *Trust the Orchestrator's message:* then an agent could authorize work. *The owner pastes each job again:* that is what this ends.

@@ -7792,3 +7792,8 @@ repeats, 1 worker, started below 60 % CPU: the two cases that compare the whole 
 the same pattern elsewhere: sharing-off-reconnect and small-fixes-release read only `shared`, in one read. partner-totals-wait reads both, but never compares one with the other.
 npm test 3,347 tests, 3,346 passed, 1 skipped, 0 failed; lint 0 errors; list 3,376, unchanged.
 evidence: D:/ChronaSenseQualificationEvidence/20261229-small-fixes/ (p209*, proof/) and 20261229-release4-ci/ev3/
+
+## My Day: seconds and one-tap Focus (TASK-148) · 2026-12-31 (Claude, the builder)
+tests/my-day-quick-focus.spec.js: 31 cases. The four new ones for review 2 are red on 16e25e5c (4 of 4) and green on d89bdbb7; the six long-timer cases 36 of 36, three runs side by side.
+One red under load on the way: the check-in that was due was just saving, so Focus refused in words and the timer went on. The test pressed only once; it now waits for that save. No app change.
+Not checked: a real phone, Android, assistive technology, the live database, the hosted run (nothing is pushed).
