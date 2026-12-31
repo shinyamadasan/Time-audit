@@ -428,13 +428,13 @@ export function createLearningUi({
     lent = null;
   }
   /** Starts the ordinary Focus for a learning item, as long as the rest of its session. Returns null for any other item. */
-  function startFocus(itemOrId) {
+  function startFocus(itemOrId, options = {}) {
     const item = typeof itemOrId === 'string' ? find(itemOrId)?.item : itemOrId;
     if (!isLearn(item)) return null;
     globalThis.settleRestoredWork?.(); // the owner's own value, if a reload took it out of the field
     const { view } = viewOf(item), field = document.getElementById('pomo-work-min');
     if (field) lent = { field, own: lent?.own ?? field.value, given: view.minutesLeft };
-    return Promise.resolve(globalThis.enterFocusMode({ task: item.task, planItemId: item.id, autoStart: true, workMinutes: view.minutesLeft || undefined }))
+    return Promise.resolve(globalThis.enterFocusMode({ ...options, task: item.task, planItemId: item.id, autoStart: true, workMinutes: view.minutesLeft || undefined }))
       .finally(returnWorkLength);
   }
 

@@ -1286,8 +1286,9 @@ async function enterFocusMode(options = {}) {
       const start = draft.taskStartTime || draft.blockStartTime;
       if (draft.running && start) {
         const duration = Math.round((at - start) / 60000);
-        if (duration >= 1) {
-          const entry = { id: at, ts: at, tsStart: start, blockIntervalMin: duration, date: toDateKey(new Date(at)),
+        // TASK-148: `saveShort` keeps a session under half a minute too, the way the one-press Stop from another device does.
+        if (duration >= 1 || launch.saveShort && at > start) {
+          const entry = { id: at, ts: at, tsStart: start, blockIntervalMin: Math.max(1, duration), date: toDateKey(new Date(at)),
             activity: canonicalFocusActivity(draft.currentTask || intention || 'Work block'),
             energy: draft.entries.find(e => !e.missed && !e.break && !e.away)?.energy || 'deep', onPlan: true, retro: false };
           if (draft.currentTaskPlanItemId) entry.planItemId = draft.currentTaskPlanItemId;
