@@ -6723,6 +6723,65 @@ acceptance:
 
 constraints: no change of what is stored or shared. Gate `approved`, held for the owner. Independent review.
 
+### TASK-150 - My Day: press a task to edit it, with a visible Regular / Learn / SOP choice
+status: todo
+owner: claude (at the owner's request); independent review by Codex
+source: owner-direct (passed on by the Orchestrator, thread 8544d97b-3751-4e3d-a478-b73763621991; the owner's own messages read there)
+priority: P1
+depends-on: TASK-148 (same files; must be on main first)
+context: 2026-12-31, the owner's messages a1578d8f-c48d-4a19-89ba-ac1791647f74 ("now for the regular/learn/follow an sop i want this to be visible but i dont want it to be lingering after i press it. i dont want to oversaturate the app") and 667f0699-2199-477e-be4a-0722dbd41789 ("so the tasks here should be clickable, i dont want to scroll and look for that timeline and tracking"). Details: D:/ChronaSenseResearch/20261231-activity-choice/BRIEF.md
+files: household-my-day.js/.css, planning-continuity-ui.js, learning-ui.js, www mirrors, tests, CODEMAP.md, ci.yml pins and count
+
+goal: the owner changes a planned task with one press on it in My Day; the choice is seen when adding a task, picked once, and gone.
+scope: the task rows in My priorities and the add and edit task form, nothing else.
+acceptance:
+  - [ ] one press on a task's name opens its edit form there, on phone and PC, by touch, mouse and keyboard, idle and while a task runs; the circle and start/stop do only what they do now
+  - [ ] Regular, Learn, SOP is one small row under the task name, Regular chosen; after a press it closes to one small label and the one picker it needs; it replaces the Activity menu
+  - [ ] with no Learning Plan or SOP it says so in one line and offers the way to add one; typed text is kept
+  - [ ] editing the running task changes no tracked time; tasks save exactly as now
+  - [ ] 360 px, PC, 200% text and screen reader names checked on rendered screens; tests; npm test; reviewed
+constraints: no new screen, setting, card or text on My Day. No change to saved data, sync, timer, Focus, rules, functions or server. Gate `approved`, held: no merge or release without the owner's yes for it.
+stop and ask: saved tasks, sessions, SOP links or tracked time could be lost or changed, or it needs more than the rows and the form.
+
+### TASK-151 - A link that opens ChronaSense and starts one planned task in Focus
+status: todo
+owner: claude (at the owner's request); independent review by Codex, with a security look
+source: owner-direct (passed on by the Orchestrator, thread 8544d97b-3751-4e3d-a478-b73763621991; the owner's own messages read there)
+priority: P1
+depends-on: TASK-150
+context: 2026-12-31, the owner's messages 9a590bbd-182c-46a7-a1ef-90ba73e38a90 ("why not also give you the permission to start it. so that its like all in one. like after telling you, i can start right away without distractions") and 5ffbd04b-99ec-45f8-9db9-f456aa9ac189 ("yes, both", to the start link and to preparing the learning release). Details: D:/ChronaSenseResearch/20261231-start-link/BRIEF.md, job 1
+files: to be named before the build (CODEMAP first); www mirrors, tests, ci.yml pins and count
+
+goal: one press on a link ends in Focus on that task, with the time running.
+scope: a link with the item id and plan day of one planned task; nothing new on the screens.
+acceptance:
+  - [ ] works on phone and PC, app closed or open; starts once, also after a reload, Back, a second tab or the same link again
+  - [ ] only an open task of the signed-in account's plan; anything else starts nothing and says so in one line; only ids in the address, removed after use
+  - [ ] a running timer, Focus, break or away, here or on another device, is never ended by itself: it asks first
+  - [ ] what a stranger's page can do with such a link is worked out and written down; at worst a task of the own plan starts and can be stopped, else one press on Start is asked
+  - [ ] the entry has the right task link and is recorded once; tests; npm test; reviewed; the link format described
+constraints: no change to how time is recorded, Focus lengths, saved data, rules, functions or server. Gate `approved`, held: no release without the owner's yes for it.
+stop and ask: tracked time could be lost or counted twice, the link would need a secret, or it needs a server change.
+
+### TASK-152 - Get the learning release ready (prepare only)
+status: in-progress
+owner: claude (at the owner's request); independent walk-through by Codex
+source: owner-direct (passed on by the Orchestrator, thread 8544d97b-3751-4e3d-a478-b73763621991; the owner's own messages read there)
+priority: P1
+depends-on: none
+context: 2026-12-31, the same two messages of the owner as TASK-151. Details: D:/ChronaSenseResearch/20261231-start-link/BRIEF.md, job 2
+files: docs/LEARNING_RELEASE_RUNBOOK.md, TASKS.md; outside the repository D:/ChronaSenseResearch/20261231-start-link/OWNER-STEPS.md
+
+goal: one short, tested list the owner can follow in one sitting, so that afterwards the Orchestrator can add a Learning Plan, a session and its task.
+scope: read, check and write only.
+acceptance:
+  - [ ] what is live compared with main, in plain words, also for the second user and the partner's card
+  - [ ] the runbook matches current main; everything testable without production is tested
+  - [ ] the tools of the connector cover the whole flow, or what is missing is named
+  - [ ] OWNER-STEPS.md exists; an agent that did not write them has walked through both
+constraints: no deploy, no rules or live-data change, no gcloud, wrangler or firebase command that writes; no secrets read.
+stop and ask: the release would change something the owner has not decided, or a step cannot be undone.
+
 ### TASK-149 - The owner's request may come through the Orchestrator chat
 status: done
 owner: claude (at the owner's request); independent review by Codex

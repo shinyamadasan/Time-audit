@@ -1,7 +1,18 @@
 # Learning tools release: runbook (TASK-099)
 
 Status: **prepared, not executed.** Nothing here has been deployed. Reasoning and risks:
-`D:/ChronaSenseResearch/DEPLOY_READINESS_FUNCTIONS_WORKER_20261223.md`. Decision: DECISIONS #70.
+`D:/ChronaSenseResearch/DEPLOY_READINESS_FUNCTIONS_WORKER_20261223.md`. Decision: DECISIONS #70. Short list for the owner:
+`D:/ChronaSenseResearch/20261231-start-link/OWNER-STEPS.md`.
+
+**Checked again on 2026-12-31 against `main` c7a203eb** (TASK-152). Function code changed since the first check only by TASK-105
+(`partner-plan-update`, `plan-read`); the Worker only by TASK-099 itself. Tests there: Function 425 of 425, Worker 139 of 139, both
+Worker variants compile. Live, read only: Worker `b5152b9d-ca7f-4798-be39-405ba9d28c25` at 100%, no learning permission offered; the Function answers an unsigned
+request with 401. The live Function revision was not read (needs the owner's Google account): section 2 does that.
+
+**Open decision before the release: Claude cannot add learning plans with this Worker.** Claude asks only for the permissions named at
+connect: `chronasense:read` and `chronasense:plan.write` (`requiredScopes`, `src/index.js`). `chronasense:learning.write` is not one of them, so
+in Claude the three learning writes are refused, also after a reconnect; learning reads and plan tasks work. ChatGPT is expected to ask for it at the first
+learning write. If Claude has to do it, `requiredScopes` needs that permission too: a small Worker change with its own review, before this release.
 
 **What it releases.** The Function `chronasenseActionApi`, then the **learning-only** Worker: 16 tools, learning on,
 Execution Review off (owner decision 2026-12-23). The Function also contains the Execution Review code. Nothing can reach
@@ -194,7 +205,9 @@ ready && gcloud functions deploy chronasenseActionApi --gen2 $P --source "$SRC"
 In a new window, paste the helpers again and run `prepare "<release commit>"` before `live`.
 
 You can stop here for a day. The old Worker works with the new Function. One change is active at once: after a plan change
-from ChatGPT, the partner's view of today's plan is refreshed (TASK-067).
+from ChatGPT or Claude, the partner's view of today's plan is refreshed (TASK-067). While the new day is still empty, and only until noon,
+that refresh keeps last night's plan on the partner's card (TASK-105). It needs a linked partner, the daily list shared in Settings › Partner, and a
+plan change through an AI app by the person whose plan it is. It does not refresh a card whose owner has neither opened the app nor used an AI app.
 
 ## 5. Deploy the learning-only Worker
 
@@ -286,6 +299,7 @@ of section 7, and have both users ask for today's plan again. Then correct the s
 ## 6. Reconnect ChatGPT once, then test
 
 Reconnect only after every check in section 5 passed, because **the reconnect changes the Worker rollback** (section 7).
+**A Claude connection** gets no learning permission from this reconnect (see the open decision at the top).
 The permission page may also mention `chronasense:review.write`. It has no effect while the review tools are off.
 
 1. "Show my learning plans." It only reads. The tool list has the five learning tools and no review tool.
