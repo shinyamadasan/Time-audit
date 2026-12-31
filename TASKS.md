@@ -6729,6 +6729,7 @@ owner: claude (at the owner's request); independent review by Codex
 source: owner-direct (2026-12-31, the owner's own message in the chat "My Day quick Focus controls", thread 7642e023-0b53-4aed-b523-4cd25f2745e1)
 priority: P2
 depends-on: none
+context: 2026-12-31, the owner's message 76b3e26d-18a5-40f5-944b-de1a843ad4d2 in that chat, asking for the rule described below
 files: CLAUDE.md, AGENTS.md, AI-DEV-OS.md, SYSTEM-OVERVIEW.md, WORKFLOW.md, planning/BUILD_QUEUE.md, TASKS.md, DECISIONS.md (#95, a note in #35)
 
 goal: the owner asks in the Orchestrator chat and any ChronaSense chat can start, without the owner repeating it.
