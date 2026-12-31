@@ -5097,7 +5097,7 @@ function shownTimer() {
   const frame = view ? { ...view.frame, ...(view.ended || view.behind ? {} : confirmed) } : { running, currentTask, currentTaskPlanItemId, ...confirmed };
   const now = _shownTimer = { waits: !!view, choice: !!view?.choice, ended: view?.ended || null, stopHeld,
     endHeld: stopHeld ? 'Your Stop' : !held || held.input.ordinary ? null : awayActive ? 'The end of Away' : breakActive ? 'The end of your break' : inFocus ? 'The end of Focus' : 'Your change',
-    away: !!frame.awayActive, pause: !!frame.breakActive, focus: !!frame.focus, running: !!frame.running, task: frame.currentTask || null, planItemId: frame.currentTaskPlanItemId || null,
+    away: !!frame.awayActive, pause: !!frame.breakActive, focus: !!frame.focus, running: !!frame.running, task: frame.currentTask || null, planItemId: frame.currentTaskPlanItemId || null, startedAt: view?.frame.taskStartTime ?? null,
     pending: view ? view.pendingEntries : [], from };
   queueMicrotask(() => { _shownTimer = null; });
   return now;

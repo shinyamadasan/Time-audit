@@ -2,7 +2,7 @@
   showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, shownTimer, waitingStartWords,
   currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared, partnerPlanUpdateShared,
   partnerSharedReadState, _partnerSharedListener, settings, getDateInTZ,
-  runningPlanItemId, longTimerShownStart, ordinaryProvisionalState, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
+  runningPlanItemId, longTimerShownStart, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
 // Household execution home: one presentation over existing authorities:
 //   • My daily tasks  — ChronaSense PlanAuthority + the existing Start / Stop / Mark done handlers.
 //   • Partner's tasks — the partner's own `/shared` projection (reciprocal-partner rules), full list
@@ -229,7 +229,7 @@
     const elapsed = mode === 'remote' ? '' : mode === 'away' ? byId('hero-away-elapsed')?.textContent
       : mode === 'focus' ? `Remaining ${byId('focus-countdown')?.textContent || '—'}`
       : mode === 'break' ? `Remaining ${byId('break-countdown-text')?.textContent || '—'}` : byId('hero-elapsed')?.textContent;
-    const since = mode !== 'work' ? null : timer.waits ? ordinaryProvisionalState()?.frame.taskStartTime : longTimerShownStart();
+    const since = mode !== 'work' ? null : timer.waits ? timer.startedAt : longTimerShownStart();
     showRunningSince(Number.isFinite(since) ? since : null);
     if (runningSince == null) byId('household-timer-elapsed').textContent = elapsed || '';
   }
