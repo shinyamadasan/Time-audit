@@ -238,6 +238,22 @@ for (const learning of [false, true]) for (const freed of [false, true]) test(`p
   expect(await saved(page)).toEqual([expect.objectContaining({ planItemId: id, tsStart: from, blockIntervalMin: 250 })]);
 });
 
+// A long name needs more room. `left` characters are free: either Focus starts and can be ended too, or nothing is stopped.
+for (const [length, left, starts] of [[200, 48_100, true], [1100, 48_000, false], [1100, 55_000, false], [1100, 75_000, true], [3000, 100_000, false], [3000, 155_000, true]]) test(`a task name of ${length} characters with room for ${left}: ${starts ? 'Focus starts, and ends' : 'nothing is stopped'}`, async ({ page }) => {
+  await openApp(page); const name = 'N'.padEnd(length, 'n');
+  await page.evaluate(name => _startTimer(name), name); await page.waitForFunction(() => running && !shownTimer().waits); await drain(page); await advance(page, 480);
+  const from = await started(page);
+  expect(await page.evaluate(left => { localStorage.setItem('zz-filler', 'f'.repeat(accountingCoordinator().recordRoom() - left - 9)); return accountingCoordinator().recordRoom(); }, left)).toBe(left);
+  await button(card(page), 'Focus').click();
+  if (!starts) {
+    await expect(page.locator('#toast')).toContainText('too little storage left');
+    expect(await page.evaluate(() => [running, taskStartTime, focusModeOn, pomodoroPhase])).toEqual([true, from, false, 'idle']); expect(await saved(page)).toEqual([]); return;
+  }
+  await inWork(page); expect(await saved(page)).toEqual([expect.objectContaining({ activity: name, tsStart: from, blockIntervalMin: 8 })]);
+  await advance(page, 300); await page.evaluate(() => confirmExitFocus()); await drain(page); await page.waitForFunction(() => !focusModeOn);
+  expect(await saved(page)).toHaveLength(2);
+});
+
 test('a Stop that still waits: both Focus buttons are off until it is saved', async ({ page }) => {
   await openApp(page); await addItem(page, 'Write the report'); await startTask(page, 'Write the report'); await advance(page, 480);
   await page.evaluate(() => { window.__timeAckDropPatch = true; }); await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden();

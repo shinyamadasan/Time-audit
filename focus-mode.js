@@ -1282,7 +1282,8 @@ async function enterFocusMode(options = {}) {
   if (steps === 2) {
     // TASK-148, `fromCard` (the Focus button on the running card): without a connection, or without room for Focus and its own end, the
     // session would end and no Focus could follow, so nothing is changed. Both are asked right before the change is kept.
-    const follows = launch.fromCard ? { roomAfter: 2 * ACCOUNTING_COMMAND_ROOM, ready: () => {
+    // Measured with task names of 10 to 20,000 characters: this end, the start of Focus and its end take 7.4 times this record and 3,000 more.
+    const follows = launch.fromCard ? { room: size => Math.max(room, size * 8), ready: () => {
       if (!accountingOnline()) showToast('Focus needs a connection to start. Your timer keeps running.');
       return accountingOnline();
     } } : {};
