@@ -149,7 +149,7 @@ test('TASK-092 N1 and N4: a preparation asks for agreement before anything else,
 
 test('scopes: learning.write is known and advertised, not asked for at connect; it unlocks no other write, and no other grant unlocks it', async () => {
   assert.ok(KNOWN_SCOPES.includes(LEARNING_WRITE_SCOPE) && OAUTH_PROVIDER_CONFIG.scopesSupported.includes(LEARNING_WRITE_SCOPE));
-  assert.deepEqual(OAUTH_PROVIDER_CONFIG.requiredScopes, [READ_SCOPE, PLAN_WRITE_SCOPE]);
+  assert.deepEqual(OAUTH_PROVIDER_CONFIG.requiredScopes, [READ_SCOPE, PLAN_WRITE_SCOPE, 'chronasense:brain-dump.write']);
   const { calls, deps } = untouched();
   const args = { [UPSERT]: { ...act(), title: 'Rust' }, [PREPARE]: prepareArgs(), [OUTCOME]: { ...act(), sessionId: 's', expectedRevision: REVISION, outcome: { gaps: [] } } };
   const header = scope => [`Bearer resource_metadata="${ISSUER}/.well-known/oauth-protected-resource/mcp", error="insufficient_scope", scope="${scope}"`];

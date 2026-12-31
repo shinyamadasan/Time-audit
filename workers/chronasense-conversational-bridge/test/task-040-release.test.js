@@ -21,7 +21,7 @@ const { default: OAuthProvider } = await import('@cloudflare/workers-oauth-provi
 const READ = 'chronasense:read';
 const PLAN_WRITE = 'chronasense:plan.write';
 const BRAIN_DUMP_WRITE = 'chronasense:brain-dump.write';
-const CONNECT_SCOPES = [READ, PLAN_WRITE];
+const CONNECT_SCOPES = [READ, PLAN_WRITE, BRAIN_DUMP_WRITE];
 // TASK-077 adds the review write scope to the authorization server catalogue, TASK-089 the learning write scope (connect
 // scopes are unchanged). A grant from before TASK-089 holds these five.
 const CHATGPT_SCOPES = [READ, BRAIN_DUMP_WRITE, PLAN_WRITE, 'chronasense:review.write', 'offline_access'];
@@ -231,7 +231,7 @@ function assertSignedCall({ path, method, headers, body }, subject, scope) {
   return payload;
 }
 
-test('TASK-040 advertises read and plan write in the challenge and protected-resource metadata', async t => {
+test('advertises read, plan write and Brain Dump write in the challenge and protected-resource metadata', async t => {
   const { send } = bridge(t);
   const denied = await send(mcpRequest());
   const resource = await send(new Request(`${ISSUER}/.well-known/oauth-protected-resource/mcp`));
@@ -342,11 +342,17 @@ test('retrying plan_create preserves the signed command, action ID and capture t
   assert.deepEqual(first.parameters, PARAMETERS);
 });
 
-test('plan consent displays the plan-write approval and grants exactly the two requested scopes', async t => {
+test('connect consent names both writes, grants the three requested scopes and allows brain_dump_add', async t => {
   const b = bridge(t);
   const { html, tokens } = await b.connect(OWNER, CLAUDE_CLIENT, CONNECT_SCOPES);
-  assert.match(html, /Allow adding and changing tasks in your ChronaSense plan\?/);
+  assert.match(html, /Allow Brain Dump capture and plan task changes\?/);
   assert.match(html, /It also grants <code>chronasense:plan\.write<\/code>/);
-  assert.doesNotMatch(html, /<code>chronasense:brain-dump\.write<\/code>/);
+  assert.match(html, /It also grants <code>chronasense:brain-dump\.write<\/code>/);
   assertScopes(tokens, CONNECT_SCOPES);
+  // The fixture backend has no Brain Dump answer: what matters is that no scope challenge stops the call.
+  const { result } = await rpc(await b.call(tokens.access_token, 'brain_dump_add',
+    { actionId: CREATE.actionId, capturedAt: CREATE.capturedAt, text: 'Fixture thought' }));
+  assert.equal(result._meta?.['mcp/www_authenticate'], undefined);
+  assert.equal(b.backend.length, 1);
+  assertSignedCall(b.backend[0], OWNER, BRAIN_DUMP_WRITE);
 });

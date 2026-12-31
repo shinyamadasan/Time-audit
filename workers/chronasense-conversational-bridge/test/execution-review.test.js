@@ -129,7 +129,7 @@ test('tool descriptions carry the approval, overnight, never-infer-missed, facts
 test('scopes: review.write is known, advertised in scopesSupported, not added to the connect scopes', () => {
   assert.ok(KNOWN_SCOPES.includes(REVIEW_WRITE_SCOPE));
   assert.ok(OAUTH_PROVIDER_CONFIG.scopesSupported.includes(REVIEW_WRITE_SCOPE));
-  assert.deepEqual(OAUTH_PROVIDER_CONFIG.requiredScopes, [READ_SCOPE, PLAN_WRITE_SCOPE], 'connect scopes unchanged (step-up, like Brain Dump)');
+  assert.deepEqual(OAUTH_PROVIDER_CONFIG.requiredScopes, [READ_SCOPE, PLAN_WRITE_SCOPE, 'chronasense:brain-dump.write'], 'review.write stays step-up only');
 });
 
 // ── scope challenge ─────────────────────────────────────────────────────────
