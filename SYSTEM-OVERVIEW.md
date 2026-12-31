@@ -128,7 +128,9 @@ default off — see Layer 7) or interactively via the "Plan" command; either way
 
 The one bypass of this gated path is an **owner-direct** task: a bounded task the owner explicitly
 instructs (goal, scope, constraints, acceptance, stop conditions) may be recorded directly in
-`TASKS.md` as `source: owner-direct` (DECISIONS #35). Agents still may not self-authorize work;
+`TASKS.md` as `source: owner-direct` (DECISIONS #35). The owner may also ask in their Orchestrator chat,
+which passes the job on; the agent must find the owner's own message there itself (DECISIONS #95).
+Agents still may not self-authorize work;
 unattended automation never creates or executes owner-direct tasks (`/go` and `/build` skip them;
 they run only from a manual `Run-Codex-Build.ps1` or interactive Codex, once their `depends-on` tasks
 are merged — `tools/Task-Gating.ps1`). See `CLAUDE.md` § Owner-Direct Tasks.

@@ -3,7 +3,7 @@
 > **Handoff document.** Claude writes tasks; Codex checks them off.
 > Tasks must come from an approved item in `planning/BUILD_QUEUE.md` (`source: BQ-<id>`) **or** an
 > explicit owner instruction (`source: owner-direct`, which Codex may also record — see CLAUDE.md
-> § Owner-Direct Tasks). Never from an agent's own idea.
+> § Owner-Direct Tasks, also for a job passed on by the owner's Orchestrator chat). Never from an agent's own idea.
 > One task = one atomic, independently testable unit.
 
 ## Status legend
@@ -6722,6 +6722,29 @@ acceptance:
   - [ ] with neither record there it still says "Partner"
 
 constraints: no change of what is stored or shared. Gate `approved`, held for the owner. Independent review.
+
+### TASK-149 - The owner's request may come through the Orchestrator chat
+status: in-progress
+owner: claude (at the owner's request); independent review by Codex
+source: owner-direct (2026-12-31, the owner's own message in the chat "My Day quick Focus controls", thread 7642e023-0b53-4aed-b523-4cd25f2745e1)
+priority: P2
+depends-on: none
+files: CLAUDE.md, AGENTS.md, AI-DEV-OS.md, SYSTEM-OVERVIEW.md, WORKFLOW.md, planning/BUILD_QUEUE.md, TASKS.md, DECISIONS.md (#95, a note in #35)
+
+goal: the owner asks in the Orchestrator chat and any ChronaSense chat can start, without the owner repeating it.
+scope: only the "Owner-Direct Tasks" rule, the other files that repeat it, and a DECISIONS.md entry.
+
+acceptance:
+  - [ ] a job passed on counts only if the agent reads the Orchestrator chat itself and finds the owner's own message, marked as sent by the user
+  - [ ] the Orchestrator may fill in constraints, checks and stop conditions, never widen what the owner asked
+  - [ ] a yes to a release counts the same way, only if it names that release
+  - [ ] a new Orchestrator chat counts only if the owner started it
+  - [ ] the files agree; the review passes
+
+constraints: everything else in the rule stays. No app code. The owner allowed the push to main after the review, following PRODUCTION.md, if only these documents change and every app file stays the same.
+stop and ask: when it needs any other rule or a protection setting changed.
+test steps:
+  - [ ] `git diff --name-only` lists these files only; `node --test scripts/task-gating.test.js`; www parity
 
 ### Release of TASK-140, 141 and 142 (branch release-small-fixes)
 status: review

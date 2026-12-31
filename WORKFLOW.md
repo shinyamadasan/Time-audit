@@ -18,7 +18,8 @@
 > happen interactively (the "Plan" command) or unattended, gated behind `$AUTOMATION_ENABLED` in
 > `run-claude.ps1` (see `docs/09-automation.md`) — and Codex then implements from `TASKS.md`. The one
 > alternative source is an **owner-direct** task: a bounded task the owner explicitly instructed may be
-> recorded straight into `TASKS.md` (`source: owner-direct`) without the `BUILD_QUEUE.md` relay — see
+> recorded straight into `TASKS.md` (`source: owner-direct`) without the `BUILD_QUEUE.md` relay, also when
+> the owner asked in their Orchestrator chat and the agent found that message itself — see
 > `CLAUDE.md` § Owner-Direct Tasks; agents never self-authorize work. A full
 > rewrite of this file's "Builder" language to match is a separate follow-up; treat `CLAUDE.md` +
 > `AGENTS.md` as authoritative wherever they disagree with the wording below.
