@@ -213,6 +213,31 @@ for (const online of [false, true]) test(`past four hours Focus asks for the end
   expect(await saved(page)).toEqual([]);
 });
 
+// The device fills up while the question is open. `freed`: room comes back while the app is making room, and the connection goes meanwhile.
+for (const learning of [false, true]) for (const freed of [false, true]) test(`past four hours, ${learning ? 'a learning item' : 'a task'}: ${freed ? 'the connection goes while room is made' : 'too little room is left for Focus after the question'}: nothing is stopped, and Focus works later`, async ({ page }) => {
+  await openApp(page); const id = await addItem(page, 'Write the report', learning ? { activity: 'learn', learningSessionId: 's-ready' } : {});
+  await page.evaluate(id => _startTimer('Write the report', id), id); await page.waitForFunction(() => running && !shownTimer().waits); await drain(page); await advance(page, 250 * 60);
+  const from = await started(page);
+  await expect(button(card(page), 'Focus')).toBeEnabled(); await button(card(page), 'Focus').click();
+  const right = page.getByRole('button', { name: /^It is right as it is/ }); await expect(right).toBeVisible();
+  const left = await page.evaluate(freed => {
+    const room = accountingCoordinator().recordRoom(); localStorage.setItem('zz-filler', 'f'.repeat(room - 25_000 - 9));
+    if (freed) { const make = accountingMakesRoom; window.accountingMakesRoom = async (...args) => { window.__made = true; localStorage.removeItem('zz-filler'); const done = await make(...args); _timeAckOnline.online = false; return done; }; }
+    return accountingCoordinator().recordRoom();
+  }, freed);
+  expect(left).toBeGreaterThan(16_000); expect(left).toBeLessThan(32_000);
+  await right.click();
+  await expect(page.locator('#toast')).toContainText(freed ? 'Your timer keeps running' : 'too little storage left');
+  if (freed) expect(await page.evaluate(() => window.__made)).toBe(true);
+  expect(await page.evaluate(() => [running, taskStartTime, focusModeOn, pomodoroPhase, accountingHasPending()])).toEqual([true, from, false, 'idle', false]);
+  expect(await saved(page)).toEqual([]);
+  await page.evaluate(() => { localStorage.removeItem('zz-filler'); _timeAckOnline.online = true; });
+  // The check-in that is due may just be saving; then the press is refused in words, as always, and the next one works.
+  await expect(async () => { await drain(page); await button(card(page), 'Focus').click({ timeout: 1000 }); await expect(right).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 15000 });
+  await right.click(); await inWork(page);
+  expect(await saved(page)).toEqual([expect.objectContaining({ planItemId: id, tsStart: from, blockIntervalMin: 250 })]);
+});
+
 test('a Stop that still waits: both Focus buttons are off until it is saved', async ({ page }) => {
   await openApp(page); await addItem(page, 'Write the report'); await startTask(page, 'Write the report'); await advance(page, 480);
   await page.evaluate(() => { window.__timeAckDropPatch = true; }); await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden();

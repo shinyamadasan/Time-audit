@@ -4783,6 +4783,9 @@ function stageAccountingChange(name, reduce, options = {}) {
   if (blocks()) return Promise.resolve(false);
   const existing = accountingExistingEvent(coordinator, options.eventKey);
   if (existing) return existing;
+  // TASK-148: `ready` is asked before anything, again after the question about a long timer, and again when room had to be made: right
+  // before the change is kept. `roomAfter`: room that must be left for what follows it. Neither fits = nothing is changed.
+  if (options.ready && !options.ready()) return Promise.resolve(false);
   const at = options.at ?? Date.now();
   const before = captureAccountingFrame(), after = cloneUndoValue(before);
   if (reduce(after, at) === false) return Promise.resolve(false);
@@ -4808,8 +4811,8 @@ function stageAccountingChange(name, reduce, options = {}) {
   };
   if (accountingRoomRefusable(name)) {
     // One with many entries needs about one and a half times its own size in the record until it is settled (measured).
-    const chars = Math.max(ACCOUNTING_COMMAND_ROOM * (ACCOUNTING_BEGINS.has(name) ? 2 : 1), Math.ceil(JSON.stringify(input).length * 1.5));
-    if (!accountingHasRoom(chars)) return accountingMakesRoom(name, chars, options.done).then(room => room && !blocks() && send());
+    const chars = Math.max(ACCOUNTING_COMMAND_ROOM * (ACCOUNTING_BEGINS.has(name) ? 2 : 1), Math.ceil(JSON.stringify(input).length * 1.5)) + (options.roomAfter || 0);
+    if (!accountingHasRoom(chars)) return accountingMakesRoom(name, chars, options.done).then(room => room && !blocks() && (!options.ready || options.ready()) && send());
   }
   return send();
 }

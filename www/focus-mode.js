@@ -1280,10 +1280,13 @@ async function enterFocusMode(options = {}) {
   if (accountingRoomRefusable('enter-focus') && !accountingHasRoom(room) && !await accountingMakesRoom('enter-focus', room)) return false;
   const ended = awayActive ? 'Away has ended.' : breakActive ? 'Your break has ended.' : running ? 'Your session was stopped and saved.' : null;
   if (steps === 2) {
+    // TASK-148, `fromCard` (the Focus button on the running card): without a connection, or without room for Focus and its own end, the
+    // session would end and no Focus could follow, so nothing is changed. Both are asked right before the change is kept.
+    const follows = launch.fromCard ? { roomAfter: 2 * ACCOUNTING_COMMAND_ROOM, ready: () => {
+      if (!accountingOnline()) showToast('Focus needs a connection to start. Your timer keeps running.');
+      return accountingOnline();
+    } } : {};
     const accepted = await stageAccountingChange('enter-focus', (draft, at) => {
-      // TASK-148, `fromCard` (the Focus button on the running card): without a connection the session would end and no Focus could follow, so
-      // nothing is changed. Asked here because this runs again after the question about a long timer, right before the change is kept.
-      if (launch.fromCard && !accountingOnline()) { showToast('Focus needs a connection to start. Your timer keeps running.'); return false; }
       if (draft.awayActive) draftAwayEnd(draft, at);
       if (draft.breakActive) draftBreakEndEntry(draft, at);
       const start = draft.taskStartTime || draft.blockStartTime;
@@ -1300,7 +1303,7 @@ async function enterFocusMode(options = {}) {
         }
       }
       draftStoppedTimer(draft, draft.intervalMin);
-    }, { timer: true, extra: { stopped: true, lastTask: null } });
+    }, { timer: true, extra: { stopped: true, lastTask: null }, ...follows });
     if (!accepted) return false;
     _stopHeartbeat();
   }
