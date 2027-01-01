@@ -6777,7 +6777,8 @@ status: review
 owner: claude (at the owner's request); independent review by Codex
 source: owner-direct (the owner's own messages read in the Orchestrator chat, thread 8544d97b-3751-4e3d-a478-b73763621991)
 priority: P2
-depends-on: none (its branch stands on TASK-151, the first change the rule is meant for, so it is merged after it)
+depends-on: none
+merge-order: after TASK-151, because this branch builds on that one
 context: 2027-01-01 19:53 UTC, the owner's message 51640ef9-ae38-41f9-b563-a7e008e9a1b1 "yes, use the new rule", an answer to the Orchestrator's table of 18:29 UTC
 files: CLAUDE.md, AGENTS.md, AI-DEV-OS.md, SYSTEM-OVERVIEW.md, OPERATOR.md, WORKFLOW.md, DECISIONS.md (#99; notes at #35 and #95), TASKS.md, CHANGELOG.md
 
@@ -6790,7 +6791,8 @@ constraints: documents only. No app code, tool, workflow or protection setting. 
 stop and ask: a case that the table does not settle.
 
 ### TASK-151 - A link that opens ChronaSense and starts one planned task in Focus
-status: review
+status: done
+released: 2027-01-01 20:00 UTC, main 23e68929 (126 of 126 live files match), under the standing approval of DECISIONS #99
 owner: claude (at the owner's request); independent review by Codex, with a security look
 source: owner-direct (passed on by the Orchestrator, thread 8544d97b-3751-4e3d-a478-b73763621991; the owner's own messages read there)
 priority: P1

@@ -383,7 +383,8 @@ lying about your time. Read `DECISIONS.md` before touching any of them.
 Priority order for the current task in `TASKS.md` (first match wins):
 1. `blocked` → Claude → Review
 2. `review` → Claude → Review
-3. `approved` → **Human** → merge the held branch (owner-direct and not red-zone: § Standing approval first)
+3. `approved` → **Human** → merge the held branch. Only for owner-direct work outside the red zone: **Claude** applies
+   § Standing approval, releases and tells the owner if every condition is met, and otherwise it stays with the human
 4. `codex` → Codex → Continue
 5. `todo` → Claude → Plan
 
