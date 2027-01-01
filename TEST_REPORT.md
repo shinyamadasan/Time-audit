@@ -7807,6 +7807,8 @@ Related browser files on bbcdf504, four groups and npm test at once: 334 of 338 
 Before that, on 41ad6abe, five groups at once: 478 of 481. The three red ones, repeated:
 - my-day-morning.spec.js "one task reads ...": the page did not load within 30 s under the load of ten workers; 5 of 5 alone.
 - my-day-quick-focus.spec.js, two cases "past four hours, a ...": unsteady before this task too. 3 of 32 red on 41e1b153 (the released code): a check-in that is due may still be saving. In those the timer went on and nothing was saved. The other cause, found later: the app's own four-hour question opened over the card.
+Hosted run 53087344596 on 07294b4b: red in wider shard 1, calendar-native-plan-identity.spec.js "editor Save stays under the pointer ..."; 6 of 6 red here too, 6 of 6 green on 41e1b153. A regression of point 7 of review 2, missed because that file was not in my list. After 4fcc3a23: green, 11 of 11, and the whole file 31 of 31.
+All other files that use the forms were run then: 206 of 210; the four red ones are on scripts/ci-known-failures.json and are red on 41e1b153 too.
 Found by these tests on the way and mended: an unchanged form counted as changed, and the double-tap guard swallowed a press that had not opened the form.
 lint 0 errors; www parity OK; npm test: see the last line of this entry.
 Screenshots looked at: 320, 360, 768 and 1280 px, 100 % and 200 % text.
