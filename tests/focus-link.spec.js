@@ -77,7 +77,7 @@ const facts = page => page.evaluate(() => ({ item: activeFocusPlanItemId, task: 
 const saved = page => page.evaluate(() => entries.filter(entry => !entry.deleted).map(({ activity, planItemId = null }) => ({ activity, planItemId })));
 const advance = (page, seconds) => page.evaluate(seconds => { window.__skew += seconds * 1000; }, seconds);
 const said = (page, words) => expect(page.locator('#toast')).toContainText(words, { timeout: 12_000 });
-const idle = async page => { expect(await page.evaluate(() => ({ phase: pomodoroPhase, running, hash: location.hash }))).toEqual({ phase: 'idle', running: false, hash: '' }); };
+const idle = async page => { expect(await page.evaluate(() => ({ phase: pomodoroPhase, running, hash: location.hash, waits: sessionStorage.getItem('ta3-focus-link-waiting') }))).toEqual({ phase: 'idle', running: false, hash: '', waits: null }); };
 const endFocus = async page => { await page.evaluate(() => confirmExitFocus()); await page.waitForFunction(() => pomodoroPhase === 'idle' && !running); await drain(page); };
 /** Answers every question with `yes`, and keeps what was asked. */
 const answers = (page, yes) => { const asked = []; page.on('dialog', dialog => { asked.push(dialog.message()); return yes ? dialog.accept() : dialog.dismiss(); }); return asked; };
@@ -182,7 +182,7 @@ test('a running timer: No keeps it, Yes saves it with its own link and starts Fo
   const from = await page.evaluate(() => taskStartTime), questions = [];
   page.once('dialog', dialog => { questions.push(dialog.message()); return dialog.dismiss(); });
   await press(page, link); await expect.poll(() => questions.length).toBe(1);
-  expect(questions[0]).toBe('“Answer mail” is running. Stop and save it, and start Focus on “Write the outline”?');
+  expect(questions[0]).toBe('“Answer mail” is running. It will be stopped and saved. Start Focus on “Write the outline”?');
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => [running, currentTask, taskStartTime, location.hash])).toEqual([true, 'Answer mail', from, '']);
   const again = answers(page, true);
@@ -197,13 +197,13 @@ test('Away and a break ask before they end', async ({ page }) => {
   const link = await addItem(page, 'Write the outline'), asked = answers(page, false);
   await page.evaluate(() => startAway('Lunch')); await page.waitForFunction(() => awayActive); await drain(page);
   await press(page, link); await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]).toBe('Away is running. End it and start Focus on “Write the outline”?');
+  expect(asked[0]).toBe('Away is running. It will end. Start Focus on “Write the outline”?');
   await page.waitForTimeout(600); expect(await page.evaluate(() => [awayActive, pomodoroPhase])).toEqual([true, 'idle']);
   await page.evaluate(() => toggleAway()); await page.waitForFunction(() => !awayActive); await drain(page);
   await page.evaluate(() => _startTimer('Answer mail')); await page.waitForFunction(() => running && !shownTimer().waits); await drain(page);
   await page.evaluate(() => startBreak(10)); await page.waitForFunction(() => breakActive); await drain(page);
   await press(page, link); await expect.poll(() => asked.length).toBe(2);
-  expect(asked[1]).toBe('Your break is running. End it and start Focus on “Write the outline”?');
+  expect(asked[1]).toBe('Your break is running. It will end. Start Focus on “Write the outline”?');
   await page.waitForTimeout(600); expect(await page.evaluate(() => [breakActive, pomodoroPhase])).toEqual([true, 'idle']);
 });
 
@@ -234,7 +234,7 @@ test('not signed in: it waits for the sign-in and then starts once', async ({ pa
     window.__signIn = () => tell(auth().currentUser); });
   await load(page, link);
   await expect(page.locator('#signin-overlay')).toBeVisible(); await page.waitForTimeout(1500);
-  expect(await page.evaluate(() => [pomodoroPhase, location.hash !== ''])).toEqual(['idle', true]);
+  await idleButWaiting(page);
   await page.evaluate(() => window.__signIn()); await inWork(page);
   expect(await facts(page)).toMatchObject({ item: link.item, hash: '' });
 });
@@ -258,7 +258,7 @@ test('a full device that could not keep the plan says so at once', async ({ page
   await page.evaluate(() => { const real = CalendarPlanSync; globalThis.CalendarPlanSync = { ...real, historyKept: () => false }; });
   await press(page, link); await said(page, 'This device is full, so your plan could not be checked. Start the task on My Day.'); await idle(page);
 });
-const idleButWaiting = async page => expect(await page.evaluate(() => [pomodoroPhase, location.hash !== ''])).toEqual(['idle', true]);
+const idleButWaiting = async page => expect(await page.evaluate(() => [pomodoroPhase, !!sessionStorage.getItem('ta3-focus-link-waiting'), location.hash])).toEqual(['idle', true, '']);
 
 test('a tab nobody looks at starts nothing until it is shown, and not after 15 minutes', async ({ page }) => {
   await openApp(page);
@@ -309,7 +309,7 @@ test('a name typed in Focus and not started is not thrown away without asking', 
   await page.evaluate(() => enterFocusMode()); await page.locator('#focus-task-input').fill('My own idea');
   const asked = answers(page, false);
   await press(page, link); await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]).toBe('“My own idea” is typed in Focus and not started. Replace it, and start Focus on “Write the outline”?');
+  expect(asked[0]).toBe('“My own idea” is waiting in Focus, not started. It will be replaced. Start Focus on “Write the outline”?');
   await page.waitForTimeout(600); await idle(page);
   await expect(page.locator('#focus-task-input')).toHaveValue('My own idea');
 });
@@ -320,7 +320,7 @@ test('a device that cannot note the used link asks every time', async ({ page })
   await page.evaluate(() => { const real = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key.startsWith('ta3-focus-links-used')) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, key, value); }; });
   await press(page, link); await inWork(page); await endFocus(page);
   await press(page, link); await inWork(page);
-  expect(asked).toEqual(Array(2).fill('This device is full and cannot note that this link was used. Start Focus on “Write the outline”?'));
+  expect(asked).toEqual(['This device is full and cannot note that this link was used. Start Focus on “Write the outline”?', 'This link was used before. Start Focus on “Write the outline” again?']);
 });
 
 test('a second start that is refused does not forget the first one', async ({ page }) => {
@@ -376,6 +376,85 @@ test('a length below zero in Focus: nothing is ended, and it says why', async ({
   await page.evaluate(() => { document.getElementById('pomo-break-min').value = '-1'; });
   await press(page, link); await said(page, 'below zero');
   expect(await page.evaluate(() => [running, currentTask])).toEqual([true, 'Answer mail']); expect(asked).toEqual([]);
+});
+
+const holdPlan = page => page.evaluate(() => { window.__real ||= planStoresLoaded; window.planStoresLoaded = () => false; });
+const freePlan = page => page.evaluate(() => { window.planStoresLoaded = window.__real; });
+test('a second link replaces the first, and Back brings none of them back', async ({ page }) => {
+  await openApp(page);
+  const first = await addItem(page, 'First task'), second = await addItem(page, 'Second task');
+  await holdPlan(page); await press(page, first); await page.waitForTimeout(300); await press(page, second); await page.waitForTimeout(300);
+  await page.goBack(); await freePlan(page); await page.waitForTimeout(1500); await idle(page);
+  await press(page, second); await inWork(page); expect((await facts(page)).item).toBe(second.item); await endFocus(page);
+  await page.goBack(); await page.goBack(); await page.waitForTimeout(1200); await idle(page);
+});
+
+test('a reload while it waits goes on with the same link and the same 15 minutes', async ({ page }) => {
+  await openApp(page);
+  const link = await addItem(page, 'Write the outline');
+  await page.addInitScript(() => { addEventListener('load', () => { window.__real = planStoresLoaded; window.planStoresLoaded = () => false; }); });
+  await load(page, link); await said(page, 'Opening your task'); await page.reload(); await said(page, 'Opening your task'); await idleButWaiting(page);
+  await freePlan(page); await inWork(page); expect((await facts(page)).item).toBe(link.item); await endFocus(page);
+  await page.evaluate(ids => sessionStorage.setItem('ta3-focus-link-waiting', JSON.stringify({ ...ids, at: Date.now() - 16 * 60000 })), link);
+  await page.reload(); await said(page, 'waited too long'); await idle(page);
+  await page.evaluate(ids => sessionStorage.setItem('ta3-focus-link-waiting', JSON.stringify({ ...ids, at: Date.now() })), link);
+  await page.goto('about:blank'); await page.goto(appUrl); await page.waitForFunction(() => !!window.__real); await freePlan(page); await ready(page); await page.waitForTimeout(800); await idle(page); // not a reload: the person had left
+});
+
+test('the plan place of another learning task, kept on this device only, is not lost without asking', async ({ page }) => {
+  await openApp(page);
+  const first = await addItem(page, 'Learn A', { ...MINE, learningSessionId: 'gone-a' }), link = await addItem(page, 'Learn B', { ...MINE, learningSessionId: 'gone-b' });
+  await page.evaluate(([key, item]) => localStorage.setItem(key, JSON.stringify({ itemId: item, phase: 'do', resumeAt: Date.now() })), [`ta3-learning-position:${ROOM}`, first.item]);
+  const asked = answers(page, false);
+  await press(page, link); await expect.poll(() => asked.length, { timeout: 12_000 }).toBe(1);
+  expect(asked[0]).toBe('Your place in “Learn A” is kept on this device only. It will be lost. Start Focus on “Learn B”?');
+  await page.waitForTimeout(500); await idle(page);
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).phase, `ta3-learning-position:${ROOM}`)).toBe('do');
+});
+
+test('a task that is finished while the app asks about a long timer does not start, and the timer goes on', async ({ page }) => {
+  await openApp(page);
+  const link = await addItem(page, 'Write the outline'), asked = answers(page, true);
+  await page.evaluate(() => { window.doPing = () => {}; window.longTimerCheckin = () => false; return _startTimer('Answer mail'); });
+  await page.waitForFunction(() => running && !shownTimer().waits); await drain(page); await advance(page, 250 * 60);
+  await press(page, link);
+  const right = page.getByRole('button', { name: /^It is right as it is/ }); await expect(right).toBeVisible({ timeout: 10_000 });
+  await page.evaluate(id => { const day = PlanAuthority.current(); PlanAuthority.saveItems(day, PlanAuthority.rawItems(day).map(item => item.id === id ? stampPlanItemMutation({ ...item, done: true, doneAt: Date.now() }) : item)); }, link.item);
+  await right.click();
+  const through = page.getByRole('button', { name: /^(Save|Yes|Log|Confirm)/ }).filter({ visible: true }).first(); if (await through.isVisible().catch(() => false)) await through.click();
+  await said(page, 'is already done. Nothing was started.');
+  expect(await page.evaluate(() => [running, currentTask, pomodoroPhase])).toEqual([true, 'Answer mail', 'idle']); expect(await saved(page)).toEqual([]); expect(asked).toHaveLength(1);
+});
+
+test('a full device that gets room with the start notes the link after all', async ({ page }) => {
+  await openApp(page);
+  const link = await addItem(page, 'Write the outline'), asked = answers(page, true);
+  await page.evaluate(() => { const real = Storage.prototype.setItem; window.__full = true; Storage.prototype.setItem = function (key, value) { if (window.__full && key.startsWith('ta3-focus-links-used')) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, key, value); }; });
+  await press(page, link); await inWork(page); await page.evaluate(() => { window.__full = false; });
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some(key => key.startsWith('ta3-focus-links-used'))), { timeout: 8000 }).toBe(true);
+  await endFocus(page); await load(page, link); await expect.poll(() => asked.length, { timeout: 12_000 }).toBe(2);
+  expect(asked[1]).toContain('This link was used before.');
+});
+
+test('a task that comes late and its session later still: each has its own seconds', async ({ page }) => {
+  await openApp(page);
+  const store = `ta3-learning-sessions-v1:${ROOM}`, kept = await page.evaluate(key => { const was = localStorage.getItem(key); localStorage.removeItem(key); return was; }, store);
+  const day = await page.evaluate(() => PlanAuthority.current().id);
+  await press(page, { day, item: 'plate2' }); await page.waitForTimeout(3600);
+  await addItem(page, 'Learn tools', { ...MINE, learningSessionId: 's-ready', id: 'plate2' }); await page.waitForTimeout(2200); await idleButWaiting(page);
+  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [store, kept]);
+  await inWork(page); expect((await facts(page)).minutes).toBe(60);
+});
+
+test('a refused learning start left in Focus: another task with the same name asks, and keeps its own length', async ({ page }) => {
+  await openApp(page);
+  const learn = await addItem(page, 'Learn tools', { ...MINE, learningSessionId: 's-ready' }), plain = await addItem(page, 'Same name'), asked = answers(page, true);
+  await page.evaluate(() => { window.__start = startPomodoro; window.startPomodoro = async () => false; });
+  await press(page, learn); await page.waitForFunction(() => document.getElementById('focus-overlay').classList.contains('open')); await page.waitForTimeout(500);
+  await page.evaluate(() => { window.startPomodoro = window.__start; document.getElementById('focus-task-input').value = 'Same name'; });
+  await press(page, plain); await inWork(page);
+  expect(asked).toEqual(['“Same name” is waiting in Focus, not started. It will be replaced. Start Focus on “Same name”?']);
+  expect(await facts(page)).toMatchObject({ item: plain.item, minutes: 25 });
 });
 
 test('a refused start leaves the link usable', async ({ page }) => {

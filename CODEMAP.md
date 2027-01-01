@@ -269,7 +269,7 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
     form and is kept in the row of its task by `ownTasks()` (around `drawTasks()`), which also hides the top Focus button while "Do first" has one. `focusTask(id)`
     gives the keyboard back. In `planning-continuity-ui.js`: `editInRow`, `editedInRow`, `refreshForm` (from `showView`), `openHost`, `unsaved`/`keepUnsaved`
     (one form, typed text is never replaced), `closeForm`/`leaveForm`, `editsStored`/`freshForm` (changes from another device), `ignoreSecondTap`. Tests: `tests/my-day-press-to-edit.spec.js`.
-  - Start link (TASK-151, DECISIONS #98): `focus-link.js`, the last deferred script. `read` (address), `look` (waits), `judge` (refuse, ask or start), `start`, `keepUsed`.
+  - Start link (TASK-151, DECISIONS #98): `focus-link.js`, the last deferred script. `read` (address), `look` (waits), `judge` (refuse, ask or start), `costs` (what the question names), `start`, `keepUsed`; `enterFocusMode({ still })`, `LearningUI.sessionMissing`, `LearningUI.placeLost`.
     Tests: `tests/focus-link.spec.js`, `tests/focus-link-devices.spec.js`.
 - **MF6 backed-up fallback (owner decision 2026-12-09)**:
   - `accounting-command.js` `createCoordinator`: option `spanOf(op, observedAt)`; `verdicts` map + public

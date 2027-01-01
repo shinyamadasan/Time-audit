@@ -7819,7 +7819,7 @@ Not checked: a real phone, Android, assistive technology, two real devices, the 
 npm test: 3,347 tests, 3,346 passed, 0 failed, 1 skipped (exit 0)
 
 ## Start link (TASK-151) · 2027-01-01 (Claude, the builder)
-tests/focus-link.spec.js, 27 cases (eight of them for Codex review 1, all red on 95f65758): phone (360 px) and PC, app closed and open, sound blocked; Back, reload, second tab, used link; unknown, done, deleted, tomorrow's and broken links; running timer, Away, break, other Focus, other device; sign-in first; slow, offline, full device; hidden tab; frame; learning with and without a prepared session; refused start.
+tests/focus-link.spec.js, 34 cases (eight for Codex review 1, all red on 95f65758; seven for review 2): phone (360 px) and PC, app closed and open, sound blocked; Back, reload, second tab, used link; unknown, done, deleted, tomorrow's and broken links; running timer, Away, break, other Focus, other device; sign-in first; slow, offline, full device; hidden tab; frame; learning with and without a prepared session; refused start.
 tests/focus-link-devices.spec.js, 4 cases on the database emulator: the same link in two tabs at once (one session, recorded once, with its task link); a timer on another device stays; a task finished on another device does not start.
 Related browser files (focus-my-day-controls, offline-opening-timer, stabilization-nav-focus, startup-truthful-signin, my-day-quick-focus and the two above) on 95f65758: 172 of 172 with five workers. Before that, 11 of them were red under the load of a unit run and a review at once.
 Not checked: a real phone, the installed Android app, a real second browser profile, the live database.

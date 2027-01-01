@@ -2892,22 +2892,22 @@ Number 97 is taken by TASK-152, which is not merged yet.
 **Context.** The owner wants to go from the chat straight into the work: one press on a link, and Focus runs. Anyone can write such a link, and any page can open it.
 
 **Format.** `https://shinyamadasan.github.io/Time-audit/#start=<plan day id>/<item id>`, each part through `encodeURIComponent()`. The connector's plan tools return both: `target.id` and `itemId`.
-It stands behind `#`, so no server sees it, and it leaves the address when it is used or refused. Only ids, no title, name or token.
+It stands behind `#`, so no server sees it, and it leaves the address at once. While it waits, only this tab keeps it (`sessionStorage`, for a reload), with the time of the press. Only ids, no title, name or token.
 
 **Decision: it starts by itself, without one more press.** The worst a stranger's page can do:
 - It can open the app with such a link. To start anything it needs the id of an open task in today's plan of the person who is signed in. Such an id cannot be guessed in practice, but it is not a secret:
   when the owner shares the daily list, the partner's account receives the ids of today's tasks (`dailyTasks`, `planUpdate`). Without an id: one line, nothing starts.
-- With a right id (from the partner, or a link that was passed on): that one task starts in Focus on the owner's own screen, and Exit ends it. It never ends, saves or changes a running session without a question that only the person can answer. That also holds for a task name that is typed in Focus and not started. It deletes, edits or sends nothing.
+- With a right id (from the partner, or a link that was passed on): that one task starts in Focus on the owner's own screen, and Exit ends it. It never ends, saves or changes a running session without a question that only the person can answer. That also holds for a task that waits in an open Focus screen, and for the place in another learning task when only this device keeps it. It deletes, edits or sends nothing.
 - It gets nothing back: the page that opened it cannot read the app, and the answer is the same line for an unknown, deleted or foreign task.
 - Not in a frame of another page, and not in a tab that nobody looks at: it waits until the tab is shown, for at most 15 minutes.
 
-**It starts once.** The pair of ids is kept on the device for the account (the last 200) before the start. Used again, the link asks. A device that is too full to keep it asks every time. Back before the start leaves the link. One tab at a time (`navigator.locks`). On a second device the same link can start again: that is a new press by the person,
+**It starts once.** The pair of ids is kept on the device for the account (the last 200) before the start. Used again, the link asks. A device that is too full to keep it asks, and tries again for two minutes after the start; if the page is closed before there is room, the next press can start without the question. Back, or another link, before the start drops the link. One tab at a time (`navigator.locks`). On a second device the same link can start again: that is a new press by the person,
 and a session that runs elsewhere is never touched.
 
-**It believes the server, not this device's memory.** It waits until plan and running session have arrived (`planStoresLoaded()`, the four accounting sources), at most 30 seconds while the person looks. A task or its prepared session that is still missing then gets 5 seconds more. Without a connection it starts nothing and says so; My Day still works offline.
+**It believes the server, not this device's memory.** It waits until plan and running session have arrived (`planStoresLoaded()`, the four accounting sources), at most 30 seconds while the person looks. A task that is still missing then gets 5 seconds more, and so does its prepared session. That the task is still open is asked once more right before the change is kept (`still`, through the `ready` of `stageAccountingChange`). Without a connection it starts nothing and says so; My Day still works offline.
 
 **Not changed:** how time is recorded, Focus lengths, saved data, rules, server. The start is the one of the Focus button (`enterFocusMode` / `LearningUI.startFocus` with `fromCard`).
 
-**Why not one press on Start.** The brief asks for that only if more than "a task from my own plan starts and I can stop it" is possible. Codex (review 1) advised it until typed work and the gaps around a second start were contained; they are now.
+**Why not one press on Start.** The brief asks for that only if more than "a task from my own plan starts and I can stop it" is possible. Codex (reviews 1 and 2) advised it until typed work, the learning place and the gaps around a second start were contained; where one of these would be lost, the link now asks.
 
 **Limits.** When another device's clock is behind, its Done can lose to this device's older change of the task (an existing merge rule); then the link still sees the task as open. The installed Android app does not open such links: the phone's browser does. Today's plan only.

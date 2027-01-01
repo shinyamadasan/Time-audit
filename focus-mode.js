@@ -996,7 +996,7 @@ async function startPomodoro(options = {}) {
   const accepted = await stageAccountingChange('focus-start', draft => {
     if (draft.running || draft.awayActive || draft.breakActive || draft.focus) return false;
     draftFocusStart(draft, facts, at);
-  }, { timer: true, at, effects, done: options.done, onCaptured(operation) { adoptFocusProducer({ ...captureAccountingFrame(), ...operation.input.after }, { parentId: operation.id }); } });
+  }, { timer: true, at, effects, done: options.done, ready: options.still, onCaptured(operation) { adoptFocusProducer({ ...captureAccountingFrame(), ...operation.input.after }, { parentId: operation.id }); } });
   if (!accepted) return false;
   pendingFocusLearningPlan = null; pendingFocusContext = ''; pendingFocusPlanItemId = null;
   await runFocusAccountingEffects();
@@ -1283,7 +1283,9 @@ async function enterFocusMode(options = {}) {
     // TASK-148, `fromCard` (the Focus button on the running card): without a connection, or without room for Focus and its own end, the
     // session would end and no Focus could follow, so nothing is changed. Both are asked right before the change is kept.
     // Measured with task names of 10 to 20,000 characters: this end, the start of Focus and its end take 7.4 times this record and 3,000 more.
+    // `still` (the start link): is the task still open? Asked at the same moments.
     const follows = launch.fromCard ? { room: size => Math.max(room, size * 8), ready: () => {
+      if (launch.still && !launch.still()) return false;
       if (!accountingOnline()) showToast('Focus needs a connection to start. Your timer keeps running.');
       return accountingOnline();
     } } : {};
@@ -1357,6 +1359,7 @@ async function enterFocusMode(options = {}) {
   syncFocusOverlayFromRemote();
   if (launch.autoStart) return startPomodoro({
     done: ended,
+    still: steps === 1 ? launch.still : undefined, // once a session has ended for it, Focus follows
     dailyRoutine: launch.dailyRoutine,
     task: launchTask,
     planItemId: pendingFocusPlanItemId,
