@@ -671,6 +671,109 @@ test('editor Save stays under the pointer during an end-only edit', async ({ pag
   await expect(row).toContainText('11:00 PM–3:00 AM');
 });
 
+// TASK-150: the day that the edit form shows is the day that Save stores, in any order, also after a redraw (a sync, a new SOP).
+const TUE = '2026-09-29';
+const EDITS = [
+  // [what is done, the saved task, the steps, the day's plan and "next day" afterwards]
+  ['an overnight task: Start, then Tomorrow', { when: '01:00', whenDayOffset: 1, durationMinutes: 60 }, [['time', '01:30'], ['press', 'Tomorrow', MON]], MON, 0],
+  ['an overnight task: Tomorrow, then Start', { when: '01:00', whenDayOffset: 1, durationMinutes: 60 }, [['press', 'Tomorrow', MON], ['time', '01:30']], MON, 0],
+  ['an overnight task: only Start', { when: '01:00', whenDayOffset: 1, durationMinutes: 60 }, [['time', '01:30']], SUN, 1],
+  ['an overnight task: Today', { when: '01:00', whenDayOffset: 1, durationMinutes: 60 }, [['press', 'Today', SUN]], SUN, 0],
+  ['an overnight task: Tomorrow, Today, then Start', { when: '01:00', whenDayOffset: 1 }, [['press', 'Tomorrow', MON], ['press', 'Today', SUN], ['time', '01:30']], SUN, 0],
+  ['a task at 10:00: Tomorrow, then the first date by hand', { when: '10:00' }, [['press', 'Tomorrow', MON], ['date', SUN]], SUN, 0],
+  ['a task without a time: Tomorrow, then the first date by hand', { when: '' }, [['press', 'Tomorrow', MON], ['date', SUN]], SUN, 0],
+  ['a task at 10:00: Tomorrow, then Tuesday by hand', { when: '10:00' }, [['press', 'Tomorrow', MON], ['date', TUE]], TUE, 0],
+  ['a task at 10:00: Tuesday by hand, then Today', { when: '10:00' }, [['date', TUE], ['press', 'Today', SUN]], SUN, 0],
+];
+for (const [what, saved, steps, own, offset] of EDITS) for (const synced of [false, true]) test(`${what}${synced ? ', and a sync' : ''}: one Save stores the day that is shown`, async ({ page }) => {
+  await openApp(page, { now: at(SUN, '11:00') });
+  await switchToCalendarPlans(page);
+  await page.evaluate(saved => {
+    const target = window.PlanAuthority.current();
+    window.PlanAuthority.saveItems(target, [{ id: 'the-task', task: 'The task', done: false, updatedAt: 2, updatedBy: 'device-cnpi', ...saved }]);
+    window.refreshAuthoritativePlanSurfaces(); window.PlanningContinuityUI.editTask(target.id, 'the-task');
+  }, saved);
+  const form = page.locator('#pc-task-form'), date = form.locator('[name=date]');
+  for (const [step, value, shown] of steps) {
+    if (step === 'press') { await form.locator('.pc-quick-dates').getByRole('button', { name: value }).evaluate(el => el.click()); await expect(date).toHaveValue(shown); }
+    else await form.locator(`[name=${step}]`).fill(value);
+  }
+  const shown = await date.inputValue();
+  if (synced) {
+    await page.evaluate(() => { const target = window.PlanAuthority.current(), items = window.PlanAuthority.items(target); window.PlanAuthority.saveItems(target, items.map(item => ({ ...item, description: 'From the phone', updatedAt: 3 }))); window.refreshAuthoritativePlanSurfaces(); });
+    await expect(form.locator('[name=description]')).toHaveValue('From the phone'); await expect(date).toHaveValue(shown);
+  }
+  await form.getByRole('button', { name: 'Save', exact: true }).evaluate(el => el.click()); await expect(form).toBeHidden();
+  const item = (await calendarStore(page))[`cal1:${own}`].items.find(item => item.id === 'the-task' && !item.deleted);
+  expect(item.when).toBe(steps.find(([step]) => step === 'time')?.[1] ?? saved.when); expect(item.whenDayOffset || 0).toBe(offset);
+  expect(shown).toBe(offset ? MON : own);
+});
+
+test('the day was changed on another device and here: Save asks once, then stores what the form shows', async ({ page }) => {
+  await openApp(page, { now: at(SUN, '11:00') });
+  await switchToCalendarPlans(page);
+  await page.evaluate(() => {
+    const target = window.PlanAuthority.current();
+    window.PlanAuthority.saveItems(target, [{ id: 'the-task', task: 'The task', when: '01:00', whenDayOffset: 1, done: false, updatedAt: 2, updatedBy: 'device-cnpi' }]);
+    window.refreshAuthoritativePlanSurfaces(); window.PlanningContinuityUI.editTask(target.id, 'the-task');
+  });
+  const form = page.locator('#pc-task-form'), save = () => form.getByRole('button', { name: 'Save', exact: true }).evaluate(el => el.click());
+  await form.locator('[name=date]').fill(TUE);
+  await page.evaluate(() => { const target = window.PlanAuthority.current(); window.PlanAuthority.saveItems(target, window.PlanAuthority.items(target).map(item => ({ ...item, whenDayOffset: 0, updatedAt: 3 }))); window.refreshAuthoritativePlanSurfaces(); });
+  await save(); await expect(form.getByRole('alert')).toContainText('also changed somewhere else'); await expect(form.locator('[name=date]')).toHaveValue(TUE);
+  await save(); await expect(form).toBeHidden();
+  expect((await calendarStore(page))[`cal1:${TUE}`].items.find(item => item.id === 'the-task')).toMatchObject({ when: '01:00' });
+});
+
+/** Opens the edit form of one saved task; `remote` changes that task as another device does. */
+async function editWithRemote(page, saved) {
+  await openApp(page, { now: at(SUN, '11:00') });
+  await switchToCalendarPlans(page);
+  await page.evaluate(saved => {
+    const target = window.PlanAuthority.current();
+    window.PlanAuthority.saveItems(target, [{ id: 'the-task', task: 'The task', done: false, updatedAt: 2, updatedBy: 'device-cnpi', ...saved }]);
+    window.refreshAuthoritativePlanSurfaces(); window.PlanningContinuityUI.editTask(target.id, 'the-task');
+  }, saved);
+  return (changes, updatedAt) => page.evaluate(([changes, updatedAt]) => { const target = window.PlanAuthority.current(); window.PlanAuthority.saveItems(target, window.PlanAuthority.items(target).map(item => ({ ...item, ...changes, updatedAt }))); window.refreshAuthoritativePlanSurfaces(); }, [changes, updatedAt]);
+}
+for (const [from, to] of [[1, 0], [0, 1]]) test(`Start is emptied here while another device moves the day (${from} to ${to}): Save asks once`, async ({ page }) => {
+  const remote = await editWithRemote(page, { when: '13:00', whenDayOffset: from });
+  const form = page.locator('#pc-task-form'), save = () => form.getByRole('button', { name: 'Save', exact: true }).evaluate(el => el.click());
+  const stored = async () => (await calendarStore(page))[`cal1:${SUN}`].items.find(item => item.id === 'the-task');
+  await form.locator('[name=time]').fill(''); await remote({ whenDayOffset: to }, 3); await save();
+  await expect(form.getByRole('alert')).toContainText('also changed somewhere else'); expect((await stored()).when).toBe('13:00'); expect((await stored()).whenDayOffset || 0).toBe(to);
+  await expect(form.locator('[name=time]')).toHaveValue(''); await save(); await expect(form).toBeHidden(); expect((await stored()).when).toBe('');
+});
+test('Today pressed after another device moved the task to the next day stays unsaved work after a redraw', async ({ page }) => {
+  const remote = await editWithRemote(page, { when: '13:00' }), form = page.locator('#pc-task-form');
+  await remote({ whenDayOffset: 1 }, 3); await expect(form.locator('[name=date]')).toHaveValue(MON);
+  await form.locator('.pc-quick-dates').getByRole('button', { name: 'Today' }).evaluate(el => el.click()); await remote({ description: 'From the phone' }, 4);
+  await expect(form.locator('[name=date]')).toHaveValue(SUN); await form.locator('[name=title]').press('Escape'); await expect(form).toBeVisible();
+  expect(await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(false);
+});
+
+for (const day of ['the same day', 'Tomorrow']) test(`the clock of another device is ahead: an edit saved here is kept, here and in the cloud (${day})`, async ({ page }) => {
+  await editWithRemote(page, { when: '13:00' });
+  const form = page.locator('#pc-task-form'), own = day === 'Tomorrow' ? MON : SUN;
+  await form.locator('[name=title]').fill('My words');
+  // The other device's description arrives from the cloud, stamped three minutes in the future.
+  const cloud = `rooms/uid_account-a/calendarPlans/cal1:${SUN}`;
+  await expect.poll(() => page.evaluate(path => window.__fbTest.get(path)?.items?.length, cloud)).toBe(1);
+  await page.evaluate(path => { const plan = window.__fbTest.get(path), updatedAt = Date.now() + 180_000; window.__fbTest.remoteWrite(path, { ...plan, updatedAt, updatedBy: 'phone', items: plan.items.map(item => ({ ...item, description: 'From the phone', updatedAt, updatedBy: 'phone' })) }); }, cloud);
+  await expect(form.locator('[name=description]')).toHaveValue('From the phone');
+  if (day === 'Tomorrow') await form.locator('.pc-quick-dates').getByRole('button', { name: day }).evaluate(el => el.click());
+  await form.getByRole('button', { name: 'Save', exact: true }).evaluate(el => el.click()); await expect(form).toBeHidden();
+  const words = { task: 'My words', description: 'From the phone', when: '13:00' };
+  await expect.poll(() => page.evaluate(path => window.__fbTest.get(path)?.items?.find(item => item.id === 'the-task' && !item.deleted), cloud.replace(SUN, own))).toMatchObject(words);
+  const item = (await calendarStore(page))[`cal1:${own}`].items.find(item => item.id === 'the-task'); expect(item).toMatchObject(words);
+  if (day !== 'Tomorrow') return;
+  // A move wins by its own number. Its time stays the real one: the planning deadline reads it, and a Mark done after it must be later.
+  expect(item.updatedAt).toBeLessThanOrEqual(await page.evaluate(() => Date.now())); expect(item.relocationRevision.updatedAt).toBe(item.updatedAt);
+  await page.evaluate(day => { const target = window.PlanAuthority.targetById(day); window.PlanAuthority.updateItem({ sourceTarget: target, itemId: 'the-task', changes: { done: true, doneAt: Date.now() }, stamp: item => window.stampPlanItemMutation(item) }); }, `cal1:${MON}`);
+  await expect.poll(() => page.evaluate(path => window.__fbTest.get(path)?.items?.find(item => item.id === 'the-task')?.done, cloud.replace(SUN, MON))).toBe(true);
+  expect((await calendarStore(page))[`cal1:${MON}`].items.find(item => item.id === 'the-task').done).toBe(true);
+});
+
 test('the default 36h Daily View shows several factual Monday items through 3 AM, with no projection writes or duplicate persistence', async ({ page }) => {
   await openApp(page, { now: at(SUN, '11:00') });
   await switchToCalendarPlans(page);

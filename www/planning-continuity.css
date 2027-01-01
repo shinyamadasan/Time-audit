@@ -255,17 +255,20 @@ body:has(#view-today.active):has(#status-dock .pc-completion-toast) .toast { top
 #view-today #household-yesterday .pc-notice { font-size:.8125rem; }
 #view-today #household-yesterday .pc-icon { min-height:44px; min-width:44px; font-size:.8125rem; }
 #view-today #household-yesterday .btn.pc-yesterday-older { font-size:.875rem; padding-inline:0; white-space:normal; text-align:left; }
-#view-today #household-add-form .pc-item-form,#view-today #household-add-form .pc-form { margin:0; padding:12px 0 0; border:0; border-top:1px solid var(--border2); border-radius:0; scroll-margin:88px 0 calc(96px + var(--safe-bottom)); }
-#view-today #household-add-form .pc-head { margin:0; }
-#view-today #household-add-form .pc-head h3 { font-size:1rem; }
-#view-today #household-add-form :is(label,legend,.pc-hint,.pc-error) { font-size:.8125rem; }
-#view-today #household-add-form :is(input,select,textarea) { font-size:1rem; min-height:44px; min-width:0; }
-#view-today #household-add-form .pc-icon { min-height:44px; min-width:44px; font-size:.875rem; }
-#view-today #household-add-form :is(input,select,textarea,fieldset,.pc-form-row,.pc-form-row>label,.pc-more-fields>*) { min-width:0; max-width:100%; box-sizing:border-box; }
-#view-today #household-add-form :is(legend,.pc-hint,label) { overflow-wrap:anywhere; }
+#view-today :is(#household-add-form,#household-edit-form) .pc-item-form,#view-today :is(#household-add-form,#household-edit-form) .pc-form { margin:0; padding:12px 0 0; border:0; border-top:1px solid var(--border2); border-radius:0; scroll-margin:88px 0 calc(96px + var(--safe-bottom)); }
+/* Only where the menu is a bar at the bottom: beside the page (from 1200px, daily-command-center.css) a press on a field would move Save away from the pointer. */
+@media (max-width:1199.98px) { #view-today :is(#household-add-form,#household-edit-form,#planning-continuity-section) .pc-form :is(button,input,select,textarea,summary,.pc-form-actions) { scroll-margin:88px 0 calc(96px + var(--safe-bottom)); } }
+#view-today :is(#household-add-form,#household-edit-form) .pc-head { margin:0; }
+#view-today :is(#household-add-form,#household-edit-form) .pc-head h3 { font-size:1rem; }
+#view-today :is(#household-add-form,#household-edit-form) :is(label,legend,.pc-hint,.pc-error) { font-size:.8125rem; }
+#view-today :is(#household-add-form,#household-edit-form) :is(input,select,textarea) { font-size:1rem; min-height:44px; min-width:0; }
+#view-today :is(#household-add-form,#household-edit-form) .pc-icon { min-height:44px; min-width:44px; font-size:.875rem; }
+#view-today :is(#household-add-form,#household-edit-form) :is(input,select,textarea,fieldset,.pc-form-row,.pc-form-row>label,.pc-more-fields>*) { min-width:0; max-width:100%; box-sizing:border-box; }
+#view-today :is(#household-add-form,#household-edit-form) :is(legend,.pc-hint,label) { overflow-wrap:anywhere; }
+#view-today #household-edit-form .pc-item-form { scroll-margin-top:132px; } /* below the running card, also when it takes two lines */
 .pc-more-fields > summary { min-height:44px; display:flex; align-items:center; gap:6px; cursor:pointer; font:600 .8125rem/1.5 var(--ui); color:var(--muted); }
 .pc-more-fields > summary::after { content:'⌄'; }
 .pc-more-fields[open] > summary::after { content:'⌃'; }
 .pc-more-fields[open] { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
 .command-late { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; grid-column:1/-1; min-width:0; font:.8125rem/1.45 var(--ui); color:var(--muted); }
-#view-today #household-add-form .btn { font-size:.875rem; }
+#view-today :is(#household-add-form,#household-edit-form) .btn { font-size:.875rem; }

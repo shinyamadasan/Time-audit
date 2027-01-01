@@ -33,11 +33,12 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
   let editable = false;
   let openItemId = null;
   let error = '';
+  let shownFor = null;     // the account the panel was last drawn for
   let panelOpen = false; // the section is a closed <details> unless the user opens it or opens a run
 
   const read = () => { try { return repository.read(); } catch (e) { error = e.message; return null; } };
-  const change = fn => {
-    try { repository.update(fn); error = ''; } catch (e) { error = e.message; }
+  const change = (fn, done) => {
+    try { repository.update(fn); error = ''; done?.(); } catch (e) { error = e.message; }
     render(); refreshMyDay();
   };
 
@@ -49,7 +50,20 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
   }
 
   // Every panel render also refreshes My Day's "Today's work" tile (read-only).
-  function render() { renderPanel(); globalThis.DailyCommandCenter?.refreshWork?.(); }
+  function render() {
+    // A half-typed new SOP stays through every redraw, for the account that typed it.
+    const room = globalThis.CommitmentsRepository?.ownerRoomId?.() || '';
+    const form = () => root()?.querySelector?.('.sop-create-form'), old = form();
+    const typed = old && shownFor === room && { open: old.parentElement.open, title: old.elements['sop-title'].value, steps: old.elements.steps.value, focus: old.contains(document.activeElement) && document.activeElement.name };
+    shownFor = room;
+    renderPanel();
+    if (typed && form()) {
+      form().parentElement.open = typed.open;
+      form().elements['sop-title'].value = typed.title; form().elements.steps.value = typed.steps;
+      if (typed.focus) form().elements[typed.focus]?.focus({ preventScroll: true });
+    }
+    globalThis.DailyCommandCenter?.refreshWork?.();
+  }
   function renderPanel() {
     const el = root();
     if (!el) return;
@@ -113,7 +127,8 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
     if (form.classList.contains('sop-create-form')) {
       try {
         const sop = createSop(String(data.get('sop-title') || ''), String(data.get('steps') || '').split('\n'), { randomId });
-        change(s => upsertSop(s, sop));
+        change(s => upsertSop(s, sop), () => { form.reset(); form.parentElement.open = false; });
+        if (!error) globalThis.LearningUI?.sopAdded?.(sop.id);
       } catch (e) { error = e.message; render(); }
     } else if (form.classList.contains('sop-link-form') && editable) {
       const itemId = String(data.get('itemId') || ''), sopId = String(data.get('sopId') || '');
@@ -143,6 +158,12 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
       if (openItemId && !tasks.some(t => t.itemId === openItemId)) openItemId = null;
       render();
     },
+    /** TASK-150: "Add an SOP" in the task form: the form for a new one, with the keyboard in its title. */
+    startNew() {
+      panelOpen = true; render();
+      const fold = root()?.querySelector('.sop-new'); if (!fold) return;
+      fold.open = true; fold.querySelector('input').focus({ preventScroll: true }); fold.scrollIntoView({ block: 'center', behavior: 'instant' });
+    },
     open(itemId) { openItemId = itemId; render(); },
     // TASK-095 — the task form's activity chooser (learning-ui.js).
     list() { return (read()?.sops || []).map(({ id, title }) => ({ id, title })); },
@@ -151,14 +172,7 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
     link(itemId, sopId) { change(s => linkSop(s, itemId, sopId)); return !error; },
     /** TASK-084 — another device changed the SOPs: show it, keeping a half-typed new SOP. */
     refreshFromSync() {
-      const form = () => root()?.querySelector('.sop-create-form');
-      const typed = form() && { open: form().parentElement.open, title: form().elements['sop-title'].value, steps: form().elements.steps.value, focus: form().contains(document.activeElement) && document.activeElement.name };
       refreshMyDay(); render();
-      if (!typed || !form()) return;
-      form().parentElement.open = typed.open;
-      form().elements['sop-title'].value = typed.title;
-      form().elements.steps.value = typed.steps;
-      if (typed.focus) form().elements[typed.focus]?.focus({ preventScroll: true });
     },
     /** Today's work > Show: open the (closed by default) panel, keeping any open run, and bring it into view. */
     reveal() { panelOpen = true; render(); root()?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); },
@@ -166,6 +180,11 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
       doc.addEventListener('click', onClick);
       doc.addEventListener('change', onChange);
       doc.addEventListener('submit', onSubmit);
+      // Back, reload or closing the tab: the browser asks first while a new SOP is typed and not saved.
+      doc.defaultView?.addEventListener?.('beforeunload', event => {
+        const fields = root()?.querySelector?.('.sop-create-form')?.elements;
+        if (fields && (fields['sop-title'].value.trim() || fields.steps.value.trim())) { event.preventDefault(); event.returnValue = true; }
+      });
     }
   };
 }

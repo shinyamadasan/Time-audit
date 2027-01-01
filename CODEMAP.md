@@ -261,6 +261,14 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
     (`inputExtra.remoteStop`).
   - `household-my-day.js` timer card: `#household-timer-stop` ("Stop") beside "Take over" for a remote non-Focus
     session (`guided.remoteStop`); `household-my-day.css` 44 px card buttons.
+  - Same card, own running session (TASK-148): `clockText`, `tickRunning`, `showRunningSince` write the time with seconds in
+    `#household-timer-elapsed` (start from `longTimerShownStart()`, or from the Start that waits); `focusOnRunning` is its Focus button
+    (`enterFocusMode({ fromCard })`, or `LearningUI.startFocus(id, options)`). `fromCard` uses the options `ready` and `room` of `stageAccountingChange`. The top Focus button calls `focusTodayAction()`, the one
+    on "Do first" `DailyCommandCenter.startTask(…, true)`. Tests: `tests/my-day-quick-focus.spec.js`.
+  - Press a task to edit it (TASK-150): `taskCopy(…, edit)` makes name and meta one button; `editHost` (`#household-edit-form`) is the one place of the
+    form and is kept in the row of its task by `ownTasks()` (around `drawTasks()`), which also hides the top Focus button while "Do first" has one. `focusTask(id)`
+    gives the keyboard back. In `planning-continuity-ui.js`: `editInRow`, `editedInRow`, `refreshForm` (from `showView`), `openHost`, `unsaved`/`keepUnsaved`
+    (one form, typed text is never replaced), `closeForm`/`leaveForm`, `editsStored`/`freshForm` (changes from another device), `ignoreSecondTap`. Tests: `tests/my-day-press-to-edit.spec.js`.
 - **MF6 backed-up fallback (owner decision 2026-12-09)**:
   - `accounting-command.js` `createCoordinator`: option `spanOf(op, observedAt)`; `verdicts` map + public
     `verdictOf(id)` (in memory: null = M2 found no verdict); `originalId`, `spanFor`; `dependentsOf(state, id)`;
@@ -1401,6 +1409,7 @@ Learning sessions in My Day and Focus (TASK-095, DECISIONS #69). ES module, inst
 Pure exports (tested in `learning-ui.test.js`): `MATERIAL_CHECK_MAX_AGE_MS` (7 days), `checkIsFresh`, `sessionReadiness` (the shared
 `computeLearningSessionReadiness` with old checks counted as not reachable), `chipOf`, `defaultTimebox`, `materialUrl`, `sessionView`,
 `loggedInPart` (time an earlier run spent in the current part, from the entries), `phaseElapsedMs`, `phaseClock`, `withoutActivity`, `learnChoices`. `createLearningUi(deps)` returns:
+- `showActivity`, `onActivity`, `sopAdded(id)` (from `sop-ui.js`; its `startNew()` opens the form): the row Regular, Learn, SOP that closes to one label (TASK-150)
 - `formHtml(item)` / `takeActivity(data, …)`: the Activity chooser in the My Day task form (`planning-continuity-ui.js` `submitTaskForm`)
 - `chipHtml(item)` / `badgeHtml(row, editable)`: readiness chip and session block. Used by `learningBadgeHtml()` in `index.html` (timed and
   Anytime rows), by the agenda card of `daily-command-center.js`, and by the Next card and task list of `household-my-day.js`

@@ -9,6 +9,10 @@ Status: **prepared, not executed.** Nothing here has been deployed. Reasoning an
 Worker variants compile. Live, read only: Worker `b5152b9d-ca7f-4798-be39-405ba9d28c25` at 100%, no learning permission offered; the Function answers an unsigned
 request with 401. The live Function revision was not read (needs the owner's Google account): section 2 does that.
 
+**Library updates (owner's yes of 2027-01-01, DECISIONS #97).** The Worker now uses `@modelcontextprotocol/server` 2.3.0 and `zod` 4.6.6 and
+refuses a call with more than 4,096 input elements. Worker tests 149 of 149; the full, the forward-fix and the learning-only Worker compile. The
+Function is unchanged. The steps below stay the same: `npm ci` installs these versions.
+
 **Learning permission at connect (owner's yes of 2026-12-31, DECISIONS #96).** The learning-only Worker offers `chronasense:read`, `chronasense:plan.write`
 and `chronasense:learning.write` when a client connects; the forward-fix Worker offers the first two. Tested with the real OAuth library: an old connection
 without the new permission keeps every tool it had and its refresh, and is refused only the three learning writes. Expected, not proven: today's Claude

@@ -6744,7 +6744,87 @@ acceptance:
 constraints: no deploy, no rules or live-data change, no gcloud, wrangler or firebase command that writes; no secrets read.
 stop and ask: the release would change something the owner has not decided, or a step cannot be undone.
 checked: Worker 146 of 146 (an old connection without the new permission keeps every tool and its refresh), Function 425 of 425 on c7a203eb (unchanged), both Worker variants compile. Not checked: what today's Claude asks for; the live Function revision.
+added 2027-01-01: the owner's own yes ("yes, to all", Orchestrator chat) to preparing two library updates before learning is switched on. Worker: `@modelcontextprotocol/server` 2.2.0 to 2.3.0, `zod` 4.6.5 to 4.6.6, and at most 4,096 input elements in one call. The largest allowed plan change (made-up data: 300 steps in 300 existing lessons) has 2,405 and is saved. Worker 149 of 149, all three variants compile. `main` d7767d0a merged in. Prepared only.
 reviewed: Codex, three rounds. Permission change approved on a8da199f; its last small findings (wording of one refusal, two runbook lines) are corrected after that, with a test. Nothing is deployed; the release needs the owner's own yes.
+
+### TASK-150 - My Day: press a task to edit it, with a visible Regular / Learn / SOP choice
+status: done
+owner: claude (at the owner's request); independent review by Codex
+source: owner-direct (passed on by the Orchestrator, thread 8544d97b-3751-4e3d-a478-b73763621991; the owner's own messages read there)
+priority: P1
+depends-on: TASK-148 (same files; must be on main first)
+context: 2026-12-31, the owner's messages a1578d8f-c48d-4a19-89ba-ac1791647f74 ("now for the regular/learn/follow an sop i want this to be visible but i dont want it to be lingering after i press it. i dont want to oversaturate the app") and 667f0699-2199-477e-be4a-0722dbd41789 ("so the tasks here should be clickable, i dont want to scroll and look for that timeline and tracking"). Details: D:/ChronaSenseResearch/20261231-activity-choice/BRIEF.md
+files: household-my-day.js/.css, planning-continuity-ui.js, learning-ui.js, www mirrors, tests, CODEMAP.md, ci.yml pins and count
+
+added 2026-12-31, the owner's own yes ("Yes to all."): hide the top Focus button when "Do first" has one.
+
+goal: the owner changes a planned task with one press on it in My Day; the choice is seen when adding a task, picked once, and gone.
+scope: the task rows in My priorities and the add and edit task form, nothing else.
+acceptance:
+  - [x] one press on a task's name opens its edit form there, on phone and PC, by touch, mouse and keyboard, idle and while a task runs; the circle and start/stop do only what they do now
+  - [x] Regular, Learn, SOP is one small row under the task name, Regular chosen; after a press it closes to one small label and the one picker it needs; it replaces the Activity menu
+  - [x] with no Learning Plan or SOP it says so in one line and offers the way to add one; typed text is kept
+  - [x] editing the running task changes no tracked time; tasks save exactly as now
+  - [x] 360 px, PC, 200% text and screen reader names checked on rendered screens; tests; npm test; reviewed
+constraints: no new screen, setting, card or text on My Day. No change to saved data, sync, timer, Focus, rules, functions or server. Gate `approved`, held: no merge or release without the owner's yes for it.
+stop and ask: saved tasks, sessions, SOP links or tracked time could be lost or changed, or it needs more than the rows and the form.
+review: Codex, independent, nine rounds; round 9 APPROVED d7767d0a (app code 7b3a06d1).
+released 2027-01-01 (d7767d0a) on the owner's own yes ("yes, to all", Orchestrator chat); hosted run 53117037085 green, 16 of 16, attempt 2, before it; 125 of 125 live files match.
+
+### TASK-151 - A link that opens ChronaSense and starts one planned task in Focus
+status: todo
+owner: claude (at the owner's request); independent review by Codex, with a security look
+source: owner-direct (passed on by the Orchestrator, thread 8544d97b-3751-4e3d-a478-b73763621991; the owner's own messages read there)
+priority: P1
+depends-on: TASK-150
+context: 2026-12-31, the owner's messages 9a590bbd-182c-46a7-a1ef-90ba73e38a90 ("why not also give you the permission to start it. so that its like all in one. like after telling you, i can start right away without distractions") and 5ffbd04b-99ec-45f8-9db9-f456aa9ac189 ("yes, both", to the start link and to preparing the learning release). Details: D:/ChronaSenseResearch/20261231-start-link/BRIEF.md, job 1
+files: to be named before the build (CODEMAP first); www mirrors, tests, ci.yml pins and count
+
+goal: one press on a link ends in Focus on that task, with the time running.
+scope: a link with the item id and plan day of one planned task; nothing new on the screens.
+acceptance:
+  - [ ] works on phone and PC, app closed or open; starts once, also after a reload, Back, a second tab or the same link again
+  - [ ] only an open task of the signed-in account's plan; anything else starts nothing and says so in one line; only ids in the address, removed after use
+  - [ ] a running timer, Focus, break or away, here or on another device, is never ended by itself: it asks first
+  - [ ] what a stranger's page can do with such a link is worked out and written down; at worst a task of the own plan starts and can be stopped, else one press on Start is asked
+  - [ ] the entry has the right task link and is recorded once; tests; npm test; reviewed; the link format described
+constraints: no change to how time is recorded, Focus lengths, saved data, rules, functions or server. Gate `approved`, held: no release without the owner's yes for it.
+stop and ask: tracked time could be lost or counted twice, the link would need a secret, or it needs a server change.
+
+### TASK-148 - My Day: the running time shows seconds, and Focus starts in one tap
+status: done
+owner: claude (builder, at the owner's request); independent review by Codex
+source: owner-direct (2026-12-31, the owner's own message in the chat "My Day quick Focus controls")
+priority: P2
+depends-on: none
+files: household-my-day.js, household-my-day.css, focus-mode.js (`enterFocusMode`), learning-ui.js (`startFocus`), index.html (`stageAccountingChange` options `ready` and `room`, release token), www mirrors, tests/my-day-quick-focus.spec.js
+
+context: the owner could not find Focus, and the card of the running task shows whole minutes only. Focus mode is inside the closed tools, behind "⋯", and hidden while a timer runs.
+goal: "I can start Focus from My Day in one tap, and I can see my running time change every second."
+
+scope (My Day only):
+  1. The running task card shows the time with seconds.
+  2. A Focus button beside Stop starts Focus on the same task.
+  3. When nothing is running: a Focus button beside Start timer and one on the "Do first" task.
+
+acceptance:
+  - [x] works on phone (360 px) and computer; the time changes every second, `8:24`, and `1:02:09` after an hour, from the same start as the minutes today
+  - [x] tracked time is saved exactly once when Focus starts from a running timer, also under one minute; the plan item link (and the learning session) stays
+  - [x] a learning item whose Start already opens Focus has no second button for the same
+  - [x] unchanged: running on another device (no Focus button), Away, break, a Start or Stop that still waits, a full device, a double tap; offline nothing is stopped
+  - [x] no screen reader announcement every second, no redraw of My Day every second
+  - [x] the project's tests pass; an agent that did not build it has reviewed it
+
+constraints: Start still only tracks time. Focus itself stays the same. No server, database rule or live data changes. Hard Rules 4, 7, 9 and 10. Gate `approved`, held for the owner: no merge, release or push to main.
+stop and ask: when tracked time or task links could be lost, or when it needs a bigger change than this.
+
+design brief: the card answers "how long, on what"; Stop stays its one main button, Focus is a plain button beside it. On "Do first" Start stays the main button. Existing `.btn` parts and tokens only. Check 320, 360, 390, 768 and 1280 px, 200% text, a long task name.
+
+test steps:
+  - [x] npm test, lint, www parity
+  - [x] tests/my-day-quick-focus.spec.js and the browser suites that touch the card, Focus and Learning
+review: Codex, independent, 2026-12-31, four rounds. Rounds 1 to 3 CHANGES NEEDED, all mended; round 4 (2e2a1a94, runtime eab26186) APPROVED WITH NITS, no change of the app needed. Round 5 (45c75c4e, one record read per redraw after the red hosted run 52945194482) APPROVED.
+released 2026-12-31 (41e1b153) on the owner's own yes; hosted run 52959568145 green, 16 of 16, before it; 125 of 125 live files match.
 
 ### TASK-149 - The owner's request may come through the Orchestrator chat
 status: done

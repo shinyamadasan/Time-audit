@@ -1280,14 +1280,22 @@ async function enterFocusMode(options = {}) {
   if (accountingRoomRefusable('enter-focus') && !accountingHasRoom(room) && !await accountingMakesRoom('enter-focus', room)) return false;
   const ended = awayActive ? 'Away has ended.' : breakActive ? 'Your break has ended.' : running ? 'Your session was stopped and saved.' : null;
   if (steps === 2) {
+    // TASK-148, `fromCard` (the Focus button on the running card): without a connection, or without room for Focus and its own end, the
+    // session would end and no Focus could follow, so nothing is changed. Both are asked right before the change is kept.
+    // Measured with task names of 10 to 20,000 characters: this end, the start of Focus and its end take 7.4 times this record and 3,000 more.
+    const follows = launch.fromCard ? { room: size => Math.max(room, size * 8), ready: () => {
+      if (!accountingOnline()) showToast('Focus needs a connection to start. Your timer keeps running.');
+      return accountingOnline();
+    } } : {};
     const accepted = await stageAccountingChange('enter-focus', (draft, at) => {
       if (draft.awayActive) draftAwayEnd(draft, at);
       if (draft.breakActive) draftBreakEndEntry(draft, at);
       const start = draft.taskStartTime || draft.blockStartTime;
       if (draft.running && start) {
         const duration = Math.round((at - start) / 60000);
-        if (duration >= 1) {
-          const entry = { id: at, ts: at, tsStart: start, blockIntervalMin: duration, date: toDateKey(new Date(at)),
+        // It also keeps a session under half a minute, the way the one-press Stop from another device does.
+        if (duration >= 1 || launch.fromCard && at > start) {
+          const entry = { id: at, ts: at, tsStart: start, blockIntervalMin: Math.max(1, duration), date: toDateKey(new Date(at)),
             activity: canonicalFocusActivity(draft.currentTask || intention || 'Work block'),
             energy: draft.entries.find(e => !e.missed && !e.break && !e.away)?.energy || 'deep', onPlan: true, retro: false };
           if (draft.currentTaskPlanItemId) entry.planItemId = draft.currentTaskPlanItemId;
@@ -1296,7 +1304,7 @@ async function enterFocusMode(options = {}) {
         }
       }
       draftStoppedTimer(draft, draft.intervalMin);
-    }, { timer: true, extra: { stopped: true, lastTask: null } });
+    }, { timer: true, extra: { stopped: true, lastTask: null }, ...follows });
     if (!accepted) return false;
     _stopHeartbeat();
   }

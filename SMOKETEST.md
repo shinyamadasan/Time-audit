@@ -160,6 +160,18 @@ TASK-127 is in the time release before this one; without it this step fails.
 
 ---
 
+## 12a. Seconds and Focus on My Day (TASK-148)
+
+- [ ] Start a task → the card at the top counts every second
+- [ ] Focus beside Stop → Focus opens on the same task; the time before it is one entry of its own
+- [ ] Nothing running: Focus at the top, and Focus on "Do first", each start Focus in one tap; Start only tracks
+
+## 12aa. Press a task to edit it (TASK-150)
+
+- [ ] Press a task's name on My Day → its form opens right there; Save and Cancel come back to it; the circle and ▶ do only their own thing
+- [ ] The same while a task runs: the running time goes on and the entry is saved once
+- [ ] "+ Add a task for today" shows Regular, Learn, SOP; after a press only that word, "Change" and its picker are left
+
 ## 12b. Learning sessions in My Day and Focus (TASK-095)
 
 - [ ] Add a task, Activity: Learn → it shows ○ Not prepared on the My Day home and in the timeline

@@ -8997,3 +8997,41 @@ answers hosted run 52498832710 on 77250f44, wider shard 3. No app file, token, p
 tests/partner-sharing-text.spec.js, `received()`: the partner can read `public` and `shared` only one by one, and the app wrote both between the two reads. The helper now reads `public` again after `shared` and takes the record only when it is the same. What is compared did not change; all cases of the file use it.
 way back: made again on the new head as rollback/20261229b-small-fixes. The branch without the b belongs to 77250f44 and is not to be used.
 new task: TASK-147, found on the way; 55006e1b does the same.
+
+## My Day: seconds and one-tap Focus (TASK-148) · 2026-12-31 (built by Claude)
+Runtime eab26186 on base c28920a8, token 20261231-my-day-focus. My Day only: `8:24` / `1:02:09` on the running card; Focus beside Stop; idle, Focus beside "Start timer" and on "Do first". Start still only tracks.
+Focus itself, the server, the rules and the record are unchanged. New options of existing functions, used only by the running card: `enterFocusMode({ fromCard })`, `stageAccountingChange(…, { ready, room })`.
+`fromCard`: the connection and the room for Focus and its own end are asked right before the session ends, also after the question about a long timer and after room was made; if either is missing nothing is changed. It also saves a session under half a minute (counted as 1 minute, with its exact times).
+Codex review 1 (ef83fda0): offline during the question, idle Focus while a Stop waits, a ticker behind another day: mended in 67c26d26. Review 2 (16e25e5c): connection lost while room is made, too little room after the question: mended in d89bdbb7. Review 3 (1a9ceb52): a task name of 1,100 characters needs more room than was asked: the room now grows with the record (measured: 7.4 times its size and 3,000 more; asked: 8 times, at least 48,000).
+Known, there before, not changed: a negative Work length typed in Focus setup is refused after the session was saved; a plain Stop still drops a session under half a minute.
+Review 4 (2e2a1a94): approved with one nit. The measured factor of the room is an estimate, not a proven upper limit: with a name of 730 characters, no IndexedDB and "Save nothing" Focus used 1,124 characters of the reserve for its end, and still started and ended.
+The hosted run 52945194482 on e23c6819 was red: while a Start waits, one redraw read the accounting record twice (TASK-115 allows once), because the seconds asked for the start time again. Mended in 45c75c4e: `shownTimer()` gives `startedAt` from the read it already made. Nothing on the screen changes. Review 5 (45c75c4e): approved, no findings that block.
+
+## My Day: press a task to edit it (TASK-150) · 2026-12-31 (built by Claude)
+Runtime 7b3a06d1 on base 41e1b153, token 20270101-press-to-edit. In My priorities the name of an own task is a button that opens its edit form in that row. The add and edit form show Regular, Learn and SOP in one row that closes after a press to one label and the picker it needs. The top Focus button is hidden while "Do first" has one (the owner's yes of 2026-12-31).
+In the row's form the day, time and description are folded under "Day, time and details", so the form fits a phone.
+Nothing changed in the saved data, sync, timer, Focus, rules, functions or server.
+Codex review 1 (29f700c9), six findings, mended in 41ad6abe:
+1. a change from another device while a task or commitment is edited: untouched fields follow it; a field changed in both places is asked about at the first Save, and a second Save keeps what is in the form;
+2. "Move & edit", "Add commitment", "Commitment" and editing a commitment no longer replace a form with typed text, and nothing is moved then;
+3. a half-typed new SOP stays through every redraw, for the same account;
+4. the second tap of a double tap (same spot, within 350 ms of the press that opened the form) is ignored;
+5. after a press on Regular, Learn or SOP, Save and Cancel are scrolled above the bottom bar; keyboard focus too;
+6. a folded "Other tasks" opens again to show the unsaved form; Back, reload and closing the tab let the browser ask first.
+Codex review 2 (41ad6abe), nine points; eight mended in bbcdf504: an activity given on another device is kept, also when its SOP is not here yet; the question about a repeated hour saves what the form says now; deleting a commitment closes only its own form; Escape, a chosen Tomorrow and a half-typed SOP count as unsaved; Save stays above the bar in the tools form; a refused save keeps the chosen Type (only the date goes back, and the message says so).
+The ninth is kept on purpose: a press at the same spot within 350 ms cannot be told from a double tap. Any other press in between ends that guard.
+Hosted run 53087344596 on 07294b4b was red: the room for the bottom bar (point 7) also worked on a PC, where the menu is at the side; a press on a field scrolled the page and Save moved away from the pointer. Mended in 4fcc3a23: only below 1200 px.
+Codex review 3 (bbcdf504), mended in c870a41a: a new SOP is chosen only in the form in which "Add an SOP" was pressed, never in another task's form; an End without a Start is refused but stays in its field (the released version empties it).
+Codex review 4 (326be7fb), mended in 3a16c396: with a day chosen in the form, a redraw moved an overnight task one day further, unseen (the "next day" of its old plan was added again); an SOP picked by hand is not replaced by a draft that is saved later.
+Codex review 5 (58bf76b1), mended in 1d474b7c: the day that the edit form shows is the day that Save stores. The form remembers a date typed by hand, a press on Today or Tomorrow, and the saved date it opened with, and no longer guesses from equal dates. Before, Tomorrow and then the first date by hand still moved the task, and another date by hand asked about a change on another device that never was. Two faults of the released version went with it: an overnight task for which Today was pressed went back to the next day at a redraw, and with a My Day that starts at 18:00 Tomorrow showed another date than Save stored.
+Codex review 6 (b479558a), mended in 680a6d1b: Start emptied or changed here while another device moves the task to another day is asked about at Save (the released version overwrites it unseen); Today pressed after such a move still counts as unsaved after a redraw.
+Codex review 7 (afd47da2) found nothing new against the released version, and one old fault, mended in 42488895: when another device's clock is ahead and its change has just arrived, an edit saved here lost to it unseen. The edit form now stamps its change later than the version it changes, as the recovery actions and the learning screen already did.
+Codex review 8 (0d98da71), mended in 7b3a06d1: that later stamp is only for an edit on the same day. A move to another day wins by its own number; stamped in the future it made a later Mark done lose and a timely plan count as late.
+Left as it is, also in the released version: Mark done within the seconds or minutes that another device's clock is ahead of this one can lose to that device's last change of the task.
+Left as it is, also in the released version: on the night of a daylight-saving change, a time that is missing or double on the plan's own date is refused for its next day too (with a message, nothing is stored).
+Left as it is, also in the released version: when the SOP of a task is not on this device yet, choosing Learn can store both links.
+tests/my-day-quick-focus.spec.js, the "past four hours" cases: the app's own four-hour question opened over the card, or its check-in held up a press, at a random moment; both are kept out of these cases. No app change.
+tests/planning-continuity.spec.js, "a refused explicit future-date Edit ...": expects the chosen Type to stay.
+
+## TASK-152 - 2027-01-01 - two library updates and an input limit in the connector, prepared only (built by Claude)
+Worker: `@modelcontextprotocol/server` 2.3.0, `zod` 4.6.6 (with `@modelcontextprotocol/core` 2.3.0), at most 4,096 input elements in one tool call (DECISIONS #97). No app file, rule, Function or live data changed; nothing deployed.

@@ -2,7 +2,7 @@
   showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, shownTimer, waitingStartWords,
   currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared, partnerPlanUpdateShared,
   partnerSharedReadState, _partnerSharedListener, settings, getDateInTZ,
-  runningPlanItemId, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
+  runningPlanItemId, longTimerShownStart, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
 // Household execution home: one presentation over existing authorities:
 //   • My daily tasks  — ChronaSense PlanAuthority + the existing Start / Stop / Mark done handlers.
 //   • Partner's tasks — the partner's own `/shared` projection (reciprocal-partner rules), full list
@@ -36,6 +36,7 @@
     for (let el = destination; el; el = el.parentElement) if (el.tagName === 'DETAILS') el.open = true;
     destination?.scrollIntoView({block:'start'});
   }
+  const editHost = node('div');
   function mount() {
     const today = byId('view-today'), overview = byId('command-overview');
     if (!today || !overview) return false;
@@ -44,7 +45,8 @@
     const header = node('div',null,'household-planning'); header.id = 'household-planning';
     const status = node('span'); status.id = 'household-planning-status';
     header.append(status, action('Plan Tomorrow', () => openPlanTomorrow()),
-      action('Start timer', () => { details('up-next'); globalThis.chooseTodayWork(); }, 'ghost'));
+      action('Start timer', () => { details('up-next'); globalThis.chooseTodayWork(); }, 'ghost'),
+      action('Focus', () => globalThis.focusTodayAction(), 'ghost')); // the same as "Focus mode" in the tools
     root.append(header);
     const timer = node('section',null,'household-timer'); timer.id = 'household-timer';
     timer.setAttribute('aria-label','Active tracking'); timer.hidden = true; root.append(timer);
@@ -65,7 +67,8 @@
         const add = node('div',null,'household-add'); add.id = 'household-add'; add.hidden = true;
         const button = action('+ Add a task for today', () => globalThis.PlanningContinuityUI?.addForToday(), 'ghost'); button.id = 'household-add-button';
         const form = node('div'); form.id = 'household-add-form';
-        add.append(button,form); card.append(add);
+        editHost.id = 'household-edit-form'; editHost.setAttribute('aria-live','off'); // it moves into the row of the task being edited
+        add.append(button,form,editHost); card.append(add);
         // Filled by planning-continuity-ui.js from the same list as Unfinished.
         const yesterday = node('section',null,'command-tile household-card'); yesterday.id = 'household-yesterday'; yesterday.hidden = true;
         yesterday.setAttribute('aria-labelledby','household-yesterday-title');
@@ -129,6 +132,34 @@
     input.disabled = !account;
     form.querySelector('button').disabled = !account;
   }
+  // TASK-148: the running time with seconds. Only this text changes between two redraws. Four looks a second, so no second is skipped.
+  let runningSince = null, runningTicker = null;
+  function clockText(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000)), hours = Math.floor(total / 3600), minutes = Math.floor(total / 60) % 60;
+    const two = number => String(number).padStart(2,'0');
+    return `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(total % 60)}`;
+  }
+  function tickRunning() {
+    const el = byId('household-timer-elapsed'), text = clockText(Date.now() - runningSince);
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+  function showRunningSince(start) {
+    runningSince = start;
+    if (start == null) { clearInterval(runningTicker); runningTicker = null; return; }
+    tickRunning();
+    runningTicker ||= setInterval(tickRunning, 250);
+  }
+  /** Focus on the task that runs: enterFocusMode() ends and saves the session, then starts Focus with the same plan item. */
+  let focusPressed = false;
+  async function focusOnRunning() {
+    const {running, waits, stopHeld, task, planItemId} = shownTimer();
+    if (focusPressed || !running || waits || stopHeld) return;
+    focusPressed = true;
+    try {
+      await (planItemId && globalThis.LearningUI?.startFocus(planItemId, {fromCard: true})
+        || globalThis.enterFocusMode({task: task || 'Work block', planItemId, autoStart: true, fromCard: true}));
+    } catch (err) { showToast(err.message); } finally { focusPressed = false; refresh(); }
+  }
   function planningAndTimer() {
     const status = byId('household-planning-status');
     let prepared = null, streak = null, target = null;
@@ -147,8 +178,9 @@
     const timer = shownTimer(), waiting = timer.waits && timer.running; // a Start that waits here; after a waiting Stop nothing runs
     const active = owner() && (remote || timer.running || focusModeOn || ['away','break'].includes(shell));
     bar.hidden = !active || !isViewingToday();
-    const idle = byId('household-planning').querySelector('button:last-child'); idle.hidden = !!active;
-    if (!active) { bar.replaceChildren(); delete bar.dataset.renderKey; return; }
+    for (const idle of [...byId('household-planning').querySelectorAll('button')].slice(1)) idle.hidden = !!active; // Start timer and Focus
+    byId('household-planning').lastElementChild.disabled = timer.waits; // a Stop that still waits: Focus could not start yet
+    if (!active) { showRunningSince(null); bar.replaceChildren(); delete bar.dataset.renderKey; return; }
     const guided = todayGuidedAction();
     const mode = remote ? 'remote' : focusModeOn ? 'focus' : shell === 'away' ? 'away' : shell === 'break' ? 'break' : 'work';
     const title = mode === 'remote' ? remote.task : mode === 'focus' ? guided.sub
@@ -160,7 +192,8 @@
       : timer.stopHeld ? 'Stop not saved yet · keep this page open' : waiting ? waitingStartWords() : byId('today-action-sub')?.textContent || 'Tracking now';
     // TASK-065 T3 (review must-fix 7): a non-Focus session running on another device can be stopped from this card.
     const remoteStop = !!remote && !!guided?.remoteStop;
-    if (changed(bar,[owner(),title,state,!!remote,remoteStop])) {
+    const focusWaits = waiting || timer.stopHeld; // Focus can follow only a confirmed session
+    if (changed(bar,[owner(),title,state,!!remote,remoteStop,mode,focusWaits])) {
       const account = owner();
       const guard = fn => () => { if (owner() === account && isViewingToday()) return fn(); refresh(); };
       const text = node('div',null,'household-timer-copy');
@@ -181,12 +214,15 @@
           bar.append(stop);
         }
       }
-      else if (mode === 'work') bar.append(action('Stop', guard(async () => {
-        const focused = bar.contains(document.activeElement);
-        try { await stopAndLog(); } catch (err) { showToast(err.message); }
-        refresh();
-        if (focused) byId('household-next').querySelector('button')?.focus({preventScroll:true});
-      }), 'primary'));
+      else if (mode === 'work') {
+        bar.append(action('Stop', guard(async () => {
+          const focused = bar.contains(document.activeElement);
+          try { await stopAndLog(); } catch (err) { showToast(err.message); }
+          refresh();
+          if (focused) byId('household-next').querySelector('button:not(.household-task-open)')?.focus({preventScroll:true});
+        }), 'primary'));
+        const focus = action('Focus', guard(focusOnRunning)); focus.disabled = !!focusWaits; bar.append(focus);
+      }
       else if (mode === 'away') bar.append(action('Back to work',guard(() => globalThis.toggleAway()),'primary'));
       else if (mode === 'break') bar.append(action('End break',guard(() => globalThis.endBreak()),'primary'));
       else if (mode === 'focus') bar.append(action('Open focus',guard(() => globalThis.enterFocusMode()),'primary'));
@@ -195,7 +231,9 @@
     const elapsed = mode === 'remote' ? '' : mode === 'away' ? byId('hero-away-elapsed')?.textContent
       : mode === 'focus' ? `Remaining ${byId('focus-countdown')?.textContent || '—'}`
       : mode === 'break' ? `Remaining ${byId('break-countdown-text')?.textContent || '—'}` : byId('hero-elapsed')?.textContent;
-    byId('household-timer-elapsed').textContent = elapsed || '';
+    const since = mode !== 'work' ? null : timer.waits ? timer.startedAt : longTimerShownStart();
+    showRunningSince(Number.isFinite(since) ? since : null);
+    if (runningSince == null) byId('household-timer-elapsed').textContent = elapsed || '';
   }
   function remember() {
     const body = byId('household-remember'), M = globalThis.CommitmentsModel, repo = globalThis.CommitmentsRepository;
@@ -243,7 +281,7 @@
     const {body, key, row} = pendingFocus; pendingFocus = null;
     const controls = [...body.querySelectorAll('button,input,select,textarea,a[href]')];
     const sameRow = row && [...body.querySelectorAll('li[data-item-id]')].find(li => li.dataset.itemId === row);
-    const match = controls.find(el => focusKey(el) === key) || sameRow?.querySelector('button') || controls[0];
+    const match = controls.find(el => focusKey(el) === key) || sameRow?.querySelector('button') || controls.find(el => !el.matches('.household-task-open')) || controls[0];
     match?.focus({preventScroll: true});
   }
   const note = (body, message) => body.append(node('p', message, 'household-note'));
@@ -254,10 +292,21 @@
     el.append(node('span', glyph, 'household-glyph')); el.firstChild.setAttribute('aria-hidden','true');
     el.addEventListener('click', handler); return el;
   }
-  function taskRow(title, meta, done) {
+  /** TASK-150: the name and the line under it. With `edit` they are one button that opens the edit form at this task. */
+  function taskCopy(title, meta, look, edit) {
+    const el = node(edit ? 'button' : 'div', null, edit ? 'household-task-open' : 'household-task-copy'), line = node('span', meta, `${look}-meta`);
+    el.append(node('span', title, `${look}-title`), line);
+    if (edit) {
+      el.type = 'button'; el.dataset.edit = edit.id; line.id = `${look}-meta-${edit.id}`;
+      el.setAttribute('aria-label', `Edit: ${title}`); el.setAttribute('aria-describedby', line.id); el.setAttribute('aria-expanded','false');
+      el.addEventListener('click', edit.open);
+    }
+    return el;
+  }
+  function taskRow(title, meta, done, edit) {
     const item = node('li', null, `household-task${done ? ' is-done' : ''}`);
     const text = node('div', null, 'household-task-text');
-    text.append(node('div',title,'household-item-title'), node('div',meta,'household-item-meta'));
+    text.append(taskCopy(title, meta, 'household-item', edit));
     item.append(text); return item;
   }
   // "Updated … ago" text ticks every minute without rebuilding (and re-announcing) the live list.
@@ -287,7 +336,31 @@
     try { const next = getNextPlanItem(target); if (next && open(next.id)) return open(next.id); } catch { /* fall through */ }
     return items.find(item => !item.done) || null;
   }
+  const openers = () => [...byId('household-mine').querySelectorAll('.household-task-open')].filter(el => !el.closest('[hidden]'));
+  /** Keeps the open edit form in the row of its task while the rows are redrawn, with the keyboard where it was. */
   function ownTasks() {
+    const field = editHost.contains(document.activeElement) ? document.activeElement : null;
+    drawTasks();
+    const id = globalThis.PlanningContinuityUI?.editedInRow?.() || null, rows = openers(), row = id && rows.find(el => el.dataset.edit === id);
+    for (const el of rows) el.setAttribute('aria-expanded', String(el === row));
+    // No row any more (moved or deleted elsewhere): the form stays in the card, so what was typed is not lost.
+    const place = row?.closest('li, #household-next') || byId('household-add');
+    if (editHost.parentElement !== place || !editHost.isConnected) {
+      const fold = row?.closest('details'); if (fold) fold.open = true;
+      place.append(editHost);
+    }
+    if (field && document.activeElement !== field && field.isConnected) { pendingFocus = null; field.focus({preventScroll:true}); }
+    // "Do first" has its own Focus button for the same task: one is enough.
+    const hero = byId('household-next');
+    if (!hero.hidden && hero.querySelector('[aria-label^="Focus: "]')) byId('household-planning').lastElementChild.hidden = true;
+  }
+  function focusTask(itemId) {
+    refresh();
+    const row = openers().find(el => el.dataset.edit === itemId);
+    row?.focus({preventScroll:true}); row?.scrollIntoView({block:'nearest', behavior:'instant'});
+    return !!row;
+  }
+  function drawTasks() {
     const body = byId('household-mine-body'), hero = byId('household-next');
     const idle = (key, message, heroMessage) => {
       if (changed(body,key)) note(body,message);
@@ -332,15 +405,17 @@
     }
     // TASK-095: a learning item says whether its session is ready, and its Start opens that session in Focus.
     const learning = item => (item && globalThis.LearningUI?.startLabel(item)) || null;
-    const start = item => () => invoke(item, () => globalThis.DailyCommandCenter.startTask(target.id,item.id,account,!!learning(item)));
+    const start = (item, focus = !!learning(item)) => () => invoke(item, () => globalThis.DailyCommandCenter.startTask(target.id,item.id,account,focus));
     const stop = item => () => invoke(item, () => stopAndLog()); // the hero's own Stop path
+    const editable = isTimelineTargetEditable(target);
+    const edit = item => editable && {id: item.id, open: () => { if (current(item)) globalThis.PlanningContinuityUI?.editInRow(target.id,item.id); else refresh(); }};
     const toggle = item => () => invoke(item, () => toggleTimelinePlanDone(target.id,item.id));
     const status = (item, index) => item.done ? 'Done'
       : item.id === timerItem ? (elsewhere ? 'Tracking on another device' : shownTimer().stopHeld ? 'Stop not saved yet' : 'Tracking now')
       : item.id === focusItem ? 'In focus session' : labels[index];
 
     // Up Next hero.
-    if (changed(hero,[owner(),target.id,next,next && status(next, items.indexOf(next)),timerItem,focusItem,elsewhere && [remote.ownerName, remote.task],left,active,routineAction && guided,learning(next) && [learning(next),globalThis.LearningUI.badgeHtml({itemId:next.id,dayId:target.id},false)]])) {
+    if (changed(hero,[owner(),target.id,editable,next,next && status(next, items.indexOf(next)),timerItem,focusItem,elsewhere && [remote.ownerName, remote.task],shownTimer().waits,left,active,routineAction && guided,learning(next) && [learning(next),globalThis.LearningUI.badgeHtml({itemId:next.id,dayId:target.id},false)]])) {
       hero.hidden = active;
       if (elsewhere) {
         hero.classList.remove('is-tracking');
@@ -360,12 +435,13 @@
         const tracking = next.id === timerItem;
         hero.classList.toggle('is-tracking', tracking);
         hero.append(node('p', tracking ? shownTimer().stopHeld ? 'Stop not saved yet' : 'Tracking now' : next.id === focusItem ? 'In focus session' : 'Do first', 'household-next-label'),
-          node('div', next.task, 'household-next-title'),
-          node('div', `${next.when || 'Anytime'} · ${status(next, items.indexOf(next))} · ${left} ${left === 1 ? 'task' : 'tasks'} left in full plan`, 'household-next-meta'));
+          taskCopy(next.task, `${next.when || 'Anytime'} · ${status(next, items.indexOf(next))} · ${left} ${left === 1 ? 'task' : 'tasks'} left in full plan`, 'household-next', edit(next)));
         if (learning(next)) hero.insertAdjacentHTML('beforeend', globalThis.LearningUI.badgeHtml({itemId:next.id,dayId:target.id},false));
         const row = node('div',null,'household-next-actions');
         if (tracking) { const b = action('■ Stop', stop(next), 'primary'); b.setAttribute('aria-label', `Stop: ${next.task}`); row.append(b); }
         else if (next.id !== focusItem) { const label = learning(next) || 'Start', b = action(`▶ ${label}`, start(next), 'primary'); b.setAttribute('aria-label', `${label}: ${next.task}`); row.append(b); }
+        // A learning item's own Start opens Focus already.
+        if (!tracking && next.id !== focusItem && !learning(next)) { const f = action('Focus', start(next, true)); f.setAttribute('aria-label', `Focus: ${next.task}`); f.disabled = shownTimer().waits; row.append(f); }
         const d = action('✓ Done', toggle(next)); d.setAttribute('aria-label', `Mark done: ${next.task}`); row.append(d);
         hero.append(row);
       }
@@ -373,7 +449,7 @@
 
     // Full list: compact rows.
     const restOpen = byId('household-rest')?.dataset.day === target.id && byId('household-rest')?.dataset.owner === owner() && byId('household-rest').open;
-    if (!changed(body,[owner(),target.id,items,labels,timerItem,!!shownTimer().stopHeld,focusItem,elsewhere,next?.id,active,routineAction,items.map(item => learning(item) && [learning(item),globalThis.LearningUI.chipHtml(item)])])) return;
+    if (!changed(body,[owner(),target.id,editable,items,labels,timerItem,!!shownTimer().stopHeld,focusItem,elsewhere,next?.id,active,routineAction,items.map(item => learning(item) && [learning(item),globalThis.LearningUI.chipHtml(item)])])) return;
     if (!items.length) { if (active || routineAction || elsewhere) note(body,'Nothing planned for today yet.'); return; }
     const list = node('ul',null,'household-list household-tasks'); body.append(list);
     const rest = node('details',null,'household-rest'); rest.id = 'household-rest';
@@ -383,7 +459,7 @@
     const priorities = new Set(items.filter(item => planItemKindOf(item) === 'priority').slice(0,3).map(item => item.id));
     for (const [index,item] of items.entries()) {
       if (!active && !routineAction && item.id === next?.id) continue;
-      const row = taskRow(item.task, `${item.when || 'Anytime'} · ${status(item, index)}`, item.done);
+      const row = taskRow(item.task, `${item.when || 'Anytime'} · ${status(item, index)}`, item.done, edit(item));
       row.dataset.itemId = item.id;
       if (learning(item)) row.querySelector('.household-task-text').insertAdjacentHTML('beforeend', globalThis.LearningUI.chipHtml(item));
       if (item.id === timerItem && !elsewhere) row.classList.add('is-active');
@@ -608,13 +684,13 @@
       : document.documentElement.dataset.signinState === 'restoring'); // that word stays after a sign-in, so it counts only while there is no account
     const yesterday = byId('household-yesterday'); // another account's tasks never wait here for the next redraw of the card
     if (yesterday.childElementCount && yesterday.dataset.pcOwner !== (owner() || '')) { yesterday.replaceChildren(); yesterday.hidden = true; }
-    if (root.hidden) { partnerTasks(); planningNumbers(); return; } // TASK-105: a withdrawn or signed-out partner's text never waits in the hidden card
+    if (root.hidden) { showRunningSince(null); partnerTasks(); planningNumbers(); return; } // TASK-105: a withdrawn or signed-out partner's text never waits in the hidden card
     captureAccount(); planningAndTimer(); ownTasks(); partnerTasks(); planningNumbers(); remember(); food();
     const nudge = byId('partner-card')?.querySelector('[onclick="sendNudge()"]');
     if (nudge) { nudge.textContent = 'Nudge · live encouragement'; nudge.title = 'Short-lived in-app encouragement, not a task reminder or reliable offline delivery.'; }
     restoreFocus();
   }
-  globalThis.HouseholdMyDay = Object.freeze({refresh, openTools: details});
+  globalThis.HouseholdMyDay = Object.freeze({refresh, openTools: details, focusTask});
   foodSource?.subscribe(refresh);
   refresh();
   // Account rebinds refresh this view independently before other panels; normal renders refresh it too.

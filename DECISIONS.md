@@ -2899,3 +2899,15 @@ The account on that page is stored with the consent on the server; if Cloudflare
 A page made by this Worker is refused by an older one, which does not make that comparison, so a page left open during a rollback is harmless too.
 The page always says that the app stays connected for up to 14 days, because a refresh token is issued with or without `offline_access`.
 Replaces the step-up rule of #67 for this one permission.
+
+## 97. A limit on the number of input elements of a connector call (TASK-152, January 1, 2027)
+
+**Context.** Two public notices: one request with very many list entries or keys could use up the server's memory while it is validated
+(GHSA-46jr-4wx8-v453, `@modelcontextprotocol/server` up to 2.2.0; GHSA-mrhx-c7xc-m3w5, `zod` up to 4.6.5). Every caller is signed in and a request is at
+most 8 KiB, 60 KiB for the learning and review writes, so the risk was limited; the learning release opens the larger size. Updating the library alone changes nothing: its limit is off by default.
+
+**Decision (the owner's yes, January 1, 2027).** `@modelcontextprotocol/server` 2.3.0, `zod` 4.6.6 and `MAX_TOOL_INPUT_ELEMENTS = 4096` for every tool and variant, counted before validation.
+The largest call the contract allows is a plan change with 300 steps, each in another existing lesson of another existing phase: 2,405 elements. The widest session and review are smaller. Whoever raises
+`LEARNING_LIMITS.newNodes` or a review limit checks this number too; tests/learning.test.js of the Worker sends these largest calls.
+
+**Not changed:** the size limits, the tools, the permissions, the Function. 2.3.0 and not a later version: the smallest step that has the limit.

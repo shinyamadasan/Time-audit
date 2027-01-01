@@ -201,6 +201,7 @@ const focusAsksItself = () => typeof activeFocusLearningPlan !== 'undefined' && 
 const itemBeingTimed = () => { const now = globalThis.shownTimer?.(); return focusRun()?.itemId ?? (now?.running ? now.planItemId : null); };
 const loggedEntries = () => (typeof entries === 'undefined' ? [] : entries);
 /** The place in a session that is not on this device (yet): one per account, on this device only. */
+const ACTIVITY_NAMES = { task: 'Regular', learn: 'Learn', sop: 'SOP' };
 const POSITION_KEY = 'ta3-learning-position';
 const devicePosition = {
   get() { try { return JSON.parse(localStorage.getItem(accountLocalKey(POSITION_KEY))); } catch { return null; } },
@@ -346,11 +347,53 @@ export function createLearningUi({
     let learn = [];
     try { learn = learnChoices({ sessions: sessions.listSessions(), plans: readPlans(), now: now(), usedBy }); } catch { /* unreadable store: no sessions to offer */ }
     const sop = (sops()?.list?.() || []).map(({ id, title }) => ({ value: id, label: title }));
-    return `<label>Activity <select name="activity"><option value="task">Regular task</option>`
-      + `<option value="learn"${learn.length ? '' : ' disabled'}>Learn${learn.length ? '' : ' (add a Learning Plan first)'}</option>`
-      + `<option value="sop"${sop.length ? '' : ' disabled'}>Follow an SOP${sop.length ? '' : ' (add an SOP first)'}</option></select></label>`
-      + `<label data-activity-for="learn" hidden>Session <select name="learningSession">${options(learn)}</select></label>`
-      + `<label data-activity-for="sop" hidden>SOP <select name="activitySop">${options(sop)}</select></label>`;
+    let plans = [];
+    try { plans = readPlans(); } catch { /* as above */ }
+    const pick = (value, pressed = false) => `<button type="button" class="btn sm ghost" name="pick-${value}" data-activity-pick="${value}" aria-pressed="${pressed}">${ACTIVITY_NAMES[value]}</button>`;
+    const none = (kind, text, button) => `<div class="activity-none" data-activity-for="${kind}" hidden><p class="pc-muted">${text}</p><button type="button" class="btn sm ghost" name="add-${kind}" data-activity-add="${kind}">${button}</button></div>`;
+    // The value is '' until something is pressed: then the row closes to one label (showActivity), and only its one picker follows.
+    return `<fieldset class="activity-choice"><legend class="sr-only">Activity</legend><input type="hidden" name="activity" value="">`
+      + `<div class="activity-row">${pick('task', true)}${pick('learn')}${pick('sop')}</div>`
+      + '<div class="activity-picked" hidden><span class="activity-name"></span><button type="button" class="btn sm ghost" name="activity-change" data-activity-change>Change</button></div>'
+      + (learn.length ? `<label data-activity-for="learn" hidden>Session <select name="learningSession">${options(learn)}</select></label>`
+        : none('learn', plans.length ? 'No Learning Plan has a step left.' : 'No Learning Plan yet.', plans.length ? 'Open Learning Plans' : 'Add a Learning Plan'))
+      + (sop.length ? `<label data-activity-for="sop" hidden>SOP <select name="activitySop">${options(sop)}</select></label>` : none('sop', 'No SOP yet.', 'Add an SOP'))
+      + '</fieldset>';
+  }
+  /** Draws the choice from the form's own value: the open row, or one label with the one picker it needs. */
+  function showActivity(form, open = !form.elements.activity.value) {
+    const value = form.elements.activity.value || 'task', choice = form.querySelector('.activity-choice');
+    choice.querySelector('.activity-row').hidden = !open;
+    choice.querySelector('.activity-picked').hidden = open;
+    choice.querySelector('.activity-name').textContent = ACTIVITY_NAMES[value];
+    choice.querySelector('[data-activity-change]').setAttribute('aria-label', `Change activity, now ${ACTIVITY_NAMES[value]}`);
+    for (const button of choice.querySelectorAll('[data-activity-pick]')) button.setAttribute('aria-pressed', String(button.dataset.activityPick === value));
+    for (const part of choice.querySelectorAll('[data-activity-for]')) part.hidden = open || part.dataset.activityFor !== value;
+  }
+  let awaitsSop = null; // the open form in which "Add an SOP" was pressed: the new one is chosen there, and in no other form, as soon as it is saved
+  function onActivity(target) {
+    const pick = target.closest('[data-activity-pick]'), change = target.closest('[data-activity-change]'), add = target.closest('[data-activity-add]');
+    const form = (pick || change || add)?.form;
+    if (!form) return false;
+    /** The choice changes the height of the form: Save and Cancel stay above the bar at the bottom, and so does the control in use. */
+    const use = control => { control?.focus({ preventScroll: true }); for (const el of [form.querySelector('.pc-form-actions'), control]) el?.scrollIntoView({ block: 'nearest', behavior: 'instant' }); };
+    if (pick) {
+      form.elements.activity.value = pick.dataset.activityPick; showActivity(form);
+      use(form.querySelector('[data-activity-for]:not([hidden]) :is(select,button)') || form.querySelector('[data-activity-change]'));
+    } else if (change) {
+      showActivity(form, true); use(form.querySelector('[aria-pressed="true"][data-activity-pick]'));
+    } else if (add.dataset.activityAdd === 'learn') globalThis.showView('learning');
+    else { awaitsSop = globalThis.PlanningContinuityUI?.openForm() || null; globalThis.HouseholdMyDay?.openTools('sop-execution'); sops()?.startNew?.(); }
+    return true;
+  }
+  /** An SOP was saved (sop-ui.js). An open task form offers it at once; when the form asked for it, it is chosen there. */
+  function sopAdded(id) {
+    globalThis.PlanningContinuityUI?.refresh();
+    const form = document.getElementById('pc-task-form'), select = form?.elements.activitySop;
+    if (awaitsSop && awaitsSop === globalThis.PlanningContinuityUI?.openForm() && select && form.elements.activity.value === 'sop') {
+      select.value = id; select.focus({ preventScroll: true }); form.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
+    awaitsSop = null;
   }
   /** Reads the chooser. `fields` go on the plan item. A session is saved first, because an item must never name one that
    *  does not exist; undo() takes that back when the item itself is refused, done() finishes the link after it is saved. */
@@ -360,10 +403,12 @@ export function createLearningUi({
     if ((activity !== 'learn' && activity !== 'sop') || (item && activitySet(item))) return link;
     if (activity === 'sop') {
       const sopId = String(data.get('activitySop') || '');
+      if (!sopId) throw new Error('Add an SOP first, or change the activity to Regular.');
       if (!sops()?.list().some(sop => sop.id === sopId)) throw new Error('That SOP no longer exists. Choose another one.');
       return { fields: { activity, sopId }, undo() {}, done() { if (!sops().link(itemId, sopId)) toast('The task was saved, but its SOP could not be linked. Edit the task to try again.'); } };
     }
     const [kind, ...rest] = String(data.get('learningSession') || '').split(':'), id = rest.join(':');
+    if (!kind) throw new Error('Add a Learning Plan first, or change the activity to Regular.');
     const planItemRef = { store: target.store, targetId: target.id, itemId };
     if (kind === 'session') {
       const before = sessions.getSession(id);
@@ -428,13 +473,13 @@ export function createLearningUi({
     lent = null;
   }
   /** Starts the ordinary Focus for a learning item, as long as the rest of its session. Returns null for any other item. */
-  function startFocus(itemOrId) {
+  function startFocus(itemOrId, options = {}) {
     const item = typeof itemOrId === 'string' ? find(itemOrId)?.item : itemOrId;
     if (!isLearn(item)) return null;
     globalThis.settleRestoredWork?.(); // the owner's own value, if a reload took it out of the field
     const { view } = viewOf(item), field = document.getElementById('pomo-work-min');
     if (field) lent = { field, own: lent?.own ?? field.value, given: view.minutesLeft };
-    return Promise.resolve(globalThis.enterFocusMode({ task: item.task, planItemId: item.id, autoStart: true, workMinutes: view.minutesLeft || undefined }))
+    return Promise.resolve(globalThis.enterFocusMode({ ...options, task: item.task, planItemId: item.id, autoStart: true, workMinutes: view.minutesLeft || undefined }))
       .finally(returnWorkLength);
   }
 
@@ -509,6 +554,7 @@ export function createLearningUi({
 
   function onClick(event) {
     const target = event.target instanceof Element ? event.target : null;
+    if (target && onActivity(target)) return;
     const unlinkButton = target?.closest('[data-learning-unlink]');
     if (unlinkButton) { event.preventDefault(); unlink(unlinkButton.dataset.learningDay, unlinkButton.dataset.learningUnlink); return; }
     const finishButton = target?.closest('[data-learning-finish]');
@@ -517,13 +563,13 @@ export function createLearningUi({
     if (phaseButton) goTo(phaseButton.dataset.learningPhase);
   }
   function onChange(event) {
-    const select = event.target;
-    if (!(select instanceof Element) || !select.matches('#pc-task-form [name="activity"]')) return;
-    select.form.querySelectorAll('[data-activity-for]').forEach(label => { label.hidden = label.dataset.activityFor !== select.value; });
+    if (event.target.name === 'activitySop') awaitsSop = null; // picked by hand: a draft that is saved later does not replace it
+    const field = event.target; // sent by planning-continuity-ui.js after a redraw put the typed values back
+    if (field instanceof Element && field.matches('#pc-task-form [name="activity"]')) showActivity(field.form);
   }
 
   return {
-    finish, formHtml, takeActivity, chipHtml, badgeHtml, startLabel, startFocus, renderFocusPanel, clearSop,
+    finish, formHtml, takeActivity, sopAdded, chipHtml, badgeHtml, startLabel, startFocus, renderFocusPanel, clearSop,
     /** What a run of this task that began here at `startedAt` was: 'learning', 'ordinary', or null when that cannot be known. From what this
      *  device has stored, so also before the plan of the day is known. A task that was changed, moved or deleted since then may have been
      *  a learning one, and so may one that a session still names. */
