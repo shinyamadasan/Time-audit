@@ -295,6 +295,19 @@ for (const boundaryTime of ['04:00', '18:00']) {
   }
 }
 
+// TASK-150: My Day runs from 18:00 to 18:00 here, so 20:00 in tomorrow's My Day is on today's date: the form says so before Save.
+test('18:00 My Day: Tomorrow for a task with a time shows the date that Save stores', async ({ page }) => {
+  await openApp(page, { boundaryStore: boundaryStoreFor('18:00') });
+  const id = await page.evaluate(() => { const target = window.PlanAuthority.current(), item = { ...window.createPlanItem('Evening task', '20:00', 'task') }; window.PlanAuthority.addItem({ destination: target, item }); window.refreshAuthoritativePlanSurfaces(); window.PlanningContinuityUI.editTask(target.id, item.id); return item.id; });
+  const form = page.locator('#pc-task-form'), date = form.locator('[name=date]');
+  const before = await date.inputValue(); await form.getByRole('button', { name: 'Tomorrow' }).evaluate(el => el.click());
+  const shown = await date.inputValue(); expect(shown > before).toBe(true);
+  await page.evaluate(() => window.PlanningContinuityUI.refresh()); await expect(date).toHaveValue(shown);
+  await form.getByRole('button', { name: 'Save', exact: true }).evaluate(el => el.click()); await expect(form).toBeHidden();
+  const instant = await page.evaluate(id => { const day = window.PlanAuthority.next(window.PlanAuthority.current()), item = window.PlanAuthority.items(day).find(item => item.id === id); return window.PlanAuthority.itemStartInstant(day, item.when); }, id);
+  expect(instant).toBe(Date.parse(`${shown}T20:00:00+08:00`));
+});
+
 test('a truncated 18:00 to 20:00 My Day supports add, edit, valid time, refusal, and clear-time flows', async ({ page }) => {
   await openApp(page, { boundaryStore: TRUNCATED_BOUNDARY_STORE });
   await expect(continuity(page)).not.toContainText('Planning surfaces are unavailable');

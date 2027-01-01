@@ -671,29 +671,58 @@ test('editor Save stays under the pointer during an end-only edit', async ({ pag
   await expect(row).toContainText('11:00 PM–3:00 AM');
 });
 
-// TASK-150: a redraw (a sync, a new SOP) must not add the "next day" of the old plan to a day chosen in the form.
-for (const order of ['Start, then Tomorrow', 'Tomorrow, then Start', 'Tomorrow, then Today']) test(`an overnight task: ${order}, a redraw and Save keep Monday`, async ({ page }) => {
+// TASK-150: the day that the edit form shows is the day that Save stores, in any order, also after a redraw (a sync, a new SOP).
+const TUE = '2026-09-29';
+const EDITS = [
+  // [what is done, the saved task, the steps, the day's plan and "next day" afterwards]
+  ['an overnight task: Start, then Tomorrow', { when: '01:00', whenDayOffset: 1, durationMinutes: 60 }, [['time', '01:30'], ['press', 'Tomorrow', MON]], MON, 0],
+  ['an overnight task: Tomorrow, then Start', { when: '01:00', whenDayOffset: 1, durationMinutes: 60 }, [['press', 'Tomorrow', MON], ['time', '01:30']], MON, 0],
+  ['an overnight task: only Start', { when: '01:00', whenDayOffset: 1, durationMinutes: 60 }, [['time', '01:30']], SUN, 1],
+  ['an overnight task: Today', { when: '01:00', whenDayOffset: 1, durationMinutes: 60 }, [['press', 'Today', SUN]], SUN, 0],
+  ['an overnight task: Tomorrow, Today, then Start', { when: '01:00', whenDayOffset: 1 }, [['press', 'Tomorrow', MON], ['press', 'Today', SUN], ['time', '01:30']], SUN, 0],
+  ['a task at 10:00: Tomorrow, then the first date by hand', { when: '10:00' }, [['press', 'Tomorrow', MON], ['date', SUN]], SUN, 0],
+  ['a task without a time: Tomorrow, then the first date by hand', { when: '' }, [['press', 'Tomorrow', MON], ['date', SUN]], SUN, 0],
+  ['a task at 10:00: Tomorrow, then Tuesday by hand', { when: '10:00' }, [['press', 'Tomorrow', MON], ['date', TUE]], TUE, 0],
+  ['a task at 10:00: Tuesday by hand, then Today', { when: '10:00' }, [['date', TUE], ['press', 'Today', SUN]], SUN, 0],
+];
+for (const [what, saved, steps, own, offset] of EDITS) for (const synced of [false, true]) test(`${what}${synced ? ', and a sync' : ''}: one Save stores the day that is shown`, async ({ page }) => {
+  await openApp(page, { now: at(SUN, '11:00') });
+  await switchToCalendarPlans(page);
+  await page.evaluate(saved => {
+    const target = window.PlanAuthority.current();
+    window.PlanAuthority.saveItems(target, [{ id: 'the-task', task: 'The task', done: false, updatedAt: 2, updatedBy: 'device-cnpi', ...saved }]);
+    window.refreshAuthoritativePlanSurfaces(); window.PlanningContinuityUI.editTask(target.id, 'the-task');
+  }, saved);
+  const form = page.locator('#pc-task-form'), date = form.locator('[name=date]');
+  for (const [step, value, shown] of steps) {
+    if (step === 'press') { await form.locator('.pc-quick-dates').getByRole('button', { name: value }).evaluate(el => el.click()); await expect(date).toHaveValue(shown); }
+    else await form.locator(`[name=${step}]`).fill(value);
+  }
+  const shown = await date.inputValue();
+  if (synced) {
+    await page.evaluate(() => { const target = window.PlanAuthority.current(), items = window.PlanAuthority.items(target); window.PlanAuthority.saveItems(target, items.map(item => ({ ...item, description: 'From the phone', updatedAt: 3 }))); window.refreshAuthoritativePlanSurfaces(); });
+    await expect(form.locator('[name=description]')).toHaveValue('From the phone'); await expect(date).toHaveValue(shown);
+  }
+  await form.getByRole('button', { name: 'Save', exact: true }).evaluate(el => el.click()); await expect(form).toBeHidden();
+  const item = (await calendarStore(page))[`cal1:${own}`].items.find(item => item.id === 'the-task' && !item.deleted);
+  expect(item.when).toBe(steps.find(([step]) => step === 'time')?.[1] ?? saved.when); expect(item.whenDayOffset || 0).toBe(offset);
+  expect(shown).toBe(offset ? MON : own);
+});
+
+test('the day was changed on another device and here: Save asks once, then stores what the form shows', async ({ page }) => {
   await openApp(page, { now: at(SUN, '11:00') });
   await switchToCalendarPlans(page);
   await page.evaluate(() => {
     const target = window.PlanAuthority.current();
-    window.PlanAuthority.saveItems(target, [{ id: 'wind-down', task: 'Wind down', when: '01:00', whenDayOffset: 1, durationMinutes: 60, done: false, updatedAt: 2, updatedBy: 'device-cnpi' }]);
-    window.refreshAuthoritativePlanSurfaces(); window.PlanningContinuityUI.editTask(target.id, 'wind-down');
+    window.PlanAuthority.saveItems(target, [{ id: 'the-task', task: 'The task', when: '01:00', whenDayOffset: 1, done: false, updatedAt: 2, updatedBy: 'device-cnpi' }]);
+    window.refreshAuthoritativePlanSurfaces(); window.PlanningContinuityUI.editTask(target.id, 'the-task');
   });
-  const form = page.locator('#pc-task-form'), date = form.locator('[name=date]'), start = form.locator('[name=time]'), day = name => form.locator('.pc-quick-dates').getByRole('button', { name }).evaluate(el => el.click());
-  await expect(date).toHaveValue(MON);
-  if (order.startsWith('Start')) await start.fill('01:30');
-  await day('Tomorrow'); await expect(date).toHaveValue(MON);
-  if (order.endsWith('Today')) await day('Today');
-  if (!order.startsWith('Start')) await start.fill('01:30');
-  await expect(date).toHaveValue(MON);
-  await form.locator('[name=title]').fill('Wind down early');
-  await page.evaluate(() => { const target = window.PlanAuthority.current(), items = window.PlanAuthority.items(target); window.PlanAuthority.saveItems(target, items.map(item => ({ ...item, description: 'From the phone', updatedAt: 3 }))); window.refreshAuthoritativePlanSurfaces(); });
-  await expect(date).toHaveValue(MON); await expect(start).toHaveValue('01:30');
-  await form.getByRole('button', { name: 'Save', exact: true }).evaluate(el => el.click()); await expect(form).toBeHidden();
-  const store = await calendarStore(page), own = order.endsWith('Today') ? SUN : MON;
-  const item = store[`cal1:${own}`].items.find(item => item.id === 'wind-down' && !item.deleted);
-  expect(item).toMatchObject({ task: 'Wind down early', when: '01:30' }); expect(item.whenDayOffset || 0).toBe(own === SUN ? 1 : 0);
+  const form = page.locator('#pc-task-form'), save = () => form.getByRole('button', { name: 'Save', exact: true }).evaluate(el => el.click());
+  await form.locator('[name=date]').fill(TUE);
+  await page.evaluate(() => { const target = window.PlanAuthority.current(); window.PlanAuthority.saveItems(target, window.PlanAuthority.items(target).map(item => ({ ...item, whenDayOffset: 0, updatedAt: 3 }))); window.refreshAuthoritativePlanSurfaces(); });
+  await save(); await expect(form.getByRole('alert')).toContainText('also changed somewhere else'); await expect(form.locator('[name=date]')).toHaveValue(TUE);
+  await save(); await expect(form).toBeHidden();
+  expect((await calendarStore(page))[`cal1:${TUE}`].items.find(item => item.id === 'the-task')).toMatchObject({ when: '01:00' });
 });
 
 test('the default 36h Daily View shows several factual Monday items through 3 AM, with no projection writes or duplicate persistence', async ({ page }) => {

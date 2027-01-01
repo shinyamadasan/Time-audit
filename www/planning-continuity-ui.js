@@ -50,7 +50,7 @@ const state = {
   staleUndo: null,     // session-only receipt for ONE exact dismissal, never a task store
   staleStatus: '',
   detail: null,
-  itemForm: null,      // task: { type, dayId?, anchorDayId, itemId?, dateTouched }
+  itemForm: null,      // task: { type, dayId?, anchorDayId, itemId?, dateTouched (a date typed by hand), dayPressed (Today or Tomorrow), savedDate, activity (as saved when the form opened) }
   browseOpen: false,
   browseFrom: 0,
   formOpen: false,
@@ -134,14 +134,15 @@ function paint(host, html) {
   if (kept && next) {
     const stored = editsStored();
     for (const [name, value, first] of kept.values) {
-      // An untouched date follows the plan day, so only a date the owner chose is put back.
       const field = next.elements[name];
+      // A task's date: one typed by hand is put back, every other one follows the day of the plan. freshForm asks when it was also changed elsewhere.
+      if (name === 'date' && state.itemForm.type === 'task') { if (field && state.itemForm.dateTouched) field.value = value; continue; }
       // Changed on another device meanwhile: an untouched field shows that, and a field changed in both places is asked about at Save.
       if (stored && !OFFERED.includes(name)) {
         if (value === first) continue;
         if (field ? shownFirst(field) !== first && shownFirst(field) !== value : value !== 'task') state.itemForm.changedElsewhere = true;
       }
-      if (!field || (name === 'date' && state.itemForm.type === 'task' && !state.itemForm.dateTouched)) continue;
+      if (!field) continue;
       field.value = value;
     }
     if (state.itemForm.type === 'task' && !state.itemForm.dateTouched && next.elements.time?.value !== next.elements.time?.defaultValue) followTime(next);
@@ -315,6 +316,9 @@ function quickTaskTargets() {
   };
 }
 
+/** The calendar date of the saved task. */
+const savedDate = (target, item) => (target?.store === 'calendar' && item.whenDayOffset === 1 ? addCalendarDays(target.dateKey, 1) : taskDateHint(target, item.when || ''));
+
 function taskFormValue() {
   const layer = authority();
   const quick = quickTaskTargets();
@@ -322,13 +326,11 @@ function taskFormValue() {
   const item = sourceTarget ? layer.items(sourceTarget).find(candidate => candidate.id === state.itemForm.itemId) : null;
   const anchorTarget = (state.itemForm?.anchorDayId && layer?.targetById(state.itemForm.anchorDayId))
     || sourceTarget || quick.today.target;
-  const date = item && anchorTarget?.id === sourceTarget?.id
-    ? sourceTarget?.store === 'calendar' && item.whenDayOffset === 1
-      ? addCalendarDays(sourceTarget.dateKey, 1)
-      : taskDateHint(sourceTarget, item.when || '')
-    : taskDateHint(anchorTarget);
+  // Until Today or Tomorrow is pressed the task keeps its own day, with its "next day"; after that the pressed day counts.
+  const ownDay = !!item && anchorTarget?.id === sourceTarget?.id && !state.itemForm.dayPressed;
+  const date = ownDay ? savedDate(sourceTarget, item) : taskDateHint(anchorTarget, item?.when || '');
   const endTime = item ? planItemEndTime(item.when, item.durationMinutes, sourceTarget?.store === 'calendar') || '' : '';
-  return { sourceTarget, anchorTarget, item, date, endTime, quick };
+  return { sourceTarget, anchorTarget, item, ownDay, date, endTime, quick };
 }
 
 /** Is the day's Top 3 already full? The default type is then "Other task": the plan would refuse a fourth priority. */
@@ -340,8 +342,9 @@ function topPrioritiesFull(target) {
 const activityOf = item => [item?.activity, item?.sopId, item?.learningSessionId].map(value => value || '').join('|');
 
 function taskFormHtml() {
-  const { item, date, endTime, quick } = taskFormValue();
+  const { item, sourceTarget, date, endTime, quick } = taskFormValue();
   state.itemForm.activity ??= activityOf(item);
+  if (item) state.itemForm.savedDate ??= savedDate(sourceTarget, item);
   const editing = !!state.itemForm?.itemId; // also when the task is gone meanwhile: Save then says so, and nothing is added
   const short = state.itemForm?.host === 'today' && !editing; // the fields most adds do not need are folded, so the whole form fits a phone
   const kind = (item ? item.kind === 'task' : short && topPrioritiesFull(quick.today.target)) ? 'task' : 'priority';
@@ -399,7 +402,13 @@ function freshForm(form) {
   const id = form.id; render();
   if (!state.itemForm) return null;
   form = document.getElementById(id);
-  const activity = state.itemForm.type === 'task' ? activityOf(taskFormValue().item) : undefined;
+  const { item, sourceTarget, ownDay } = state.itemForm.type === 'task' ? taskFormValue() : {};
+  const date = item && savedDate(sourceTarget, item);
+  if (date !== state.itemForm.savedDate) {
+    state.itemForm.savedDate = date;
+    if ((state.itemForm.dateTouched || !ownDay) && form?.elements.date.value !== date) state.itemForm.changedElsewhere = true;
+  }
+  const activity = state.itemForm.type === 'task' ? activityOf(item) : undefined;
   if (activity !== state.itemForm.activity) {
     state.itemForm.activity = activity;
     const chosen = form?.elements.activity;
@@ -1125,8 +1134,8 @@ function showForm(host) {
 /** A form with something typed or chosen in it is not replaced by another one: it comes into view and says so. */
 function unsaved() {
   const form = state.itemForm && (document.getElementById('pc-task-form') || document.getElementById('pc-commitment-form'));
-  const { type, itemId, dayId, anchorDayId, followsToday } = state.itemForm || {};
-  const otherDay = type === 'task' && (itemId ? anchorDayId !== dayId : followsToday === false); // "Tomorrow" was pressed
+  const { type, itemId, dayId, anchorDayId, followsToday, dayPressed, savedDate: saved } = state.itemForm || {};
+  const otherDay = type === 'task' && (itemId ? anchorDayId !== dayId || (dayPressed && form?.elements.date.value !== saved) : followsToday === false); // Today or Tomorrow was pressed
   return form && (otherDay || [...form.elements].some(field => (field.type === 'hidden' ? field.value && field.value !== 'task'
     : field.name && !OFFERED.includes(field.name) && field.value !== shownFirst(field)))) ? form : null;
 }
@@ -1340,7 +1349,8 @@ function onClick(event) {
       if (state.itemForm?.type === 'task') {
         state.itemForm.anchorDayId = control.dataset.day;
         state.itemForm.followsToday = control.dataset.day === authority()?.current()?.id;
-        state.itemForm.dateTouched = false;
+        state.itemForm.dateTouched = false; state.itemForm.dayPressed = true;
+        if (input?.form.elements.time.value) followTime(input.form); // in a My Day that does not start at midnight the time decides the date
       }
       break;
     }
@@ -1401,8 +1411,7 @@ function followTime(form, typed = false) {
     dateInput.value = taskDateHint(editing.anchorTarget);
     return;
   }
-  // The task's own "next day" counts only in its own day's plan, not in a day chosen here (as in taskFormValue).
-  if (editing.anchorTarget?.store === 'calendar' && editing.item?.whenDayOffset === 1 && editing.anchorTarget.id === editing.sourceTarget?.id) {
+  if (editing.ownDay && editing.anchorTarget.store === 'calendar' && editing.item.whenDayOffset === 1) {
     dateInput.value = addCalendarDays(editing.anchorTarget.dateKey, 1);
     return;
   }
