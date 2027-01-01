@@ -192,7 +192,8 @@ async function finishAuthorization(request, oauth, accessSubject) {
     if (shown?.subject !== accessSubject) {
       approved.headers.set('Cache-Control', 'no-store');
       approved.headers.set('Content-Type', 'text/plain; charset=utf-8');
-      return new Response('You are now signed in with a different account than the permission page showed. Nothing was connected. Go back to the app and connect again.',
+      return new Response((shown ? 'You are now signed in with a different account than the permission page showed.' : 'This permission page is no longer valid.')
+        + ' Nothing was connected. Go back to the app and connect again.',
         { status: 403, headers: approved.headers });
     }
     const approvedRequest = { ...pending, resource: shown.resource };

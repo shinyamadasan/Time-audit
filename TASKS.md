@@ -6724,7 +6724,7 @@ acceptance:
 constraints: no change of what is stored or shared. Gate `approved`, held for the owner. Independent review.
 
 ### TASK-152 - Get the learning release ready (prepare only)
-status: in-progress
+status: approved
 owner: claude (at the owner's request); independent walk-through by Codex
 source: owner-direct (passed on by the Orchestrator, thread 8544d97b-3751-4e3d-a478-b73763621991; the owner's own messages read there)
 priority: P1
@@ -6737,13 +6737,14 @@ added 2026-12-31: the owner's own yes ("Yes to all.", chat "My Day quick Focus c
 goal: one short, tested list the owner can follow in one sitting, so that afterwards the Orchestrator can add a Learning Plan, a session and its task.
 scope: read, check and write only.
 acceptance:
-  - [ ] what is live compared with main, in plain words, also for the second user and the partner's card
-  - [ ] the runbook matches current main; everything testable without production is tested
-  - [ ] the tools of the connector cover the whole flow, or what is missing is named
-  - [ ] OWNER-STEPS.md exists; an agent that did not write them has walked through both
+  - [x] what is live compared with main, in plain words, also for the second user and the partner's card
+  - [x] the runbook matches current main; everything testable without production is tested
+  - [x] the tools of the connector cover the whole flow, or what is missing is named
+  - [x] OWNER-STEPS.md exists; an agent that did not write them has walked through both
 constraints: no deploy, no rules or live-data change, no gcloud, wrangler or firebase command that writes; no secrets read.
 stop and ask: the release would change something the owner has not decided, or a step cannot be undone.
-checked: Worker 145 of 145 (an old connection without the new permission keeps every tool and its refresh), Function 425 of 425 on c7a203eb (unchanged), both Worker variants compile. Not checked: what today's Claude asks for; the live Function revision.
+checked: Worker 146 of 146 (an old connection without the new permission keeps every tool and its refresh), Function 425 of 425 on c7a203eb (unchanged), both Worker variants compile. Not checked: what today's Claude asks for; the live Function revision.
+reviewed: Codex, three rounds. Permission change approved on a8da199f; its last small findings (wording of one refusal, two runbook lines) are corrected after that, with a test. Nothing is deployed; the release needs the owner's own yes.
 
 ### TASK-149 - The owner's request may come through the Orchestrator chat
 status: done

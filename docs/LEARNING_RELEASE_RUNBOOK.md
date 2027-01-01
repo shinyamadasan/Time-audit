@@ -201,7 +201,8 @@ ready && gcloud functions deploy chronasenseActionApi --gen2 $P --source "$SRC"
    ```bash
    curl -s -w "\n%{http_code}\n" -X POST -H 'content-type: application/json' -d '{}' https://asia-southeast1-time-audit-3c3da.cloudfunctions.net/chronasenseActionApi/v1/query
    ```
-   It must return `401`, and the text must **not** contain `config-invalid`. That word means a setting is missing: roll back.
+   It must return `401`. That shows only that unsigned requests are refused: a missing setting gives the same answer, so check 4 is the one
+   that finds it. Anything else than `401`: roll back.
 4. In ChatGPT, on the existing connection, ask for today's plan. It must answer as before. The second user does the same
    from their own account.
 
@@ -305,8 +306,8 @@ worker_ready --learning-only && npm run deploy -- --learning-only --vars "$VARS"
    `CHRONASENSE_SECOND_SUBJECT` passes the script and still shows 8 bindings, so **this is the only check that finds it**.
 
 **Agree with the second user before 5.5.** If they cannot check right after it, do not deploy the Worker that day. **If check 4 or 5 fails: nobody
-reconnects.** On a failure, roll back at once with the "before" row
-of section 7, and have both users ask for today's plan again. Then correct the settings file and start again at 5.2.
+reconnects.** On a failure, roll back at once: section 7 says which block.
+Block A only if you are sure that nobody has approved a new permission page; else block B. Then have both users ask for today's plan again. Then correct the settings file and start again at 5.2.
 
 ## 6. Reconnect once, then test
 
