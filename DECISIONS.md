@@ -2904,14 +2904,12 @@ My Day's own Focus buttons replace it in the same way, but there the owner press
 - Not in a frame of another page, and not in a tab that nobody looks at. A press in the first half second does not count, so a second tap meant for another page is no answer; Enter and Space count only on a button the person went to.
 
 **The question** is a dialog in the page (the look of the long-timer question), not `window.confirm`, which some in-app browsers refuse without a word. It names what the start would end or replace on this screen: a timer, Away, a break, a name waiting in Focus, the place in another learning task that only this device keeps.
-After the press everything is looked at again; if the answer no longer fits, it asks anew. It goes away with Back, another link, another account, and after 15 minutes. A reload asks again.
+After the press everything is looked at again; if the answer no longer fits, it asks anew. It goes away with Back, another link, another account, and after 15 minutes. A reload asks again. While another dialog of the app is open (its own questions, More, a form), the link waits for that one first.
 
 **It starts once per press.** So no list of used links is kept, and tabs need not talk to each other. When the task's Focus already runs, the link only shows it. A session that runs on another device is never touched.
 
 **It believes the server, not this device's memory.** It waits until plan and running session have arrived (`planStoresLoaded()`, the four accounting sources), at most 30 seconds while the person looks. A task that is still missing then gets 5 seconds more, and so does its prepared session. That it is still the same open task of the same day is asked once more right before the change is kept (`still`, through the `ready` of `stageAccountingChange`). Without a connection it starts nothing and says so; My Day still works offline.
 
 **Not changed:** how time is recorded, Focus lengths, saved data, rules, server. The start is the one of the Focus button (`enterFocusMode` / `LearningUI.startFocus` with `fromCard`).
-
-**Why not one press on Start.** The brief asks for that only if more than "a task from my own plan starts and I can stop it" is possible. Codex (reviews 1 to 3) advised it until typed work, the learning place and the gaps around a second start were contained; where one of these would be lost, the link now asks.
 
 **Limits.** When another device's clock is behind, its Done can lose to this device's older change of the task (an existing merge rule); then the link still sees the task as open. The installed Android app does not open such links: the phone's browser does. Today's plan only.

@@ -10,7 +10,7 @@
   const LOOK_MS = 250, LOAD_MS = 30000, ARRIVE_MS = 5000, SETTLE_MS = 500, LINK_MS = 15 * 60000;
   const LATE = 'Your plan did not load in time. Nothing was started. Press the link again when you are online.';
   const NOT_IN_PLAN = 'This task is not in your plan for today. Nothing was started.', done = item => `“${item.task}” is already done. Nothing was started.`;
-  let pending = null, timer = null, busy = false, question = null; // `pending`: { day, item, at, since, told, agreed, missing }; `question`: { dialog, owner }
+  let pending = null, timer = null, busy = false, question = null; // `pending`: { day, item, at, since, told, agreed, owner (who agreed), missing }; `question`: { dialog, owner }
 
   /** { day, item } of a start link, null for a broken one, undefined for any other address. */
   function read(hash) {
@@ -50,7 +50,9 @@
     dialog.append(title, ...list.map(line => node('p', line)),
       button('Start', 'primary', () => {
         if (performance.now() - shownAt < SETTLE_MS) return; // a second tap that was meant for what was here before
-        closeQuestion(); Object.assign(link, { agreed: text, at: Date.now(), since: null }); look();
+        const { owner } = question;
+        if (!late(link) && accountingIdentity()?.owner === owner) { closeQuestion(); Object.assign(link, { agreed: text, owner, at: Date.now(), since: null }); }
+        look(); // too late, or another account: it says so or asks anew
       }),
       button('Not now', 'ghost', () => finish()));
     dialog.addEventListener('cancel', event => { event.preventDefault(); finish(); });
@@ -59,13 +61,15 @@
     question = { dialog, owner: accountingIdentity()?.owner };
     document.body.append(dialog); dialog.showModal();
     dialog.focus({ preventScroll: true }); // the container, not a button: a stray Space or Enter answers nothing
+    dialog.scrollTop = 0; // a long question is read from its beginning
   }
 
   // ── When to look ──
   const shows = id => (document.getElementById(id)?.getClientRects().length || 0) > 0;
   const openOverlay = id => !!document.getElementById(id)?.classList.contains('open');
   /** Nobody looks at this tab, or the person has something else to answer first: that time does not count as loading. */
-  const held = () => document.readyState !== 'complete' || document.hidden || !accountingIdentity() || ['signin-overlay', 'recovery-overlay'].some(shows) || openOverlay('ob-overlay');
+  const held = () => document.readyState !== 'complete' || document.hidden || !accountingIdentity() || ['signin-overlay', 'recovery-overlay'].some(shows) || openOverlay('ob-overlay')
+    || !!document.querySelector('dialog[open]:not(#focus-link-dialog)'); // also another question of the app, and the forms: first that one, then this
   /** The plan and the running session are what the server says now, not what this device remembers. */
   const loaded = () => accountingOnline() && planStoresLoaded() && window._accountingSourcesSeen?.size === 4 && !accountingHasPending();
   /** A full device could not keep what the server sent, so it cannot tell whether the task is still open. */
@@ -82,6 +86,7 @@
       if (accountingIdentity()?.owner === question.owner) { timer = setTimeout(look, LOOK_MS); return; }
       closeQuestion(); // another account, or signed out: it named a task of the one before
     }
+    if (pending.agreed && accountingIdentity()?.owner !== pending.owner) pending.agreed = null; // signed out since: it asks anew
     if (held()) pending.since = null;
     else {
       pending.since ??= now;

@@ -174,6 +174,36 @@ test('while the question is open: a finished task does not start, and a timer th
   expect(await page.evaluate(() => [running, currentTask, pomodoroPhase])).toEqual([true, 'Answer mail', 'idle']); expect(asked).toHaveLength(3);
 });
 
+test('another question of the app comes first, and Focus still starts after it', async ({ page }) => {
+  await openApp(page); const asked = await answers(page, true), link = await addItem(page, 'Write the outline');
+  await page.evaluate(() => { window.doPing = () => {}; window.longTimerCheckin = () => false; return _startTimer('Answer mail'); });
+  await page.waitForFunction(() => running && !shownTimer().waits); await drain(page); await advance(page, 250 * 60);
+  await page.evaluate(() => { stopAndLog(); }); const right = page.getByRole('button', { name: /^It is right as it is/ }); await expect(right).toBeVisible();
+  await press(page, link); await page.waitForTimeout(1500); await expect(question(page)).toHaveCount(0); await idleStillWaiting(page);
+  await right.click(); await inWork(page);
+  expect((await facts(page)).item).toBe(link.item); expect(asked).toEqual(['Start Focus on “Write the outline”?']);
+  expect(await saved(page)).toEqual([{ activity: 'Answer mail', planItemId: null }]);
+});
+
+test('a long question at 200% text is read from its beginning', async ({ page }) => {
+  await openApp(page, PHONE); await answers(page, null); const link = await addItem(page, 'Write the outline of a rather long chapter '.repeat(6).trim());
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; return _startTimer('Answer all the mail of last week '.repeat(6).trim()); });
+  await page.waitForFunction(() => running && !shownTimer().waits); await drain(page);
+  await press(page, link); await expect(question(page)).toBeVisible(); await page.waitForTimeout(300); await shot(page, 'phone-question-200');
+  expect(await question(page).evaluate(el => [el.scrollTop, el.scrollHeight > el.clientHeight, el.scrollWidth <= el.clientWidth])).toEqual([0, true, true]);
+});
+
+test('Start does not count after 15 minutes, nor for a person who signed out in the meantime', async ({ page }) => {
+  await openApp(page); const asked = await answers(page, null), link = await addItem(page, 'Write the outline');
+  const start = before => page.evaluate(before => { new Function(before)(); [...document.querySelectorAll('#focus-link-dialog button')].find(button => button.textContent === 'Start').click(); }, before);
+  await press(page, link); await expect(question(page)).toBeVisible(); await page.waitForTimeout(600);
+  await start('window.__skew += 16 * 60000'); await said(page, 'waited too long'); await expect(question(page)).toHaveCount(0); await idle(page);
+  await press(page, link); await expect(question(page)).toBeVisible(); await page.waitForTimeout(600); await start('_timeAckOnline.online = false');
+  await page.evaluate(() => { window.__who = accountingIdentity; window.accountingIdentity = () => null; }); await page.waitForTimeout(600);
+  await page.evaluate(() => { window.accountingIdentity = window.__who; _timeAckOnline.online = true; });
+  await expect(question(page)).toBeVisible(); await page.waitForTimeout(600); await idleButWaiting(page); expect(asked).toHaveLength(3);
+});
+
 test('the question goes away with Back, for another link, after a sign-out and after 15 minutes', async ({ page }) => {
   await openApp(page); await answers(page, null); const first = await addItem(page, 'First task'), second = await addItem(page, 'Second task');
   await press(page, first); await expect(question(page)).toContainText('First task');
@@ -298,6 +328,7 @@ test('a full device that could not keep the plan says so at once', async ({ page
   await page.evaluate(() => { const real = CalendarPlanSync; globalThis.CalendarPlanSync = { ...real, historyKept: () => false }; });
   await press(page, link); await said(page, 'This device is full, so your plan could not be checked. Start the task on My Day.'); await idle(page);
 });
+const idleStillWaiting = async page => expect(await page.evaluate(() => [pomodoroPhase, !!sessionStorage.getItem('ta3-focus-link-waiting')])).toEqual(['idle', true]);
 const idleButWaiting = async page => expect(await page.evaluate(() => [pomodoroPhase, !!sessionStorage.getItem('ta3-focus-link-waiting'), location.hash])).toEqual(['idle', true, '']);
 
 test('a tab nobody looks at starts nothing until it is shown, and not after 15 minutes', async ({ page }) => {
