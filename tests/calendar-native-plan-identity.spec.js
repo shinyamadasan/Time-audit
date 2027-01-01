@@ -752,6 +752,22 @@ test('Today pressed after another device moved the task to the next day stays un
   expect(await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(false);
 });
 
+for (const day of ['the same day', 'Tomorrow']) test(`the clock of another device is ahead: an edit saved here is kept, here and in the cloud (${day})`, async ({ page }) => {
+  await editWithRemote(page, { when: '13:00' });
+  const form = page.locator('#pc-task-form'), own = day === 'Tomorrow' ? MON : SUN;
+  await form.locator('[name=title]').fill('My words');
+  // The other device's description arrives from the cloud, stamped three minutes in the future.
+  const cloud = `rooms/uid_account-a/calendarPlans/cal1:${SUN}`;
+  await expect.poll(() => page.evaluate(path => window.__fbTest.get(path)?.items?.length, cloud)).toBe(1);
+  await page.evaluate(path => { const plan = window.__fbTest.get(path), updatedAt = Date.now() + 180_000; window.__fbTest.remoteWrite(path, { ...plan, updatedAt, updatedBy: 'phone', items: plan.items.map(item => ({ ...item, description: 'From the phone', updatedAt, updatedBy: 'phone' })) }); }, cloud);
+  await expect(form.locator('[name=description]')).toHaveValue('From the phone');
+  if (day === 'Tomorrow') await form.locator('.pc-quick-dates').getByRole('button', { name: day }).evaluate(el => el.click());
+  await form.getByRole('button', { name: 'Save', exact: true }).evaluate(el => el.click()); await expect(form).toBeHidden();
+  const words = { task: 'My words', description: 'From the phone', when: '13:00' };
+  await expect.poll(() => page.evaluate(path => window.__fbTest.get(path)?.items?.find(item => item.id === 'the-task' && !item.deleted), cloud.replace(SUN, own))).toMatchObject(words);
+  expect((await calendarStore(page))[`cal1:${own}`].items.find(item => item.id === 'the-task')).toMatchObject(words);
+});
+
 test('the default 36h Daily View shows several factual Monday items through 3 AM, with no projection writes or duplicate persistence', async ({ page }) => {
   await openApp(page, { now: at(SUN, '11:00') });
   await switchToCalendarPlans(page);

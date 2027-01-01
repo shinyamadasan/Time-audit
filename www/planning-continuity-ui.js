@@ -476,7 +476,7 @@ function submitTaskForm(form) {
   try {
     if (state.itemForm?.itemId) {
       activity = globalThis.LearningUI?.takeActivity(data, { itemId: state.itemForm.itemId, item: editing.item, target: resolved.target }) || null;
-      layer.updateItem({ sourceTarget: editing.sourceTarget, itemId: state.itemForm.itemId, destination: resolved.target, changes: { ...changes, ...activity?.fields }, stamp: stamp });
+      layer.updateItem({ sourceTarget: editing.sourceTarget, itemId: state.itemForm.itemId, destination: resolved.target, changes: { ...changes, ...activity?.fields }, stamp: stampStaleMutation });
     } else {
       const item = { ...context.createItem(title, time, kind), ...(durationMinutes ? { durationMinutes } : {}), ...(description ? { description } : {}) };
       activity = globalThis.LearningUI?.takeActivity(data, { itemId: item.id, target: resolved.target }) || null;
@@ -1064,7 +1064,7 @@ function noticeFor(result) {
   return result && result.demoted ? MOVED_AS_TASK_NOTICE : '';
 }
 
-/** Both directions must beat the source revision, including same-tick repeated actions. */
+/** Must beat the source revision: same-tick repeated actions, and an edit of what a device with a clock ahead has just sent. */
 function stampStaleMutation(value) {
   const next = stamp(value);
   return { ...next, updatedAt: Math.max(next.updatedAt, (Number(value.updatedAt) || 0) + 1) };
