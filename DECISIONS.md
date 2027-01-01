@@ -2906,7 +2906,7 @@ Replaces the step-up rule of #67 for this one permission.
 (GHSA-46jr-4wx8-v453, `@modelcontextprotocol/server` up to 2.2.0; GHSA-mrhx-c7xc-m3w5, `zod` up to 4.6.5). Every caller is signed in and a request is at
 most 8 KiB, 60 KiB for the learning and review writes, so the risk was limited; the learning release opens the larger size. Updating the library alone changes nothing: its limit is off by default.
 
-**Decision (the owner's yes, January 1, 2027).** `@modelcontextprotocol/server` 2.3.0, `zod` 4.6.6 and `MAX_TOOL_INPUT_ELEMENTS = 4096` for every tool and variant, counted before validation.
+**Decision (the owner's yes, January 1, 2027).** `@modelcontextprotocol/server` 2.3.0, `zod` 4.6.6 and `MAX_TOOL_INPUT_ELEMENTS = 4096` for every tool and variant, counted before the tool's schema is checked.
 The largest call the contract allows is a plan change with 300 steps, each in another existing lesson of another existing phase: 2,405 elements. The widest session and review are smaller. Whoever raises
 `LEARNING_LIMITS.newNodes` or a review limit checks this number too; the Worker's test/learning.test.js sends these largest calls.
 
