@@ -438,8 +438,9 @@ env:
   # TASK-151 after review 1 (ab6b9c70): focus-link.js, learning-ui.js, index.html, token 20270101-focus-link on the whole group. Was web 39c4e285..., bundle 43cf86cc.... Rules unchanged.
   # TASK-151 after review 2 (82110dd0): focus-link.js, focus-mode.js, learning-ui.js, same token (never released). Was web 27479137..., bundle 4a6a5283.... Rules unchanged.
   # TASK-151 after review 3 (c48665c2): focus-link.js, learning-ui.js, same token (never released). Was web 67a7842e..., bundle 6cfe8180.... Rules unchanged.
-  RELEASE_WEB_TREE: e7e0cc84c3828b8b893112edbc5d607c4b071d80896a185c316895eab0baab8f
-  RELEASE_BUNDLE_TREE: d9d0b39a360db78a6ae81d8716d99941ac9bdc33ac701f77f3d50676c99dcc42
+  # TASK-151 after review 4 (89f4bc75): focus-link.js, same token (never released). Was web e7e0cc84..., bundle d9d0b39a.... Rules unchanged.
+  RELEASE_WEB_TREE: b57178914432ed6e5be24659f1a9858522705c1fb615679e27417cbf3adf976d
+  RELEASE_BUNDLE_TREE: 1de2291ee92db72211afc4232f9c61846d14203e639e9425e40f225bb712f581
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
