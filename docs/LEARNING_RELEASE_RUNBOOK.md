@@ -367,8 +367,13 @@ Then deploy:
 worker_ready --forward-fix && npm run deploy -- --forward-fix --vars "$VARS" --confirm
 ```
 
-After either Worker rollback, check the 8 bindings, run the second `curl` of 5.6 (it must return 401), and have **both** users ask for their own plan for today on
-their existing connection. Do not approve a new connection as a test. (`/authorize` opened by hand answers 400; that is normal.)
+After either Worker rollback, check the 8 bindings, and that an unsigned request is refused. This must print `401`:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -X POST -H 'content-type: application/json' -d '{}' https://chronasense-conversational-bridge.shinyamadasan.workers.dev/mcp
+```
+
+Then have **both** users ask for their own plan for today on their existing connection. Do not approve a new connection as a test. (`/authorize` opened by hand answers 400; that is normal.)
 
 **Block C, the Function.** It moves traffic to the old revision, which keeps the code and settings it had. Nothing is
 rebuilt. In a new Cloud Shell window, paste the helpers of section 2 first.

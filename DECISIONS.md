@@ -2895,4 +2895,6 @@ The forward-fix Worker has no learning tools and still offers the first two. `ch
 
 **Why it is safe.** The OAuth provider names these scopes in its metadata and in the 401 challenge; it does not demand them. A connection made before
 keeps every tool it had and its refresh, and is refused only the learning writes. The person still approves the permission page, which names learning plans.
+The account on that page is stored with the consent on the server; if Cloudflare Access is signed in as the other person at Approve, nothing is granted.
+The page always says that the app stays connected for up to 14 days, because a refresh token is issued with or without `offline_access`.
 Replaces the step-up rule of #67 for this one permission.

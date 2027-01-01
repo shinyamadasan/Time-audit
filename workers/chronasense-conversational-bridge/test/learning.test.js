@@ -593,7 +593,7 @@ test('OAuth consent names the learning scope, the link check and what stays impo
     [[READ_SCOPE, PLAN_WRITE_SCOPE], 'Allow adding and changing tasks in your ChronaSense plan?'], [[READ_SCOPE], 'Allow read access to ChronaSense?']]) {
     let completed;
     const oauth = { parseAuthRequest: async () => ({ scope: scopes, resource: RESOURCE }), describeConsent: async () => ({ clientName: 'Fixture', redirectHost: 'chatgpt.com' }),
-      beginConsent: async () => ({ handle: 'opaque', headers: new Headers() }), approveConsent: async () => ({ request: { scope: scopes, resource: RESOURCE }, headers: new Headers() }),
+      beginConsent: async () => ({ handle: 'opaque', headers: new Headers() }), approveConsent: async () => ({ request: { scope: scopes, resource: RESOURCE, consentSubject: 'owner-sub' }, headers: new Headers() }),
       listUserGrants: async () => ({ items: [] }), completeAuthorization: async value => { completed = value; return { redirectTo: 'https://client.test/cb' }; } };
     const headers = { 'Cf-Access-Jwt-Assertion': assertion };
     const html = await (await handleDefaultRequest(new Request(`${ISSUER}/authorize?resource=${encodeURIComponent(RESOURCE)}`, { headers }), { ...accessEnv, OAUTH_PROVIDER: oauth }, deps)).text();

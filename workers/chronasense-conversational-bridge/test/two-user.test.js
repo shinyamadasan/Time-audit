@@ -92,7 +92,7 @@ test('/authorize admits A and B by verified Access sub; unknown, removed, expire
 test('the grant B approves is bound to B: completeAuthorization userId and props.ownerSubject are both B', async () => {
   let completed;
   const oauth = {
-    approveConsent: async () => ({ request: { scope: [READ_SCOPE], resource: RESOURCE }, headers: new Headers() }),
+    approveConsent: async () => ({ request: { scope: [READ_SCOPE], resource: RESOURCE, consentSubject: B.subject }, headers: new Headers() }),
     listUserGrants: async () => ({ items: [] }),
     completeAuthorization: async value => { completed = value; return { redirectTo: 'https://client.test/callback' }; },
   };

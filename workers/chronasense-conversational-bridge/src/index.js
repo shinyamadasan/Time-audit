@@ -155,7 +155,8 @@ async function beginAuthorization(request, oauth, accessSubject, accessLabel) {
     const authRequest = await oauth.parseAuthRequest(request);
     requireAuthorizationRequest(request, authRequest);
     const details = await oauth.describeConsent(authRequest);
-    const consent = await oauth.beginConsent(authRequest);
+    // The account the page names is kept with the server-side consent record, so the browser cannot change it.
+    const consent = await oauth.beginConsent({ ...authRequest, consentSubject: accessSubject });
     consent.headers.set('Content-Type', 'text/html; charset=utf-8');
     consent.headers.set('Cache-Control', 'no-store');
     return new Response(consentPage(details, consent.handle, accessSubject, accessLabel, authorizedScopes(authRequest)), { status: 200, headers: consent.headers });
@@ -183,12 +184,21 @@ async function finishAuthorization(request, oauth, accessSubject) {
     }
 
     const approved = await oauth.approveConsent(request, handle);
-    requireApprovedRequest(approved.request);
+    const { consentSubject, ...approvedRequest } = approved.request;
+    // Cloudflare Access can switch to the other person between the page and Approve. The account on the page is the
+    // one that was approved, so anything else gets no grant. The consent is used up by now: connecting starts again.
+    if (consentSubject !== accessSubject) {
+      approved.headers.set('Cache-Control', 'no-store');
+      approved.headers.set('Content-Type', 'text/plain; charset=utf-8');
+      return new Response('You are now signed in with a different account than the permission page showed. Nothing was connected. Go back to the app and connect again.',
+        { status: 403, headers: approved.headers });
+    }
+    requireApprovedRequest(approvedRequest);
     const { redirectTo } = await oauth.completeAuthorization({
-      request: approved.request,
+      request: approvedRequest,
       userId: accessSubject,
       metadata: {},
-      scope: authorizedScopes(approved.request),
+      scope: authorizedScopes(approvedRequest),
       props: { ownerSubject: accessSubject, issuer: ISSUER, resource: RESOURCE, notBefore: Math.floor(Date.now() / 1000) },
       // ChatGPT web, mobile and a reconnect each hold their own grant; replacing them all on every new
       // authorization signed the other holders out. pruneOldestGrants bounds how many stay live instead.
@@ -196,7 +206,7 @@ async function finishAuthorization(request, oauth, accessSubject) {
     });
     // Only after the new grant exists, so a failed authorization never evicts one. The cap is hygiene, not the
     // access boundary: if pruning fails, the approval still completes and the next authorization prunes.
-    try { await pruneOldestGrants(oauth, accessSubject, approved.request); }
+    try { await pruneOldestGrants(oauth, accessSubject, approvedRequest); }
     catch (error) { console.warn('Grant pruning failed:', error instanceof Error ? error.name : 'unknown'); }
     approved.headers.set('Location', redirectTo);
     approved.headers.set('Cache-Control', 'no-store');
@@ -308,8 +318,10 @@ function consentPage(details, handle, accessSubject, accessLabel, scopes) {
     + (scopes.includes(PLAN_WRITE_SCOPE) ? ' It also grants <code>' + PLAN_WRITE_SCOPE + '</code>: per action, add one new task to an exact calendar-day plan, or complete/uncomplete, edit, move or remove one existing task named by its id and the revision last read. It cannot touch Brain Dump, settings, timers or time entries.' : '')
     + (scopes.includes(REVIEW_WRITE_SCOPE) ? ' It also grants <code>' + REVIEW_WRITE_SCOPE + '</code>: per action, save the execution review of one waking day that you approved in the conversation, or replace it whole with a correction note (earlier versions are kept). It cannot change your plan, tasks, Brain Dump, settings, timers or time entries, and cannot delete reviews.' : '')
     + (scopes.includes(LEARNING_WRITE_SCOPE) ? ' It also grants <code>' + LEARNING_WRITE_SCOPE + '</code>: per action, create one learning plan or add to one, prepare one learning session, or record how one session went. The links of a session\'s materials are requested, without any of your data, to check that they answer. It cannot rename, complete or delete anything in a learning plan. Linking a session to a plan task also needs <code>' + PLAN_WRITE_SCOPE + '</code>.' : '')
-    + (scopes.includes(OFFLINE_ACCESS_SCOPE) ? ' It also grants <code>offline_access</code>: the client can renew access using a refresh token without requiring a new sign-in each time the short-lived access token expires.' : '')
+    + (scopes.includes(OFFLINE_ACCESS_SCOPE) ? ' It also grants <code>offline_access</code>, the standard name for staying connected.' : '')
     + (writes ? '' : ' It cannot change your data.') + '</p>' +
+    // A refresh token is issued with every grant, also without offline_access, so this is always said.
+    '<p>The app stays connected for up to 14 days: it renews its access with a refresh token, without asking you to sign in again.</p>' +
     '<form method="post"><input type="hidden" name="handle" value="' + escapeHtml(handle) + '">' +
     '<button name="decision" value="approve">' + approve + '</button> ' +
     '<button name="decision" value="deny">Deny</button></form></main></body></html>';

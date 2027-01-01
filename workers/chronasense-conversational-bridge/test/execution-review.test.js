@@ -499,7 +499,7 @@ test('OAuth consent names the review scope, what it can and cannot do, and grant
       parseAuthRequest: async () => ({ scope: scopes, resource: RESOURCE }),
       describeConsent: async () => ({ clientName: 'Fixture', redirectHost: 'chatgpt.com' }),
       beginConsent: async () => ({ handle: 'opaque', headers: new Headers() }),
-      approveConsent: async () => ({ request: { scope: scopes, resource: RESOURCE }, headers: new Headers() }),
+      approveConsent: async () => ({ request: { scope: scopes, resource: RESOURCE, consentSubject: 'owner-sub' }, headers: new Headers() }),
       listUserGrants: async () => ({ items: [] }),
       completeAuthorization: async value => { completed = value; return { redirectTo: 'https://client.test/cb' }; },
     };
