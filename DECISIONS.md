@@ -2908,6 +2908,6 @@ most 8 KiB, 60 KiB for the learning and review writes, so the risk was limited; 
 
 **Decision (the owner's yes, January 1, 2027).** `@modelcontextprotocol/server` 2.3.0, `zod` 4.6.6 and `MAX_TOOL_INPUT_ELEMENTS = 4096` for every tool and variant, counted before validation.
 The largest call the contract allows is a plan change with 300 steps, each in another existing lesson of another existing phase: 2,405 elements. The widest session and review are smaller. Whoever raises
-`LEARNING_LIMITS.newNodes` or a review limit checks this number too; tests/learning.test.js of the Worker sends these largest calls.
+`LEARNING_LIMITS.newNodes` or a review limit checks this number too; the Worker's test/learning.test.js sends these largest calls.
 
 **Not changed:** the size limits, the tools, the permissions, the Function. 2.3.0 and not a later version: the smallest step that has the limit.
