@@ -210,8 +210,8 @@ env:
   # Where the parts meet, and the way back: 2269 + 7 = 2276 (tests/small-fixes-release.spec.js; playwright --list).
   # The partner total is the exact time, rounded once: 2276 + 1 = 2277 (tests/small-fixes-release.spec.js; playwright --list).
   # TASK-148: 2277 + 37 = 2314 (the new tests/my-day-quick-focus.spec.js; playwright --list).
-  # TASK-150: 2314 + 61 = 2375 (38 in the new tests/my-day-press-to-edit.spec.js, 22 in tests/calendar-native-plan-identity.spec.js, 1 in tests/planning-continuity.spec.js; playwright --list).
-  WIDER_COUNT: 2375
+  # TASK-150: 2314 + 63 = 2377 (38 in the new tests/my-day-press-to-edit.spec.js, 24 in tests/calendar-native-plan-identity.spec.js, 1 in tests/planning-continuity.spec.js; playwright --list).
+  WIDER_COUNT: 2377
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -428,9 +428,9 @@ env:
   # Small fixes release with only the off switch changed (false in sw.js and www/sw.js): web 72b4ac0e139c71ca83331f3eae3a0cc261fe5bde37c392e04b1866cc9179f42e, bundle 532e55f9db2bd82ca682d9cae95600874666d98a4029fa7a5e1d17aee3abe896. Use these, not the ones above.
   # TASK-148 (eab26186): index.html, household-my-day.js/.css, focus-mode.js, learning-ui.js, token 20261231-my-day-focus, root and www/ (D:/t/pins.mjs). Was web e0877d4b..., bundle 1913ef96.... Rules unchanged.
   # TASK-148 after its red hosted run (45c75c4e): index.html and household-my-day.js, same token (never released), root and www/ (D:/t/pins.mjs). Was web d5283260..., bundle bd1ba74d... at eab26186. Rules unchanged.
-  # TASK-150 (680a6d1b): index.html, household-my-day.js/.css, planning-continuity-ui.js/.css, learning-ui.js/.css, sop-ui.js, token 20270101-press-to-edit, root and www/ (D:/t/pins.mjs). Was web e6013880..., bundle ea5fe880... at 45c75c4e. Rules unchanged.
-  RELEASE_WEB_TREE: 491cc499e6cabd338575300cb28f62a5ee742d3a2274c87c1c8a297ac77d11f2
-  RELEASE_BUNDLE_TREE: bc31a9757e937c8ef7f06bc51d3f1cc62026416e45ed295cf2ba2df50bd04b73
+  # TASK-150 (42488895): index.html, household-my-day.js/.css, planning-continuity-ui.js/.css, learning-ui.js/.css, sop-ui.js, token 20270101-press-to-edit, root and www/ (D:/t/pins.mjs). Was web e6013880..., bundle ea5fe880... at 45c75c4e. Rules unchanged.
+  RELEASE_WEB_TREE: 22099d3816fa62a88f6e9779ce07e9cf3a9ad5ae81327f048bfa846fe8653e01
+  RELEASE_BUNDLE_TREE: 89a7f7ec7517d91de82b3911584c5b81c032d9718479f26a3939833ab471f8b8
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
