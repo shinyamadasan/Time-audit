@@ -7800,20 +7800,3 @@ The 49 browser files that touch the card, Focus and Learning, run on d89bdbb7: s
 Reviewer: 37 of 37 and 25 probes of its own on eab26186.
 Hosted run 52945194482 on e23c6819: red, attempt 1; one case outside the baseline, tests/my-day-daily-workflow.spec.js "TASK-115: one refresh with ten tasks parses the accounting record at most once". Repeated here: red 4 of 4 on e23c6819, green 4 of 4 on c7a203eb, green 5 of 5 on 45c75c4e. On 45c75c4e: that file and the 37 new cases 48 of 48; npm test 3,346 passed, 0 failed, 1 skipped; lint 0 errors; www parity OK. The local run stopped at 882 of 2,015 did not report this case, so it was no evidence for it.
 Not checked: a real phone, Android, assistive technology, the live database.
-
-## My Day: press a task to edit it (TASK-150) · 2026-12-31 (Claude, the builder)
-tests/my-day-press-to-edit.spec.js: 38 cases, 38 passed on 3a16c396; fifteen of them are for the findings of Codex reviews 1 to 4, the last three red before the change.
-tests/calendar-native-plan-identity.spec.js (24 new cases) and tests/planning-continuity.spec.js (1 new): which day is stored after Today, Tomorrow, a date by hand, Start and a sync in several orders. 10 were red before 1d474b7c; the three files 135 of 135 after it. Three more cases, for a change on two devices at once, were red before 680a6d1b and are green after it. Two cases with another device's clock three minutes ahead: the one on the same day was red before 42488895; the move, with its time and a Mark done after it, was red on 42488895; both are green on 7b3a06d1.
-Related browser files on bbcdf504, four groups and npm test at once: 334 of 338 passed. One red expected the old behaviour (Type went back after a refused save; changed with review 2, point 8). Three were the "past four hours" cases below; after the last change to the test 48 of 48 with six workers.
-Before that, on 41ad6abe, five groups at once: 478 of 481. The three red ones, repeated:
-- my-day-morning.spec.js "one task reads ...": the page did not load within 30 s under the load of ten workers; 5 of 5 alone.
-- my-day-quick-focus.spec.js, two cases "past four hours, a ...": unsteady before this task too. 3 of 32 red on 41e1b153 (the released code): a check-in that is due may still be saving. In those the timer went on and nothing was saved. The other cause, found later: the app's own four-hour question opened over the card.
-Hosted run 53087344596 on 07294b4b: red in wider shard 1, calendar-native-plan-identity.spec.js "editor Save stays under the pointer ..."; 6 of 6 red here too, 6 of 6 green on 41e1b153. A regression of point 7 of review 2, missed because that file was not in my list. After 4fcc3a23: green, 11 of 11, and the whole file 31 of 31.
-All other files that use the forms were run then: 206 of 210; the four red ones are on scripts/ci-known-failures.json and are red on 41e1b153 too.
-The same run, wider shard 2: one of the "past four hours" cases red once more, the check-in was saving at the moment of the press. Check-in kept out of these cases now: 60 of 60.
-On c870a41a: nine other files that use the forms 210 of 210.
-Found by these tests on the way and mended: an unchanged form counted as changed, and the double-tap guard swallowed a press that had not opened the form.
-lint 0 errors; www parity OK; npm test: see the last line of this entry.
-Screenshots looked at: 320, 360, 768 and 1280 px, 100 % and 200 % text.
-Not checked: a real phone, Android, assistive technology, two real devices, the live database. household-my-day.spec.js needs the Meal Prep emulators and was not run.
-npm test: 3,347 tests, 3,346 passed, 0 failed, 1 skipped (exit 0)

@@ -261,7 +261,7 @@ for (const device of [PC, PHONE]) test.describe(device.name, () => {
     await form(page).locator('[name=title]').fill('Study tool use');
     await form(page).locator('[name=kind]').selectOption('task');
     await expect(chooser(page, 'learningSession')).toBeHidden();
-    await form(page).getByRole('button', { name: 'Learn', exact: true }).click();
+    await form(page).getByLabel('Activity').selectOption('learn');
     await expect(chooser(page, 'learningSession')).toBeVisible();
     await expect(chooser(page, 'learningSession').locator('option')).toHaveText(['New basic session: Write a tool definition (AI engineering)']);
     await form(page).getByRole('button', { name: 'Add', exact: true }).scrollIntoViewIfNeeded();
@@ -406,14 +406,14 @@ for (const device of [PC, PHONE]) test.describe(device.name, () => {
     const id = await addItem(page, 'Study tool use', { description: 'Keep this' });
     const plain = await itemOf(page, id);
     await edit(page, id);
-    await form(page).getByRole('button', { name: 'Learn', exact: true }).click();
+    await form(page).getByLabel('Activity').selectOption('learn');
     await expect(chooser(page, 'learningSession')).toHaveValue('session:s-ready');
     await form(page).getByRole('button', { name: 'Save', exact: true }).click();
     expect((await itemOf(page, id)).learningSessionId).toBe('s-ready');
     // Once set, the chooser is not offered again.
     await edit(page, id);
     await expect(form(page)).toContainText('Learning session: Write a tool definition');
-    await expect(form(page).getByRole('group', { name: 'Activity' })).toHaveCount(0);
+    await expect(form(page).getByLabel('Activity')).toHaveCount(0);
     await form(page).getByRole('button', { name: 'Cancel', exact: true }).click();
 
     const linked = await itemOf(page, id);
@@ -637,7 +637,7 @@ test('the form says when a session is already on another task, and offers it las
   await openApp(page, { sessions: [prepared('s-ready', 1)] });
   const first = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' }), second = await addItem(page, 'Read again');
   await edit(page, second);
-  await form(page).getByRole('button', { name: 'Learn', exact: true }).click();
+  await form(page).getByLabel('Activity').selectOption('learn');
   await expect(chooser(page, 'learningSession').locator('option')).toHaveText(['New basic session: Write a tool definition (AI engineering)', 'Write a tool definition (Ready, already on “Study tool use”)']);
   await form(page).getByRole('button', { name: 'Save', exact: true }).scrollIntoViewIfNeeded();
   await shot(page, 'PC-form-session-in-use');
@@ -652,7 +652,7 @@ test('a refused task leaves no unused session behind', async ({ page }) => {
   for (const title of ['One', 'Two', 'Three']) await addItem(page, title, {}, 'priority');
   await openForm(page);
   await form(page).locator('[name=title]').fill('Fourth priority');
-  await form(page).getByRole('button', { name: 'Learn', exact: true }).click();
+  await form(page).getByLabel('Activity').selectOption('learn');
   await form(page).getByRole('button', { name: 'Add', exact: true }).click();
   await expect(form(page).getByRole('alert')).toContainText('already full');
   expect(await storedSessions(page)).toEqual([]);
@@ -663,7 +663,7 @@ test('an SOP chosen in the form opens as a run on the row; unlinking it returns 
   await openApp(page, { sops: { schemaVersion: 1, sops: [{ id: 'sop1', title: 'Weekly review', steps: [{ id: 'st1', text: 'Clear inbox' }], updatedAt: 1790000000000 }], links: {}, runs: {} } });
   await openForm(page);
   await form(page).locator('[name=title]').fill('Review the week');
-  await form(page).getByRole('button', { name: 'SOP', exact: true }).click();
+  await form(page).getByLabel('Activity').selectOption('sop');
   await expect(chooser(page, 'activitySop')).toBeVisible();
   await form(page).getByRole('button', { name: 'Add', exact: true }).click();
   const item = await itemNamed(page, 'Review the week');

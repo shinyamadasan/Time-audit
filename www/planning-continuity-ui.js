@@ -50,7 +50,7 @@ const state = {
   staleUndo: null,     // session-only receipt for ONE exact dismissal, never a task store
   staleStatus: '',
   detail: null,
-  itemForm: null,      // task: { type, dayId?, anchorDayId, itemId?, dateTouched (a date typed by hand), dayPressed (Today or Tomorrow), savedDate, activity (as saved when the form opened) }
+  itemForm: null,      // task: { type, dayId?, anchorDayId, itemId?, dateTouched }
   browseOpen: false,
   browseFrom: 0,
   formOpen: false,
@@ -90,9 +90,6 @@ function staleSection() {
 // ── TASK-116: parts of these surfaces that stand near the top of My Day (household-my-day.js makes the empty hosts) ──
 const cardSection = () => document.getElementById('household-yesterday');
 const addHost = () => document.getElementById('household-add-form');
-/** TASK-150: the edit form opened from a task's own row. household-my-day.js keeps this element inside that row. */
-const rowHost = () => document.getElementById('household-edit-form');
-const openHost = () => (state.itemForm?.host === 'today' ? addHost() : state.itemForm?.host === 'row' ? rowHost() : null);
 /** The completion message stands with the other lasting messages (#status-dock), so none covers another; the short one goes to the top meanwhile (planning-continuity.css). */
 function noticeHost() {
   let host = document.getElementById('pc-completion-notice');
@@ -109,17 +106,6 @@ function wire(host) {
   host.addEventListener('invalid', event => { const fold = event.target.closest('details'); if (fold) fold.open = true; }, true);
   return host;
 }
-/** What a field showed before anything was typed or chosen in it. */
-const shownFirst = field => (field.type === 'hidden' ? '' : field.tagName === 'SELECT'
-  ? ([...field.options].find(option => option.defaultSelected) || field.options[0])?.value : field.defaultValue ?? field.value);
-/** These lists say nothing about the saved task: their first entry is only an offer. */
-const OFFERED = ['learningSession', 'activitySop'];
-/** The open form edits something that is still there, so what the owner did not touch follows the saved version. */
-function editsStored() {
-  if (!state.itemForm) return false;
-  return state.itemForm.type === 'task' ? !!(state.itemForm.itemId && taskFormValue().item)
-    : state.formOpen !== true && !!normalizeCommitment(repository()?.read(state.formOpen));
-}
 const painted = new WeakMap(); // host -> { html, form }: an unchanged surface is not rebuilt
 /** Redraws a surface that can hold the open form, without losing what was typed or the keyboard's place (DESIGN.md rule 5). */
 function paint(host, html) {
@@ -127,25 +113,18 @@ function paint(host, html) {
   if (last?.html === html && last.form === state.itemForm && (host.childElementCount || !html)) return;
   const form = host.querySelector('form'), active = document.activeElement;
   const kept = form && state.itemForm && last?.form === state.itemForm
-    ? { values: [...form.elements].filter(field => field.name).map(field => [field.name, field.value, shownFirst(field)]), open: !!form.querySelector('details')?.open } : null;
+    ? { values: [...form.elements].filter(field => field.name).map(field => [field.name, field.value]), open: !!form.querySelector('details')?.open } : null;
   const focused = host.contains(active) ? { name: active.name, action: active.dataset.pcAction, at: active.type === 'text' || active.type === 'textarea' ? [active.selectionStart, active.selectionEnd] : null } : null;
   host.innerHTML = html; painted.set(host, { html, form: state.itemForm });
   const next = host.querySelector('form');
   if (kept && next) {
-    const stored = editsStored();
-    for (const [name, value, first] of kept.values) {
+    for (const [name, value] of kept.values) {
+      // An untouched date follows the plan day, so only a date the owner chose is put back.
       const field = next.elements[name];
-      // A task's date: one typed by hand is put back, every other one follows the day of the plan. freshForm asks when it was also changed elsewhere.
-      if (name === 'date' && state.itemForm.type === 'task') { if (field && state.itemForm.dateTouched) field.value = value; continue; }
-      // Changed on another device meanwhile: an untouched field shows that, and a field changed in both places is asked about at Save.
-      if (stored && !OFFERED.includes(name)) {
-        if (value === first) continue;
-        if (field ? shownFirst(field) !== first && shownFirst(field) !== value : value !== 'task') state.itemForm.changedElsewhere = true;
-      }
-      if (!field) continue;
+      if (!field || (name === 'date' && state.itemForm.type === 'task' && !state.itemForm.dateTouched) || (name === 'kind' && state.itemForm.typeReset)) continue;
       field.value = value;
     }
-    if (state.itemForm.type === 'task' && !state.itemForm.dateTouched && next.elements.time?.value !== next.elements.time?.defaultValue) followTime(next);
+    state.itemForm.typeReset = false;
     next.elements.activity?.dispatchEvent(new globalThis.Event('change', { bubbles: true }));
     const fold = next.querySelector('details'); if (fold && kept.open) fold.open = true;
   }
@@ -316,9 +295,6 @@ function quickTaskTargets() {
   };
 }
 
-/** The calendar date of the saved task. */
-const savedDate = (target, item) => (target?.store === 'calendar' && item.whenDayOffset === 1 ? addCalendarDays(target.dateKey, 1) : taskDateHint(target, item.when || ''));
-
 function taskFormValue() {
   const layer = authority();
   const quick = quickTaskTargets();
@@ -326,11 +302,13 @@ function taskFormValue() {
   const item = sourceTarget ? layer.items(sourceTarget).find(candidate => candidate.id === state.itemForm.itemId) : null;
   const anchorTarget = (state.itemForm?.anchorDayId && layer?.targetById(state.itemForm.anchorDayId))
     || sourceTarget || quick.today.target;
-  // Until Today or Tomorrow is pressed the task keeps its own day, with its "next day"; after that the pressed day counts.
-  const ownDay = !!item && anchorTarget?.id === sourceTarget?.id && !state.itemForm.dayPressed;
-  const date = ownDay ? savedDate(sourceTarget, item) : taskDateHint(anchorTarget, item?.when || '');
+  const date = item && anchorTarget?.id === sourceTarget?.id
+    ? sourceTarget?.store === 'calendar' && item.whenDayOffset === 1
+      ? addCalendarDays(sourceTarget.dateKey, 1)
+      : taskDateHint(sourceTarget, item.when || '')
+    : taskDateHint(anchorTarget);
   const endTime = item ? planItemEndTime(item.when, item.durationMinutes, sourceTarget?.store === 'calendar') || '' : '';
-  return { sourceTarget, anchorTarget, item, ownDay, date, endTime, quick };
+  return { sourceTarget, anchorTarget, item, date, endTime, quick };
 }
 
 /** Is the day's Top 3 already full? The default type is then "Other task": the plan would refuse a fourth priority. */
@@ -338,15 +316,9 @@ function topPrioritiesFull(target) {
   try { return !!target && authority().items(target).filter(item => item.kind !== 'task').length >= (appContext()?.maxItems || 3); } catch { return false; }
 }
 
-/** The activity the saved task has, to notice one that came from somewhere else while the form was open. */
-const activityOf = item => [item?.activity, item?.sopId, item?.learningSessionId].map(value => value || '').join('|');
-
 function taskFormHtml() {
-  const { item, sourceTarget, date, endTime, quick } = taskFormValue();
-  state.itemForm.activity ??= activityOf(item);
-  if (item) state.itemForm.savedDate ??= savedDate(sourceTarget, item);
-  const editing = !!state.itemForm?.itemId; // also when the task is gone meanwhile: Save then says so, and nothing is added
-  const short = state.itemForm?.host === 'today' && !editing; // the fields most adds do not need are folded, so the whole form fits a phone
+  const { item, date, endTime, quick } = taskFormValue();
+  const short = state.itemForm?.host === 'today' && !item; // the fields most adds do not need are folded, so the whole form fits a phone
   const kind = (item ? item.kind === 'task' : short && topPrioritiesFull(quick.today.target)) ? 'task' : 'priority';
   // A Brain Dump or ChatGPT-added task stays on the day it was created in (plan-item-origin.js): its date is shown, not offered.
   const pinned = isFencedItem(item);
@@ -360,13 +332,12 @@ function taskFormHtml() {
   const type = `<label>Type <select name="kind"><option value="priority"${kind === 'priority' ? ' selected' : ''}>Top Priority</option><option value="task"${kind === 'task' ? ' selected' : ''}>Other task</option></select></label>`;
   const activity = globalThis.LearningUI?.formHtml(item) || '';
   return `<form class="pc-form pc-item-form" id="pc-task-form">
-    <div class="pc-head"><h3>${editing ? 'Edit planned task' : short ? 'Add a task for today' : 'Add to My Day'}</h3><button type="button" class="pc-icon" data-pc-action="close-item-form" aria-label="Close ${editing ? 'edit' : 'add'} task">✕</button></div>
-    ${editing ? '' : `<div class="pc-entry-types" role="group" aria-label="What to add"><button type="button" class="btn sm primary" aria-pressed="true">Task</button><button type="button" class="btn sm ghost" data-pc-action="add-commitment" aria-pressed="false">Commitment</button></div>`}
+    <div class="pc-head"><h3>${item ? 'Edit planned task' : short ? 'Add a task for today' : 'Add to My Day'}</h3><button type="button" class="pc-icon" data-pc-action="close-item-form" aria-label="Close add task">✕</button></div>
+    ${item ? '' : `<div class="pc-entry-types" role="group" aria-label="What to add"><button type="button" class="btn sm primary" aria-pressed="true">Task</button><button type="button" class="btn sm ghost" data-pc-action="add-commitment" aria-pressed="false">Commitment</button></div>`}
     <label>What do you want to do?<input name="title" maxlength="200" value="${escape(item?.task || '')}" required autofocus></label>
-    ${activity}
-    ${short || state.itemForm?.host === 'row' ? `${type}<details class="pc-more-fields"><summary>Day, time and details</summary>${rest}</details>` : `${rest}${type}`}
+    ${short ? `${type}<details class="pc-more-fields"><summary>Day, time and details</summary>${rest}${activity}</details>` : `${rest}${type}${activity}`}
     ${state.formError ? `<p class="pc-error" role="alert">${escape(state.formError)}</p>` : ''}
-    <div class="pc-form-actions"><button type="submit" class="btn sm primary">${editing ? 'Save' : 'Add'}</button><button type="button" class="btn sm ghost" data-pc-action="close-item-form">Cancel</button></div>
+    <div class="pc-form-actions"><button type="submit" class="btn sm primary">${item ? 'Save' : 'Add'}</button><button type="button" class="btn sm ghost" data-pc-action="close-item-form">Cancel</button></div>
   </form>`;
 }
 
@@ -384,10 +355,11 @@ function followToday() {
  *  scheduling mode must reset with the visible date hint. Keeping
  *  dateTouched=true here would make the hint act like an explicit reschedule. */
 function refuseTaskForm(message) {
-  // Everything typed or chosen stays (paint), only the date goes back. Say so, or the next Add would land on another day unseen.
+  // The typed text stays (paint), only the date goes back. Say so, or the next Add would land on another day unseen.
   const task = state.itemForm?.type === 'task';
-  state.formError = task && state.itemForm.dateTouched ? `${message} The date is back to the first one: choose it again if you want another day.` : message;
-  if (task) state.itemForm.dateTouched = false;
+  const edited = task && !!state.itemForm.itemId; // a refused edit also goes back to the saved type, as before
+  state.formError = task && state.itemForm.dateTouched ? `${message} The date${edited ? ' and type are' : ' is'} back to the first one${edited ? 's: choose them' : ': choose it'} again if you want another day.` : message;
+  if (task) { state.itemForm.dateTouched = false; state.itemForm.typeReset = edited; }
 }
 
 /** The word for the day a task was added to, as the owner would say it. */
@@ -396,44 +368,11 @@ function addedDayWord(target) {
   return target.id === quick.today.target?.id ? 'today' : target.id === quick.tomorrow.target?.id ? 'tomorrow' : dayWindowLabel(target);
 }
 
-/** Brings an edit form up to date with the saved version before it is saved. Null when the owner has to look first. */
-function freshForm(form) {
-  if (!editsStored()) return form;
-  const id = form.id; render();
-  if (!state.itemForm) return null;
-  form = document.getElementById(id);
-  const { item, sourceTarget, ownDay } = state.itemForm.type === 'task' ? taskFormValue() : {};
-  const date = item && savedDate(sourceTarget, item);
-  if (date !== state.itemForm.savedDate) {
-    state.itemForm.savedDate = date;
-    // A Start changed or emptied here is a change of the same schedule.
-    if (form?.elements.time.value !== (item?.when || '') || ((state.itemForm.dateTouched || !ownDay) && form?.elements.date.value !== date)) state.itemForm.changedElsewhere = true;
-  }
-  const activity = state.itemForm.type === 'task' ? activityOf(item) : undefined;
-  if (activity !== state.itemForm.activity) {
-    state.itemForm.activity = activity;
-    const chosen = form?.elements.activity;
-    // Never two on one task: the saved one stays (its SOP or session may still be on its way to this device).
-    if (['learn', 'sop'].includes(chosen?.value)) {
-      chosen.value = '';
-      state.formError = 'This task was given an activity somewhere else, and that one is kept. Check the form, then press Save again.';
-      return null;
-    }
-  }
-  if (state.itemForm.changedElsewhere) {
-    state.itemForm.changedElsewhere = false;
-    state.formError = 'This was also changed somewhere else. Check it, then press Save again to keep what is in the form.';
-    return null;
-  }
-  return form;
-}
-
 function submitTaskForm(form) {
   const layer = authority();
   const context = appContext();
   if (!layer || !context) { refuseTaskForm('Your plan is still loading.'); return; }
   if (followToday()) return; // the screen did not say it yet: the next press adds
-  form = freshForm(form); if (!form) return;
   const data = new FormData(form);
   const title = String(data.get('title') || '').trim();
   const date = String(data.get('date') || '');
@@ -476,19 +415,19 @@ function submitTaskForm(form) {
   try {
     if (state.itemForm?.itemId) {
       activity = globalThis.LearningUI?.takeActivity(data, { itemId: state.itemForm.itemId, item: editing.item, target: resolved.target }) || null;
-      layer.updateItem({ sourceTarget: editing.sourceTarget, itemId: state.itemForm.itemId, destination: resolved.target, changes: { ...changes, ...activity?.fields }, stamp: resolved.target.id === editing.sourceTarget.id ? stampStaleMutation : stamp }); // a move wins by its own number, and its time stays the real one
+      layer.updateItem({ sourceTarget: editing.sourceTarget, itemId: state.itemForm.itemId, destination: resolved.target, changes: { ...changes, ...activity?.fields }, stamp: stamp });
     } else {
       const item = { ...context.createItem(title, time, kind), ...(durationMinutes ? { durationMinutes } : {}), ...(description ? { description } : {}) };
       activity = globalThis.LearningUI?.takeActivity(data, { itemId: item.id, target: resolved.target }) || null;
       layer.addItem({ destination: resolved.target, item: { ...item, ...activity?.fields } });
     }
     activity?.done();
-    const added = !state.itemForm?.itemId, closed = state.itemForm;
+    const added = !state.itemForm?.itemId, inCard = state.itemForm?.host === 'today';
     state.itemForm = null;
     state.formError = '';
     globalThis.refreshAuthoritativePlanSurfaces?.();
     if (added && typeof globalThis.showToast === 'function') globalThis.showToast(`Added to ${addedDayWord(resolved.target)} · ${title}`);
-    leaveForm(closed);
+    if (inCard) focusAddButton();
   } catch (err) {
     try { activity?.undo(); } catch { /* the unused session stays; it is never shown on an item */ }
     // Just after a time zone change today itself can be over: then no promise that the next press adds.
@@ -534,21 +473,16 @@ function describeRefusal(result) {
   return 'That commitment could not be saved.';
 }
 
-/** `choice`: which of the two real instants of a repeated clock time, 'earlier' or 'later'. */
-function submitCommitmentForm(form, choice = null) {
+function submitCommitmentForm(form) {
   const repo = repository();
   if (!repo) { state.formError = 'Commitments are still loading.'; return; }
-  form = freshForm(form); if (!form) return;
   const input = readForm(form);
   if (!input.title) { state.formError = 'Name the commitment first.'; return; }
   if (!input.date) { state.formError = 'Choose a date.'; return; }
-  const editingId = state.formOpen !== true ? state.formOpen : null, asked = state.formPending;
-  // The answer counts only for the clock time that was asked about, not for one typed since.
-  if (choice && asked && ['date', 'time', 'timezone'].every(key => asked[key] === input[key])) input.disambiguate = choice;
-  state.formPending = null;
+  const editingId = state.formOpen !== true ? state.formOpen : null;
   const result = editingId ? repo.update(editingId, input) : repo.create(input);
   if (!result.ok) {
-    if (result.reason === 'ambiguous') state.formPending = input;
+    if (result.reason === 'ambiguous') state.formPending = { ...input, editingId };
     state.formError = describeRefusal(result);
     return;
   }
@@ -557,14 +491,21 @@ function submitCommitmentForm(form, choice = null) {
 
 /** Re-submits a previously ambiguous commitment with the owner's explicit choice. */
 function resolveAmbiguous(choice) {
-  const form = document.getElementById('pc-commitment-form');
-  if (!state.formPending || !form) return;
-  submitCommitmentForm(form, choice); // what the form says now, also what was typed since the question
-  render();
+  const repo = repository();
+  const pending = state.formPending;
+  if (!repo || !pending) return;
+  const input = { ...pending, disambiguate: choice };
+  delete input.editingId;
+  const result = pending.editingId ? repo.update(pending.editingId, input) : repo.create(input);
+  if (!result.ok) { state.formError = describeRefusal(result); return; }
+  afterCommitmentWrite(result.record.id);
 }
 
-function afterCommitmentWrite(id, closes = true) {
-  if (closes) { state.formOpen = false; state.itemForm = null; state.formError = ''; state.formPending = null; }
+function afterCommitmentWrite(id) {
+  state.formOpen = false;
+  state.itemForm = null;
+  state.formError = '';
+  state.formPending = null;
   try { sync()?.syncCommitment(id); } catch { /* offline — pushAllLocal retries on reconnect */ }
   globalThis.refreshAuthoritativePlanSurfaces?.();
   render();
@@ -575,7 +516,7 @@ function deleteCommitment(id) {
   if (!repo) return;
   const result = repo.remove(id);
   if (!result.ok) { state.formError = describeRefusal(result); render(); return; }
-  afterCommitmentWrite(id, state.itemForm?.type === 'commitment' && state.formOpen === id); // a form about something else stays
+  afterCommitmentWrite(id);
 }
 
 // ── future personal-day browser ─────────────────────────────────────────────
@@ -1064,7 +1005,7 @@ function noticeFor(result) {
   return result && result.demoted ? MOVED_AS_TASK_NOTICE : '';
 }
 
-/** Must beat the source revision: same-tick repeated actions, and an edit of what a device with a clock ahead has just sent. */
+/** Both directions must beat the source revision, including same-tick repeated actions. */
 function stampStaleMutation(value) {
   const next = stamp(value);
   return { ...next, updatedAt: Math.max(next.updatedAt, (Number(value.updatedAt) || 0) + 1) };
@@ -1075,7 +1016,6 @@ function staleAction(action, itemId, dayId) {
   if (!layer) return;
   const inCard = state.fromCard;
   if (inCard && completionDialog?.open && action !== 'dismiss') closeCompletionBacklog(); // what follows is on the page behind it
-  if (action === 'move-edit' && keepUnsaved()) return; // before the task is moved
   const sourceTarget = layer.targetById(dayId);
   if (!sourceTarget) { setNotice('That day cannot be resolved right now.', 'error'); render(); return; }
   try {
@@ -1115,52 +1055,18 @@ function staleAction(action, itemId, dayId) {
   if (inCard && action === 'move-edit' && state.itemForm?.host === 'today') showAddForm();
 }
 
-/** A form that opens moves the page, so the second tap of a double tap would press whatever came under the finger. */
-let lastPress = null, opener = null; // opener: the press that opened the form, and when
-function ignoreSecondTap(event) {
-  const same = event.detail && opener && Math.hypot(event.clientX - opener.x, event.clientY - opener.y) < 24;
-  if (same && event.timeStamp - opener.at < 350) { event.preventDefault(); event.stopImmediatePropagation(); return; }
-  if (event.type !== 'click') return;
-  opener = null; // something else was pressed in between
-  lastPress = event.detail ? { x: event.clientX, y: event.clientY } : null;
-}
 /** Brings the form in the My priorities card into view, whole, with the keyboard in its first field. */
-const showAddForm = () => showForm(addHost());
-function showForm(host) {
-  opener = lastPress && globalThis.event?.type === 'click' ? { ...lastPress, at: performance.now() } : null;
-  const form = host?.querySelector('form');
+function showAddForm() {
+  const form = addHost()?.querySelector('form');
   form?.querySelector('input')?.focus({ preventScroll: true });
-  form?.scrollIntoView({ block: host === rowHost() ? 'nearest' : 'start', behavior: 'instant' });
+  form?.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
-/** A form with something typed or chosen in it is not replaced by another one: it comes into view and says so. */
-function unsaved() {
-  const form = state.itemForm && (document.getElementById('pc-task-form') || document.getElementById('pc-commitment-form'));
-  const { type, itemId, dayId, anchorDayId, followsToday, dayPressed } = state.itemForm || {}, stored = form && dayPressed && type === 'task' ? taskFormValue() : {};
-  const otherDay = type === 'task' && (itemId ? anchorDayId !== dayId || (stored.item && form.elements.date.value !== savedDate(stored.sourceTarget, stored.item)) : followsToday === false); // Today or Tomorrow was pressed
-  return form && (otherDay || [...form.elements].some(field => (field.type === 'hidden' ? field.value && field.value !== 'task'
-    : field.name && !OFFERED.includes(field.name) && field.value !== shownFirst(field)))) ? form : null;
-}
-function keepUnsaved() {
-  const form = unsaved();
-  if (!form) return false;
-  if (!openHost()) globalThis.HouseholdMyDay?.openTools(SECTION_ID);
-  for (let fold = form.closest('details'); fold; fold = fold.parentElement.closest('details')) fold.open = true;
-  form.elements.title.focus({ preventScroll: true }); form.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-  globalThis.showToast?.('Save or cancel this one first.');
-  return true;
-}
-function closeForm() {
-  const closed = state.itemForm;
-  state.itemForm = null; state.formOpen = false; state.formError = ''; state.formPending = null; render(); leaveForm(closed);
-}
-/** The keyboard goes back to where the form was opened. */
-function leaveForm(form) {
-  if (form?.host === 'today' || (form?.host === 'row' && !globalThis.HouseholdMyDay?.focusTask(form.itemId))) focusAddButton();
-}
-/** Escape closes a form while nothing is typed or chosen in it; typed text is not thrown away by one key. */
-function closeUnchanged(event) {
-  if (event.key !== 'Escape' || event.isComposing || !state.itemForm || unsaved()) return;
-  event.preventDefault(); event.stopPropagation(); closeForm();
+/** Escape closes the add form while nothing is typed in it; typed text is not thrown away by one key. */
+function closeEmptyForm(event) {
+  const fields = event.currentTarget.querySelector('form')?.elements;
+  if (event.key !== 'Escape' || event.isComposing || !fields?.title || fields.title.value.trim() || fields.description?.value.trim()) return;
+  event.preventDefault(); event.stopPropagation();
+  state.itemForm = null; state.formError = ''; render(); focusAddButton();
 }
 function focusAddButton() {
   const button = document.getElementById('household-add-button');
@@ -1257,7 +1163,7 @@ export function render() {
   const raw = lastRaw = layer.rawStaleUnfinished?.(nowMs) || layer.staleUnfinished(nowMs);
   globalThis.TaskCompletions?.ensure(raw.items);
   const stale = layer.staleUnfinished(nowMs);
-  const host = openHost();
+  const inCard = state.itemForm?.host === 'today' && !!addHost();
   followToday();
   let html = '', editor = '';
   try {
@@ -1271,19 +1177,18 @@ export function render() {
       : state.detail === 'commitments' ? upcomingHtml(nowMs) : '';
     html = notice
       + '<div class="pc-command-row"><button type="button" class="btn primary" data-pc-action="open-item-form">＋ Add</button></div>'
-      + (host ? '' : editor) + detail;
+      + (inCard ? '' : editor) + detail;
   } catch (err) {
     html = `<section class="pc-block"><p class="pc-muted" role="alert">Planning surfaces are unavailable right now. (${escape(err.message)})</p></section>`;
   }
   root.hidden = false;
   paint(root, html);
   if (addHost()) {
-    paint(wire(addHost()), host === addHost() ? editor : '');
-    addHost().onkeydown = closeUnchanged;
+    paint(wire(addHost()), inCard ? editor : '');
+    addHost().onkeydown = closeEmptyForm;
     const button = document.getElementById('household-add-button');
-    if (button) button.hidden = host === addHost();
+    if (button) button.hidden = inCard;
   }
-  if (rowHost()) { paint(wire(rowHost()), host === rowHost() ? editor : ''); rowHost().onkeydown = closeUnchanged; }
   const feedback = state.staleStatus ? `<div class="pc-notice pc-stale-feedback" role="status"><span>${escape(state.staleStatus)}</span>
       ${state.staleUndo ? `<span class="pc-stale-full-title">${escape(state.staleUndo.task)}</span><button type="button" class="btn sm ghost" data-pc-action="undo-dismiss">Undo</button>` : ''}
       <button type="button" class="pc-icon" data-pc-action="close-stale-status" aria-label="Dismiss unfinished notice">Close</button></div>` : '';
@@ -1324,15 +1229,19 @@ function onClick(event) {
   if (handleCompletionAction(action, control)) return;
   switch (action) {
     case 'open-item-form': {
-      if (keepUnsaved()) break;
       const current = authority()?.current();
       state.itemForm = { type: 'task', anchorDayId: current?.id, followsToday: true, dateTouched: false };
       state.formOpen = false; state.formError = ''; render(); break;
     }
-    case 'add-commitment': if (keepUnsaved()) break; state.itemForm = { type: 'commitment', ...(state.itemForm?.host ? { host: state.itemForm.host } : {}) }; state.formOpen = true; state.formError = ''; state.formPending = null; render(); break;
-    case 'close-item-form': case 'close-form': closeForm(); break;
-    case 'open-form': if (keepUnsaved()) break; state.itemForm = { type: 'commitment' }; state.formOpen = true; state.formError = ''; state.formPending = null; render(); break;
-    case 'edit-commitment': if (keepUnsaved()) break; state.itemForm = { type: 'commitment' }; state.formOpen = id; state.formError = ''; state.formPending = null; render(); break;
+    case 'add-commitment': state.itemForm = { type: 'commitment', ...(state.itemForm?.host ? { host: state.itemForm.host } : {}) }; state.formOpen = true; state.formError = ''; state.formPending = null; render(); break;
+    case 'close-item-form': case 'close-form': {
+      const inCard = state.itemForm?.host === 'today';
+      state.itemForm = null; state.formOpen = false; state.formError = ''; state.formPending = null; render();
+      if (inCard) focusAddButton();
+      break;
+    }
+    case 'open-form': state.itemForm = { type: 'commitment' }; state.formOpen = true; state.formError = ''; state.formPending = null; render(); break;
+    case 'edit-commitment': state.itemForm = { type: 'commitment' }; state.formOpen = id; state.formError = ''; state.formPending = null; render(); break;
     case 'delete-commitment': deleteCommitment(id); break;
     case 'dst-earlier': resolveAmbiguous('earlier'); break;
     case 'dst-later': resolveAmbiguous('later'); break;
@@ -1350,8 +1259,7 @@ function onClick(event) {
       if (state.itemForm?.type === 'task') {
         state.itemForm.anchorDayId = control.dataset.day;
         state.itemForm.followsToday = control.dataset.day === authority()?.current()?.id;
-        state.itemForm.dateTouched = false; state.itemForm.dayPressed = true;
-        if (input?.form.elements.time.value) followTime(input.form); // in a My Day that does not start at midnight the time decides the date
+        state.itemForm.dateTouched = false;
       }
       break;
     }
@@ -1398,21 +1306,21 @@ function onInput(event) {
     return;
   }
   if (input.name !== 'time' || state.itemForm.dateTouched) return;
-  followTime(input.form, true);
+  followTime(input.form);
 }
 
-/** An untouched date shows the calendar date that the typed Start falls on inside the chosen My Day. `typed`: Start was emptied just now, so End goes too. */
-function followTime(form, typed = false) {
+/** An untouched date shows the calendar date that the typed Start falls on inside the chosen My Day. */
+function followTime(form) {
   const input = form.elements.time, dateInput = form.elements.date;
   if (!input || !dateInput) return;
   const editing = taskFormValue();
   if (!input.value) {
     const endInput = form.elements.endTime;
-    if (endInput && typed) endInput.value = '';
+    if (endInput) endInput.value = '';
     dateInput.value = taskDateHint(editing.anchorTarget);
     return;
   }
-  if (editing.ownDay && editing.anchorTarget.store === 'calendar' && editing.item.whenDayOffset === 1) {
+  if (editing.anchorTarget?.store === 'calendar' && editing.item?.whenDayOffset === 1) {
     dateInput.value = addCalendarDays(editing.anchorTarget.dateKey, 1);
     return;
   }
@@ -1433,7 +1341,6 @@ if (typeof window !== 'undefined') {
     refresh: refreshPlanningContinuityIfMounted,
     commitmentsForTarget: target => commitmentsForTarget(allCommitments(), target),
     editTask(dayId, itemId) {
-      if (keepUnsaved()) return;
       state.itemForm = { type: 'task', dayId, anchorDayId: dayId, itemId, dateTouched: false };
       state.formOpen = false;
       state.formError = '';
@@ -1441,7 +1348,6 @@ if (typeof window !== 'undefined') {
       section()?.scrollIntoView({ block: 'start', behavior: 'instant' });
     },
     editCommitment(id) {
-      if (keepUnsaved()) return;
       state.itemForm = { type: 'commitment' };
       state.formOpen = id;
       state.formError = '';
@@ -1450,28 +1356,10 @@ if (typeof window !== 'undefined') {
     },
     /** TASK-116: the same form, opened in the My priorities card instead of inside the closed tools. */
     addForToday() {
-      if (keepUnsaved()) return;
       state.itemForm = { type: 'task', host: 'today', anchorDayId: authority()?.current()?.id, followsToday: true, dateTouched: false };
       state.formOpen = false; state.formError = ''; state.formPending = null;
       render(); showAddForm();
     },
-    /** TASK-150: the edit form at the task's own row in My Day. A second press closes it while nothing is changed. */
-    editInRow(dayId, itemId) {
-      if (keepUnsaved()) return;
-      if (state.itemForm?.host === 'row' && state.itemForm.itemId === itemId) { closeForm(); return; }
-      state.itemForm = { type: 'task', host: 'row', dayId, anchorDayId: dayId, itemId, dateTouched: false };
-      state.formOpen = false; state.formError = ''; state.formPending = null;
-      render(); globalThis.HouseholdMyDay?.refresh(); showForm(rowHost());
-    },
-    /** My Day is on the screen again: an open form offers what was added meanwhile (a Learning Plan), and is in view. */
-    refreshForm() {
-      if (!state.itemForm) return;
-      render(); if (openHost()) openHost().querySelector('form')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-    },
-    /** The task whose row holds the form now, or null. */
-    editedInRow: () => (state.itemForm?.host === 'row' ? state.itemForm.itemId : null),
-    /** The open form itself, to tell it later from another one; null when none is open. */
-    openForm: () => state.itemForm || null,
     fillLateTicks,
     openDetails(detail) { state.detail = detail; render(); section()?.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   };
@@ -1480,9 +1368,6 @@ if (typeof window !== 'undefined') {
   const root = section();
   wire(root);
   wire(staleSection());
-  for (const type of ['mousedown', 'click']) document.addEventListener(type, ignoreSecondTap, true);
-  // Back, reload or closing the tab: the browser asks first while something typed is not saved.
-  window.addEventListener('beforeunload', event => { if (unsaved()) { event.preventDefault(); event.returnValue = true; } });
   render();
   globalThis.refreshMyDayTimeline?.();
 }

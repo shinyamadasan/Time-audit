@@ -123,13 +123,15 @@ for (const [name, size] of [['PC', PC], ['phone', PHONE]]) {
     expect(both).toHaveLength(2); expect(both[1]).toMatchObject({ planItemId: id, tsStart: facts.from }); expect(both[1].tsStart).toBeGreaterThanOrEqual(both[0].ts);
   });
 
-  test(`${name}: with nothing running, one tap on "Do first" starts Focus on that task; Start only tracks`, async ({ page }) => {
-    await openApp(page, size); await expect(button(header(page), 'Focus')).toBeVisible();
-    const id = await addItem(page, LONG); await expect(button(header(page), 'Focus')).toBeHidden(); // TASK-150: "Do first" has one
+  test(`${name}: with nothing running, one tap at the top or on "Do first" starts Focus on that task; Start only tracks`, async ({ page }) => {
+    await openApp(page, size); const id = await addItem(page, LONG);
     await fits(page, header(page)); await fits(page, hero(page)); await shot(page, `${name}-idle`);
     await button(hero(page), `Focus: ${LONG}`).click(); await inWork(page);
     expect(await focusFacts(page)).toMatchObject({ task: LONG, item: id, open: true });
     expect(await saved(page)).toEqual([]);
+    await page.evaluate(() => confirmExitFocus()); await drain(page); await page.waitForFunction(() => !focusModeOn);
+    await button(header(page), 'Focus').click(); await inWork(page);
+    expect(await focusFacts(page)).toMatchObject({ task: LONG, item: id, open: true });
     await page.evaluate(() => confirmExitFocus()); await drain(page); await page.waitForFunction(() => !focusModeOn);
     await startTask(page, LONG);
     expect(await page.evaluate(() => [pomodoroPhase, focusModeOn, currentTaskPlanItemId])).toEqual(['idle', false, id]);
@@ -199,10 +201,8 @@ test('another device, Away and a break: no Focus button, and their own words ins
   await expect(button(card(page), 'Take over')).toBeVisible(); await expect(button(card(page), 'Focus')).toHaveCount(0); await expect(elapsed(page)).toHaveText('');
 });
 
-/** The app's own question after four hours, and its check-in, come by themselves when they are due (tests/accounting-long-timer.spec.js). Here the one would cover the card, and the other hold up a press, at a random moment. */
-const noCheckin = page => page.evaluate(() => { window.longTimerCheckin = () => {}; window.doPing = async () => false; });
 for (const online of [false, true]) test(`past four hours Focus asks for the end first; ${online ? 'then it saves that time once and starts' : 'when the connection goes while it asks, nothing is stopped'}`, async ({ page }) => {
-  await openApp(page); await noCheckin(page); const id = await addItem(page, 'Write the report'); await startTask(page, 'Write the report'); await advance(page, 250 * 60);
+  await openApp(page); const id = await addItem(page, 'Write the report'); await startTask(page, 'Write the report'); await advance(page, 250 * 60);
   const from = await started(page);
   await button(card(page), 'Focus').click(); const right = page.getByRole('button', { name: /^It is right as it is/ }); await expect(right).toBeVisible();
   if (!online) await page.evaluate(() => { _timeAckOnline.online = false; });
@@ -215,12 +215,11 @@ for (const online of [false, true]) test(`past four hours Focus asks for the end
 
 // The device fills up while the question is open. `freed`: room comes back while the app is making room, and the connection goes meanwhile.
 for (const learning of [false, true]) for (const freed of [false, true]) test(`past four hours, ${learning ? 'a learning item' : 'a task'}: ${freed ? 'the connection goes while room is made' : 'too little room is left for Focus after the question'}: nothing is stopped, and Focus works later`, async ({ page }) => {
-  await openApp(page); await noCheckin(page); const id = await addItem(page, 'Write the report', learning ? { activity: 'learn', learningSessionId: 's-ready' } : {});
+  await openApp(page); const id = await addItem(page, 'Write the report', learning ? { activity: 'learn', learningSessionId: 's-ready' } : {});
   await page.evaluate(id => _startTimer('Write the report', id), id); await page.waitForFunction(() => running && !shownTimer().waits); await drain(page); await advance(page, 250 * 60);
   const from = await started(page);
   await expect(button(card(page), 'Focus')).toBeEnabled(); await button(card(page), 'Focus').click();
   const right = page.getByRole('button', { name: /^It is right as it is/ }); await expect(right).toBeVisible();
-  await drain(page); await expect.poll(() => page.evaluate(() => accountingHasPending())).toBe(false); // a check-in is due after four hours: let it finish
   const left = await page.evaluate(freed => {
     const room = accountingCoordinator().recordRoom(); localStorage.setItem('zz-filler', 'f'.repeat(room - 25_000 - 9));
     if (freed) { const make = accountingMakesRoom; window.accountingMakesRoom = async (...args) => { window.__made = true; localStorage.removeItem('zz-filler'); const done = await make(...args); _timeAckOnline.online = false; return done; }; }
@@ -230,13 +229,11 @@ for (const learning of [false, true]) for (const freed of [false, true]) test(`p
   await right.click();
   await expect(page.locator('#toast')).toContainText(freed ? 'Your timer keeps running' : 'too little storage left');
   if (freed) expect(await page.evaluate(() => window.__made)).toBe(true);
-  // The check-in that is due may just be saving: the only thing that may still be on its way, and not for long.
-  expect(await page.evaluate(() => [running, taskStartTime, focusModeOn, pomodoroPhase, !!accountingPendingStop()])).toEqual([true, from, false, 'idle', false]);
-  await expect.poll(() => page.evaluate(() => accountingHasPending())).toBe(false);
+  expect(await page.evaluate(() => [running, taskStartTime, focusModeOn, pomodoroPhase, accountingHasPending()])).toEqual([true, from, false, 'idle', false]);
   expect(await saved(page)).toEqual([]);
   await page.evaluate(() => { localStorage.removeItem('zz-filler'); _timeAckOnline.online = true; });
   // The check-in that is due may just be saving; then the press is refused in words, as always, and the next one works.
-  await expect(async () => { await drain(page); if (!await right.isVisible()) await button(card(page), 'Focus').click({ timeout: 1000 }); await expect(right).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 15000 });
+  await expect(async () => { await drain(page); await button(card(page), 'Focus').click({ timeout: 1000 }); await expect(right).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 15000 });
   await right.click(); await inWork(page);
   expect(await saved(page)).toEqual([expect.objectContaining({ planItemId: id, tsStart: from, blockIntervalMin: 250 })]);
 });
@@ -257,13 +254,13 @@ for (const [length, left, starts] of [[200, 48_100, true], [1100, 48_000, false]
   expect(await saved(page)).toHaveLength(2);
 });
 
-test('a Stop that still waits: Focus on "Do first" is off until it is saved', async ({ page }) => {
+test('a Stop that still waits: both Focus buttons are off until it is saved', async ({ page }) => {
   await openApp(page); await addItem(page, 'Write the report'); await startTask(page, 'Write the report'); await advance(page, 480);
   await page.evaluate(() => { window.__timeAckDropPatch = true; }); await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden();
-  const focus = button(hero(page), 'Focus: Write the report');
-  await expect(focus).toBeVisible(); await expect(focus).toBeDisabled(); await expect(button(header(page), 'Focus')).toBeHidden();
+  const both = [button(header(page), 'Focus'), button(hero(page), 'Focus: Write the report')];
+  for (const focus of both) { await expect(focus).toBeVisible(); await expect(focus).toBeDisabled(); }
   await expect(button(hero(page), 'Start: Write the report')).toBeEnabled();
-  await page.evaluate(() => { window.__timeAckDropPatch = false; }); await expect.poll(async () => { await drain(page); return focus.isEnabled(); }, { timeout: 15000 }).toBe(true);
+  await page.evaluate(() => { window.__timeAckDropPatch = false; }); await expect.poll(async () => { await drain(page); return both[0].isEnabled(); }, { timeout: 15000 }).toBe(true); await expect(both[1]).toBeEnabled();
   expect(await saved(page)).toHaveLength(1);
 });
 
