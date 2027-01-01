@@ -339,6 +339,25 @@ test('a half-typed SOP stays when "Add an SOP" is pressed again, and is gone onc
   await button(sop, 'Save SOP').click(); await expect(field(page, 'activitySop').locator('option:checked')).toHaveText('Weekly review'); await expect(sop.locator('input')).toHaveValue(''); await expect(sop).toBeHidden();
 });
 
+test('a new SOP is chosen only in the form that asked for it', async ({ page }) => {
+  await openApp(page, { sops: null }); const ids = [await addItem(page, 'Write the report'), await addItem(page, 'Call the bank')];
+  await openTask(page, 'Write the report'); await press(page, 'SOP'); await press(page, 'Add an SOP');
+  const sop = page.locator('.sop-create-form'); await sop.locator('input').fill('From the first task'); await sop.locator('textarea').fill('One'); await press(page, 'Cancel');
+  await page.evaluate(sops => { localStorage.setItem(`ta3-sops-v1:${roomCode}`, JSON.stringify(sops)); SopUI.refreshFromSync(); }, SOPS);
+  await openTask(page, 'Call the bank'); await press(page, 'SOP'); await expect(field(page, 'activitySop').locator('option:checked')).toHaveText('Weekly review');
+  await button(sop, 'Save SOP').click(); await expect(field(page, 'activitySop').locator('option')).toHaveCount(2);
+  await expect(field(page, 'activitySop').locator('option:checked')).toHaveText('Weekly review');
+  await press(page, 'Save'); await expect(form(page)).toHaveCount(0);
+  expect(await itemOf(page, ids[1])).toMatchObject({ activity: 'sop', sopId: 'sop1' }); expect((await itemOf(page, ids[0])).activity).toBeUndefined();
+});
+
+test('an End without a Start is refused and stays; emptying Start still empties End', async ({ page }) => {
+  await openApp(page); await addItem(page, 'Write the report'); await openTask(page, 'Write the report'); await form(page).getByText('Day, time and details').click();
+  await field(page, 'endTime').fill('15:00'); await press(page, 'Save'); await expect(form(page).getByRole('alert')).toContainText('Choose a Start before setting an End.');
+  await expect(field(page, 'endTime')).toHaveValue('15:00'); await redraw(page); await expect(field(page, 'endTime')).toHaveValue('15:00');
+  await field(page, 'time').fill('14:00'); await field(page, 'time').fill(''); await expect(field(page, 'endTime')).toHaveValue('');
+});
+
 test('phone: a double tap only opens the form; it chooses nothing in it and does not close it', async ({ page }) => {
   await openApp(page, { size: PHONE }); const ids = [await addItem(page, 'Write the report'), await addItem(page, 'Call the bank')];
   for (const [id, text] of [[ids[0], 'Write the report'], [ids[1], 'Call the bank']]) {

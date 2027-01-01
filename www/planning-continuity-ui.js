@@ -1387,17 +1387,17 @@ function onInput(event) {
     return;
   }
   if (input.name !== 'time' || state.itemForm.dateTouched) return;
-  followTime(input.form);
+  followTime(input.form, true);
 }
 
-/** An untouched date shows the calendar date that the typed Start falls on inside the chosen My Day. */
-function followTime(form) {
+/** An untouched date shows the calendar date that the typed Start falls on inside the chosen My Day. `typed`: Start was emptied just now, so End goes too. */
+function followTime(form, typed = false) {
   const input = form.elements.time, dateInput = form.elements.date;
   if (!input || !dateInput) return;
   const editing = taskFormValue();
   if (!input.value) {
     const endInput = form.elements.endTime;
-    if (endInput) endInput.value = '';
+    if (endInput && typed) endInput.value = '';
     dateInput.value = taskDateHint(editing.anchorTarget);
     return;
   }
@@ -1459,6 +1459,8 @@ if (typeof window !== 'undefined') {
     },
     /** The task whose row holds the form now, or null. */
     editedInRow: () => (state.itemForm?.host === 'row' ? state.itemForm.itemId : null),
+    /** The open form itself, to tell it later from another one; null when none is open. */
+    openForm: () => state.itemForm || null,
     fillLateTicks,
     openDetails(detail) { state.detail = detail; render(); section()?.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   };

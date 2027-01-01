@@ -199,8 +199,8 @@ test('another device, Away and a break: no Focus button, and their own words ins
   await expect(button(card(page), 'Take over')).toBeVisible(); await expect(button(card(page), 'Focus')).toHaveCount(0); await expect(elapsed(page)).toHaveText('');
 });
 
-/** The app's own question after four hours opens by itself when it is due (tests/accounting-long-timer.spec.js). Here it would cover the card at a random moment. */
-const noCheckin = page => page.evaluate(() => { window.longTimerCheckin = () => {}; });
+/** The app's own question after four hours, and its check-in, come by themselves when they are due (tests/accounting-long-timer.spec.js). Here the one would cover the card, and the other hold up a press, at a random moment. */
+const noCheckin = page => page.evaluate(() => { window.longTimerCheckin = () => {}; window.doPing = async () => false; });
 for (const online of [false, true]) test(`past four hours Focus asks for the end first; ${online ? 'then it saves that time once and starts' : 'when the connection goes while it asks, nothing is stopped'}`, async ({ page }) => {
   await openApp(page); await noCheckin(page); const id = await addItem(page, 'Write the report'); await startTask(page, 'Write the report'); await advance(page, 250 * 60);
   const from = await started(page);

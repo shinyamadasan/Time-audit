@@ -370,7 +370,7 @@ export function createLearningUi({
     for (const button of choice.querySelectorAll('[data-activity-pick]')) button.setAttribute('aria-pressed', String(button.dataset.activityPick === value));
     for (const part of choice.querySelectorAll('[data-activity-for]')) part.hidden = open || part.dataset.activityFor !== value;
   }
-  let awaitsSop = false; // "Add an SOP" was pressed in the form: the new one is chosen there as soon as it is saved
+  let awaitsSop = null; // the open form in which "Add an SOP" was pressed: the new one is chosen there, and in no other form, as soon as it is saved
   function onActivity(target) {
     const pick = target.closest('[data-activity-pick]'), change = target.closest('[data-activity-change]'), add = target.closest('[data-activity-add]');
     const form = (pick || change || add)?.form;
@@ -383,17 +383,17 @@ export function createLearningUi({
     } else if (change) {
       showActivity(form, true); use(form.querySelector('[aria-pressed="true"][data-activity-pick]'));
     } else if (add.dataset.activityAdd === 'learn') globalThis.showView('learning');
-    else { awaitsSop = true; globalThis.HouseholdMyDay?.openTools('sop-execution'); sops()?.startNew?.(); }
+    else { awaitsSop = globalThis.PlanningContinuityUI?.openForm() || null; globalThis.HouseholdMyDay?.openTools('sop-execution'); sops()?.startNew?.(); }
     return true;
   }
   /** An SOP was saved (sop-ui.js). An open task form offers it at once; when the form asked for it, it is chosen there. */
   function sopAdded(id) {
     globalThis.PlanningContinuityUI?.refresh();
     const form = document.getElementById('pc-task-form'), select = form?.elements.activitySop;
-    if (awaitsSop && select && form.elements.activity.value === 'sop') {
+    if (awaitsSop && awaitsSop === globalThis.PlanningContinuityUI?.openForm() && select && form.elements.activity.value === 'sop') {
       select.value = id; select.focus({ preventScroll: true }); form.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     }
-    awaitsSop = false;
+    awaitsSop = null;
   }
   /** Reads the chooser. `fields` go on the plan item. A session is saved first, because an item must never name one that
    *  does not exist; undo() takes that back when the item itself is refused, done() finishes the link after it is saved. */
