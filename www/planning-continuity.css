@@ -256,7 +256,7 @@ body:has(#view-today.active):has(#status-dock .pc-completion-toast) .toast { top
 #view-today #household-yesterday .pc-icon { min-height:44px; min-width:44px; font-size:.8125rem; }
 #view-today #household-yesterday .btn.pc-yesterday-older { font-size:.875rem; padding-inline:0; white-space:normal; text-align:left; }
 #view-today :is(#household-add-form,#household-edit-form) .pc-item-form,#view-today :is(#household-add-form,#household-edit-form) .pc-form { margin:0; padding:12px 0 0; border:0; border-top:1px solid var(--border2); border-radius:0; scroll-margin:88px 0 calc(96px + var(--safe-bottom)); }
-#view-today :is(#household-add-form,#household-edit-form) :is(button,input,select,textarea,summary,.pc-form-actions) { scroll-margin:88px 0 calc(96px + var(--safe-bottom)); }
+#view-today :is(#household-add-form,#household-edit-form,#planning-continuity-section) .pc-form :is(button,input,select,textarea,summary,.pc-form-actions) { scroll-margin:88px 0 calc(96px + var(--safe-bottom)); }
 #view-today :is(#household-add-form,#household-edit-form) .pc-head { margin:0; }
 #view-today :is(#household-add-form,#household-edit-form) .pc-head h3 { font-size:1rem; }
 #view-today :is(#household-add-form,#household-edit-form) :is(label,legend,.pc-hint,.pc-error) { font-size:.8125rem; }

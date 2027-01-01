@@ -288,6 +288,50 @@ test('nothing else replaces a form with typed text: Move & edit, Add commitment,
   expect(await leaves()).toBe(false); await press(page, 'Cancel'); expect(await leaves()).toBe(true);
 });
 
+test('an activity given on another device is kept, also when its SOP is not here yet', async ({ page }) => {
+  await openApp(page); const id = await addItem(page, 'Call the bank'); await openTask(page, 'Call the bank'); await press(page, 'Learn'); await title(page).fill('Call the bank today');
+  await elsewhere(page, id, { activity: 'sop', sopId: 'sop-from-the-phone' });
+  await press(page, 'Save'); await expect(form(page).getByRole('alert')).toContainText('that one is kept'); await expect(title(page)).toHaveValue('Call the bank today');
+  await press(page, 'Save'); await expect(form(page)).toHaveCount(0);
+  const item = await itemOf(page, id); expect(item).toMatchObject({ task: 'Call the bank today', activity: 'sop', sopId: 'sop-from-the-phone' }); expect(item.learningSessionId).toBeUndefined();
+  expect(await page.evaluate(room => JSON.parse(localStorage.getItem(`ta3-learning-sessions-v1:${room}`) || '{"sessions":[]}').sessions.length, ROOM)).toBe(0);
+});
+
+test('the question about a repeated hour saves what the form says now', async ({ page }) => {
+  await openApp(page);
+  const id = await page.evaluate(() => CommitmentsRepository.create({ title: 'Call', date: '2027-11-06', time: '01:30', precision: 'timed', timezone: 'America/New_York', updatedBy: 'x', durationMinutes: null, note: null }).record.id);
+  await page.evaluate(id => { HouseholdMyDay.openTools('planning-continuity-section'); PlanningContinuityUI.editCommitment(id); }, id);
+  const edit = page.locator('#pc-commitment-form'); await edit.locator('[name=date]').fill('2027-11-07'); await button(edit, 'Save').click(); await expect(edit).toContainText('happens twice');
+  await edit.locator('[name=title]').fill('Call New York'); await page.evaluate(id => { CommitmentsRepository.update(id, { note: 'From the phone', updatedBy: 'y' }); PlanningContinuityUI.refresh(); }, id);
+  await button(edit, 'Second (later)').click(); await expect(edit).toHaveCount(0);
+  expect(await page.evaluate(id => CommitmentsRepository.read(id), id)).toMatchObject({ title: 'Call New York', note: 'From the phone', date: '2027-11-07', time: '01:30' });
+});
+
+test('drafts stay: another commitment is deleted, Escape with only a note, Tomorrow chosen, a refused save; an SOP draft asks before leaving', async ({ page }) => {
+  await openApp(page, { sops: null }); await addItem(page, 'Write the report'); await addItem(page, 'Call the bank');
+  await page.evaluate(() => CommitmentsRepository.create({ title: 'Dentist', date: '2026-12-12', time: null, precision: 'date', timezone: 'UTC', updatedBy: 'x', durationMinutes: null, note: null }));
+  await openTask(page, 'Call the bank'); await title(page).fill('Call them');
+  await page.evaluate(() => openPlanningDetails('commitments')); await page.locator('[aria-label="Delete Dentist"]').evaluate(el => el.click());
+  await expect(page.locator('[aria-label="Delete Dentist"]')).toHaveCount(0); await expect(title(page)).toHaveValue('Call them'); await title(page).fill('Call the bank');
+  await field(page, 'kind').selectOption('task'); await press(page, 'SOP'); await press(page, 'Save'); await expect(form(page).getByRole('alert')).toContainText('Add an SOP first'); await expect(field(page, 'kind')).toHaveValue('task');
+  await press(page, 'Cancel');
+  await openTask(page, 'Call the bank'); await form(page).getByText('Day, time and details').click(); await press(page, 'Tomorrow'); await redraw(page);
+  await page.locator('#household-add-button').click(); await expect(form(page).getByRole('heading')).toHaveText('Edit planned task'); await expect(page.locator('#toast')).toContainText('Save or cancel this one first.'); await press(page, 'Cancel');
+  await page.locator('#household-add-button').click(); await press(page, 'Commitment'); const note = page.locator('#pc-commitment-form [name=note]'); await note.fill('Bring the card'); await note.press('Escape'); await expect(note).toHaveValue('Bring the card');
+  await button(page.locator('#pc-commitment-form'), 'Cancel').click();
+  const leaves = () => page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  await page.locator('#household-add-button').click(); await press(page, 'SOP'); await press(page, 'Add an SOP'); await page.keyboard.type('Weekly review'); await press(page, 'Cancel'); await expect(form(page)).toHaveCount(0);
+  expect(await leaves()).toBe(false); await page.locator('.sop-create-form input').fill(''); expect(await leaves()).toBe(true);
+});
+
+test('phone: in the tools form Save is above the bar too, also for the keyboard', async ({ page }) => {
+  await openApp(page, { size: PHONE }); const id = await addItem(page, 'Call the bank');
+  await page.evaluate(id => { HouseholdMyDay.openTools('planning-continuity-section'); PlanningContinuityUI.editTask(PlanAuthority.current().id, id); }, id); await expect(form(page)).toBeVisible();
+  await press(page, 'Learn'); const save = button(form(page), 'Save'); await field(page, 'kind').focus();
+  for (let i = 0; i < 4 && !await save.evaluate(el => el === document.activeElement); i++) await page.keyboard.press('Tab');
+  await expect(save).toBeFocused(); await expect.poll(() => save.evaluate(el => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 3)); })).toBe(true);
+});
+
 test('a half-typed SOP stays when "Add an SOP" is pressed again, and is gone once it is saved', async ({ page }) => {
   await openApp(page, { sops: null }); await page.locator('#household-add-button').click(); await title(page).fill('Review'); await press(page, 'SOP'); await press(page, 'Add an SOP');
   const sop = page.locator('.sop-create-form'); await sop.locator('input').fill('Weekly review'); await sop.locator('textarea').fill('Clear inbox');

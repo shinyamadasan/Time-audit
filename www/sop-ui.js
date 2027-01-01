@@ -180,6 +180,11 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
       doc.addEventListener('click', onClick);
       doc.addEventListener('change', onChange);
       doc.addEventListener('submit', onSubmit);
+      // Back, reload or closing the tab: the browser asks first while a new SOP is typed and not saved.
+      doc.defaultView?.addEventListener?.('beforeunload', event => {
+        const fields = root()?.querySelector?.('.sop-create-form')?.elements;
+        if (fields && (fields['sop-title'].value.trim() || fields.steps.value.trim())) { event.preventDefault(); event.returnValue = true; }
+      });
     }
   };
 }

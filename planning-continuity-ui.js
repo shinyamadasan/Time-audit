@@ -141,10 +141,9 @@ function paint(host, html) {
         if (value === first) continue;
         if (field ? shownFirst(field) !== first && shownFirst(field) !== value : value !== 'task') state.itemForm.changedElsewhere = true;
       }
-      if (!field || (name === 'date' && state.itemForm.type === 'task' && !state.itemForm.dateTouched) || (name === 'kind' && state.itemForm.typeReset)) continue;
+      if (!field || (name === 'date' && state.itemForm.type === 'task' && !state.itemForm.dateTouched)) continue;
       field.value = value;
     }
-    state.itemForm.typeReset = false;
     if (state.itemForm.type === 'task' && !state.itemForm.dateTouched && next.elements.time?.value !== next.elements.time?.defaultValue) followTime(next);
     next.elements.activity?.dispatchEvent(new globalThis.Event('change', { bubbles: true }));
     const fold = next.querySelector('details'); if (fold && kept.open) fold.open = true;
@@ -337,8 +336,12 @@ function topPrioritiesFull(target) {
   try { return !!target && authority().items(target).filter(item => item.kind !== 'task').length >= (appContext()?.maxItems || 3); } catch { return false; }
 }
 
+/** The activity the saved task has, to notice one that came from somewhere else while the form was open. */
+const activityOf = item => [item?.activity, item?.sopId, item?.learningSessionId].map(value => value || '').join('|');
+
 function taskFormHtml() {
   const { item, date, endTime, quick } = taskFormValue();
+  state.itemForm.activity ??= activityOf(item);
   const editing = !!state.itemForm?.itemId; // also when the task is gone meanwhile: Save then says so, and nothing is added
   const short = state.itemForm?.host === 'today' && !editing; // the fields most adds do not need are folded, so the whole form fits a phone
   const kind = (item ? item.kind === 'task' : short && topPrioritiesFull(quick.today.target)) ? 'task' : 'priority';
@@ -378,11 +381,10 @@ function followToday() {
  *  scheduling mode must reset with the visible date hint. Keeping
  *  dateTouched=true here would make the hint act like an explicit reschedule. */
 function refuseTaskForm(message) {
-  // The typed text stays (paint), only the date goes back. Say so, or the next Add would land on another day unseen.
+  // Everything typed or chosen stays (paint), only the date goes back. Say so, or the next Add would land on another day unseen.
   const task = state.itemForm?.type === 'task';
-  const edited = task && !!state.itemForm.itemId; // a refused edit also goes back to the saved type, as before
-  state.formError = task && state.itemForm.dateTouched ? `${message} The date${edited ? ' and type are' : ' is'} back to the first one${edited ? 's: choose them' : ': choose it'} again if you want another day.` : message;
-  if (task) { state.itemForm.dateTouched = false; state.itemForm.typeReset = edited; }
+  state.formError = task && state.itemForm.dateTouched ? `${message} The date is back to the first one: choose it again if you want another day.` : message;
+  if (task) state.itemForm.dateTouched = false;
 }
 
 /** The word for the day a task was added to, as the owner would say it. */
@@ -396,12 +398,24 @@ function freshForm(form) {
   if (!editsStored()) return form;
   const id = form.id; render();
   if (!state.itemForm) return null;
+  form = document.getElementById(id);
+  const activity = state.itemForm.type === 'task' ? activityOf(taskFormValue().item) : undefined;
+  if (activity !== state.itemForm.activity) {
+    state.itemForm.activity = activity;
+    const chosen = form?.elements.activity;
+    // Never two on one task: the saved one stays (its SOP or session may still be on its way to this device).
+    if (['learn', 'sop'].includes(chosen?.value)) {
+      chosen.value = '';
+      state.formError = 'This task was given an activity somewhere else, and that one is kept. Check the form, then press Save again.';
+      return null;
+    }
+  }
   if (state.itemForm.changedElsewhere) {
     state.itemForm.changedElsewhere = false;
     state.formError = 'This was also changed somewhere else. Check it, then press Save again to keep what is in the form.';
     return null;
   }
-  return document.getElementById(id);
+  return form;
 }
 
 function submitTaskForm(form) {
@@ -510,17 +524,21 @@ function describeRefusal(result) {
   return 'That commitment could not be saved.';
 }
 
-function submitCommitmentForm(form) {
+/** `choice`: which of the two real instants of a repeated clock time, 'earlier' or 'later'. */
+function submitCommitmentForm(form, choice = null) {
   const repo = repository();
   if (!repo) { state.formError = 'Commitments are still loading.'; return; }
   form = freshForm(form); if (!form) return;
   const input = readForm(form);
   if (!input.title) { state.formError = 'Name the commitment first.'; return; }
   if (!input.date) { state.formError = 'Choose a date.'; return; }
-  const editingId = state.formOpen !== true ? state.formOpen : null;
+  const editingId = state.formOpen !== true ? state.formOpen : null, asked = state.formPending;
+  // The answer counts only for the clock time that was asked about, not for one typed since.
+  if (choice && asked && ['date', 'time', 'timezone'].every(key => asked[key] === input[key])) input.disambiguate = choice;
+  state.formPending = null;
   const result = editingId ? repo.update(editingId, input) : repo.create(input);
   if (!result.ok) {
-    if (result.reason === 'ambiguous') state.formPending = { ...input, editingId };
+    if (result.reason === 'ambiguous') state.formPending = input;
     state.formError = describeRefusal(result);
     return;
   }
@@ -529,21 +547,14 @@ function submitCommitmentForm(form) {
 
 /** Re-submits a previously ambiguous commitment with the owner's explicit choice. */
 function resolveAmbiguous(choice) {
-  const repo = repository();
-  const pending = state.formPending;
-  if (!repo || !pending) return;
-  const input = { ...pending, disambiguate: choice };
-  delete input.editingId;
-  const result = pending.editingId ? repo.update(pending.editingId, input) : repo.create(input);
-  if (!result.ok) { state.formError = describeRefusal(result); return; }
-  afterCommitmentWrite(result.record.id);
+  const form = document.getElementById('pc-commitment-form');
+  if (!state.formPending || !form) return;
+  submitCommitmentForm(form, choice); // what the form says now, also what was typed since the question
+  render();
 }
 
-function afterCommitmentWrite(id) {
-  state.formOpen = false;
-  state.itemForm = null;
-  state.formError = '';
-  state.formPending = null;
+function afterCommitmentWrite(id, closes = true) {
+  if (closes) { state.formOpen = false; state.itemForm = null; state.formError = ''; state.formPending = null; }
   try { sync()?.syncCommitment(id); } catch { /* offline — pushAllLocal retries on reconnect */ }
   globalThis.refreshAuthoritativePlanSurfaces?.();
   render();
@@ -554,7 +565,7 @@ function deleteCommitment(id) {
   if (!repo) return;
   const result = repo.remove(id);
   if (!result.ok) { state.formError = describeRefusal(result); render(); return; }
-  afterCommitmentWrite(id);
+  afterCommitmentWrite(id, state.itemForm?.type === 'commitment' && state.formOpen === id); // a form about something else stays
 }
 
 // ── future personal-day browser ─────────────────────────────────────────────
@@ -1099,7 +1110,9 @@ let lastPress = null, opener = null; // opener: the press that opened the form, 
 function ignoreSecondTap(event) {
   const same = event.detail && opener && Math.hypot(event.clientX - opener.x, event.clientY - opener.y) < 24;
   if (same && event.timeStamp - opener.at < 350) { event.preventDefault(); event.stopImmediatePropagation(); return; }
-  if (event.type === 'click') lastPress = event.detail ? { x: event.clientX, y: event.clientY } : null;
+  if (event.type !== 'click') return;
+  opener = null; // something else was pressed in between
+  lastPress = event.detail ? { x: event.clientX, y: event.clientY } : null;
 }
 /** Brings the form in the My priorities card into view, whole, with the keyboard in its first field. */
 const showAddForm = () => showForm(addHost());
@@ -1109,18 +1122,13 @@ function showForm(host) {
   form?.querySelector('input')?.focus({ preventScroll: true });
   form?.scrollIntoView({ block: host === rowHost() ? 'nearest' : 'start', behavior: 'instant' });
 }
-/** Escape closes the add form while nothing is typed in it; typed text is not thrown away by one key. */
-function closeEmptyForm(event) {
-  const fields = event.currentTarget.querySelector('form')?.elements;
-  if (event.key !== 'Escape' || event.isComposing || !fields?.title || fields.title.value.trim() || fields.description?.value.trim()) return;
-  event.preventDefault(); event.stopPropagation();
-  state.itemForm = null; state.formError = ''; render(); focusAddButton();
-}
 /** A form with something typed or chosen in it is not replaced by another one: it comes into view and says so. */
 function unsaved() {
   const form = state.itemForm && (document.getElementById('pc-task-form') || document.getElementById('pc-commitment-form'));
-  return form && [...form.elements].some(field => (field.type === 'hidden' ? field.value && field.value !== 'task'
-    : field.name && !OFFERED.includes(field.name) && field.value !== shownFirst(field))) ? form : null;
+  const { type, itemId, dayId, anchorDayId, followsToday } = state.itemForm || {};
+  const otherDay = type === 'task' && (itemId ? anchorDayId !== dayId : followsToday === false); // "Tomorrow" was pressed
+  return form && (otherDay || [...form.elements].some(field => (field.type === 'hidden' ? field.value && field.value !== 'task'
+    : field.name && !OFFERED.includes(field.name) && field.value !== shownFirst(field)))) ? form : null;
 }
 function keepUnsaved() {
   const form = unsaved();
@@ -1139,6 +1147,7 @@ function closeForm() {
 function leaveForm(form) {
   if (form?.host === 'today' || (form?.host === 'row' && !globalThis.HouseholdMyDay?.focusTask(form.itemId))) focusAddButton();
 }
+/** Escape closes a form while nothing is typed or chosen in it; typed text is not thrown away by one key. */
 function closeUnchanged(event) {
   if (event.key !== 'Escape' || event.isComposing || !state.itemForm || unsaved()) return;
   event.preventDefault(); event.stopPropagation(); closeForm();
@@ -1260,7 +1269,7 @@ export function render() {
   paint(root, html);
   if (addHost()) {
     paint(wire(addHost()), host === addHost() ? editor : '');
-    addHost().onkeydown = closeEmptyForm;
+    addHost().onkeydown = closeUnchanged;
     const button = document.getElementById('household-add-button');
     if (button) button.hidden = host === addHost();
   }
