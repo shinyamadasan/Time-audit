@@ -434,8 +434,9 @@ env:
   # TASK-150 (7b3a06d1): index.html, household-my-day.js/.css, planning-continuity-ui.js/.css, learning-ui.js/.css, sop-ui.js, token 20270101-press-to-edit, root and www/ (D:/t/pins.mjs). Was web e6013880..., bundle ea5fe880... at 45c75c4e. Rules unchanged.
   # TASK-151 (c2b5371f): focus-link.js (new) and index.html, token 20270101-focus-link, root and www/ (D:/t/pins.mjs). Was web 1510fdfc..., bundle 97e2c63a... at 7b3a06d1. Rules unchanged.
   # TASK-151 after review 1 (ab6b9c70): focus-link.js, learning-ui.js, index.html, token 20270101-focus-link on the whole group. Was web 39c4e285..., bundle 43cf86cc.... Rules unchanged.
-  RELEASE_WEB_TREE: 27479137f343228bb56702a88f03e15acd15966d73c9056777f264f149416e63
-  RELEASE_BUNDLE_TREE: 4a6a5283fa541523913a5080896120d5c4f142415359ec843a98de527e907846
+  # TASK-151 after review 2 (82110dd0): focus-link.js, focus-mode.js, learning-ui.js, same token (never released). Was web 27479137..., bundle 4a6a5283.... Rules unchanged.
+  RELEASE_WEB_TREE: 67a7842edce2fd2f5a5b5469b58d8b6d083cd1e0fcf0a20e6184f1b52db95166
+  RELEASE_BUNDLE_TREE: 6cfe818029158b8480ccbc9a45e286de43e05ea2264c0bbaea0b15795f9b1ef0
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
