@@ -7817,3 +7817,8 @@ lint 0 errors; www parity OK; npm test: see the last line of this entry.
 Screenshots looked at: 320, 360, 768 and 1280 px, 100 % and 200 % text.
 Not checked: a real phone, Android, assistive technology, two real devices, the live database. household-my-day.spec.js needs the Meal Prep emulators and was not run.
 npm test: 3,347 tests, 3,346 passed, 0 failed, 1 skipped (exit 0)
+
+## Start link (TASK-151) · 2027-01-01 (Claude, the builder)
+tests/focus-link.spec.js, 19 cases: phone (360 px) and PC, app closed and open, sound blocked; Back, reload, second tab, used link; unknown, done, deleted, tomorrow's and broken links; running timer, Away, break, other Focus, other device; sign-in first; slow, offline, full device; hidden tab; frame; learning with and without a prepared session; refused start.
+tests/focus-link-devices.spec.js, 4 cases on the database emulator: the same link in two tabs at once (one session, recorded once, with its task link); a timer on another device stays; a task finished on another device does not start.
+Not checked: a real phone, the installed Android app, a real second browser profile, the live database.

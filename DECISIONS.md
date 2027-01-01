@@ -2884,3 +2884,28 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 **Unchanged:** everything else in #35, with its gating (`tools/Task-Gating.ps1`), review, the risk-gated merge and the stop conditions. No app code, tool or protection setting changed.
 
 **Rejected.** *Trust the Orchestrator's message:* then an agent could authorize work. *The owner pastes each job again:* that is what this ends.
+
+## 98. A link may start one planned task in Focus by itself (TASK-151, January 1, 2027)
+
+Number 97 is taken by TASK-152, which is not merged yet.
+
+**Context.** The owner wants to go from the chat straight into the work: one press on a link, and Focus runs. Anyone can write such a link, and any page can open it.
+
+**Format.** `https://shinyamadasan.github.io/Time-audit/#start=<plan day id>/<item id>`, each part through `encodeURIComponent()`. The connector's plan tools return both: `target.id` and `itemId`.
+It stands behind `#`, so no server sees it, and it leaves the address when it is used or refused. Only ids, no title, name or token.
+
+**Decision: it starts by itself, without one more press.** The worst a stranger's page can do:
+- It can open the app with such a link. To start anything it needs the id of an open task in today's plan of the person who is signed in. An id is made from the time in milliseconds and random characters, and is in no shared or partner
+  data. Without it: one line, nothing starts.
+- With a right id (from a link that the owner passed on): that one task starts in Focus on the owner's own screen, and Exit ends it. It never ends, saves or changes a running session without a question that only the person can answer, and it deletes, edits or sends nothing.
+- It gets nothing back: the page that opened it cannot read the app, and the answer is the same line for an unknown, deleted or foreign task.
+- Not in a frame of another page, and not in a tab that nobody looks at: it waits until the tab is shown, for at most 15 minutes.
+
+**It starts once.** The pair of ids is kept on the device for the account (the last 50) before the start. Used again, the link asks. One tab at a time (`navigator.locks`). On a second device the same link can start again: that is a new press by the person,
+and a session that runs elsewhere is never touched.
+
+**It believes the server, not this device's memory.** It waits until plan and running session have arrived (`planStoresLoaded()`, the four accounting sources), at most 30 seconds while the person looks. Without a connection it starts nothing and says so; My Day still works offline.
+
+**Not changed:** how time is recorded, Focus lengths, saved data, rules, server. The start is the one of the Focus button (`enterFocusMode` / `LearningUI.startFocus` with `fromCard`).
+
+**Limits.** The installed Android app does not open such links: the phone's browser does. Today's plan only.

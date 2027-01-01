@@ -6746,21 +6746,21 @@ constraints: no new screen, setting, card or text on My Day. No change to saved 
 stop and ask: saved tasks, sessions, SOP links or tracked time could be lost or changed, or it needs more than the rows and the form.
 
 ### TASK-151 - A link that opens ChronaSense and starts one planned task in Focus
-status: todo
+status: review
 owner: claude (at the owner's request); independent review by Codex, with a security look
 source: owner-direct (passed on by the Orchestrator, thread 8544d97b-3751-4e3d-a478-b73763621991; the owner's own messages read there)
 priority: P1
 depends-on: TASK-150
 context: 2026-12-31, the owner's messages 9a590bbd-182c-46a7-a1ef-90ba73e38a90 ("why not also give you the permission to start it. so that its like all in one. like after telling you, i can start right away without distractions") and 5ffbd04b-99ec-45f8-9db9-f456aa9ac189 ("yes, both", to the start link and to preparing the learning release). Details: D:/ChronaSenseResearch/20261231-start-link/BRIEF.md, job 1
-files: to be named before the build (CODEMAP first); www mirrors, tests, ci.yml pins and count
+files: focus-link.js (new), index.html (one script line), www mirrors, tests/focus-link.spec.js, tests/focus-link-devices.spec.js, package.json (lint), ci.yml pins and count
 
 goal: one press on a link ends in Focus on that task, with the time running.
 scope: a link with the item id and plan day of one planned task; nothing new on the screens.
 acceptance:
-  - [ ] works on phone and PC, app closed or open; starts once, also after a reload, Back, a second tab or the same link again
-  - [ ] only an open task of the signed-in account's plan; anything else starts nothing and says so in one line; only ids in the address, removed after use
-  - [ ] a running timer, Focus, break or away, here or on another device, is never ended by itself: it asks first
-  - [ ] what a stranger's page can do with such a link is worked out and written down; at worst a task of the own plan starts and can be stopped, else one press on Start is asked
+  - [x] works on phone and PC, app closed or open; starts once, also after a reload, Back, a second tab or the same link again
+  - [x] only an open task of the signed-in account's plan; anything else starts nothing and says so in one line; only ids in the address, removed after use
+  - [x] a running timer, Focus, break or away, here or on another device, is never ended by itself: it asks first
+  - [x] what a stranger's page can do with such a link is worked out and written down; at worst a task of the own plan starts and can be stopped, else one press on Start is asked
   - [ ] the entry has the right task link and is recorded once; tests; npm test; reviewed; the link format described
 constraints: no change to how time is recorded, Focus lengths, saved data, rules, functions or server. Gate `approved`, held: no release without the owner's yes for it.
 stop and ask: tracked time could be lost or counted twice, the link would need a secret, or it needs a server change.
