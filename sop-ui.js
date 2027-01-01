@@ -114,6 +114,7 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
       try {
         const sop = createSop(String(data.get('sop-title') || ''), String(data.get('steps') || '').split('\n'), { randomId });
         change(s => upsertSop(s, sop));
+        if (!error) globalThis.LearningUI?.sopAdded?.(sop.id);
       } catch (e) { error = e.message; render(); }
     } else if (form.classList.contains('sop-link-form') && editable) {
       const itemId = String(data.get('itemId') || ''), sopId = String(data.get('sopId') || '');
@@ -142,6 +143,12 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
       tasksLoaded = true;
       if (openItemId && !tasks.some(t => t.itemId === openItemId)) openItemId = null;
       render();
+    },
+    /** TASK-150: "Add an SOP" in the task form: the form for a new one, with the keyboard in its title. */
+    startNew() {
+      panelOpen = true; render();
+      const fold = root()?.querySelector('.sop-new'); if (!fold) return;
+      fold.open = true; fold.querySelector('input').focus({ preventScroll: true }); fold.scrollIntoView({ block: 'center', behavior: 'instant' });
     },
     open(itemId) { openItemId = itemId; render(); },
     // TASK-095 — the task form's activity chooser (learning-ui.js).

@@ -90,6 +90,9 @@ function staleSection() {
 // ── TASK-116: parts of these surfaces that stand near the top of My Day (household-my-day.js makes the empty hosts) ──
 const cardSection = () => document.getElementById('household-yesterday');
 const addHost = () => document.getElementById('household-add-form');
+/** TASK-150: the edit form opened from a task's own row. household-my-day.js keeps this element inside that row. */
+const rowHost = () => document.getElementById('household-edit-form');
+const openHost = () => (state.itemForm?.host === 'today' ? addHost() : state.itemForm?.host === 'row' ? rowHost() : null);
 /** The completion message stands with the other lasting messages (#status-dock), so none covers another; the short one goes to the top meanwhile (planning-continuity.css). */
 function noticeHost() {
   let host = document.getElementById('pc-completion-notice');
@@ -318,7 +321,8 @@ function topPrioritiesFull(target) {
 
 function taskFormHtml() {
   const { item, date, endTime, quick } = taskFormValue();
-  const short = state.itemForm?.host === 'today' && !item; // the fields most adds do not need are folded, so the whole form fits a phone
+  const editing = !!state.itemForm?.itemId; // also when the task is gone meanwhile: Save then says so, and nothing is added
+  const short = state.itemForm?.host === 'today' && !editing; // the fields most adds do not need are folded, so the whole form fits a phone
   const kind = (item ? item.kind === 'task' : short && topPrioritiesFull(quick.today.target)) ? 'task' : 'priority';
   // A Brain Dump or ChatGPT-added task stays on the day it was created in (plan-item-origin.js): its date is shown, not offered.
   const pinned = isFencedItem(item);
@@ -332,12 +336,13 @@ function taskFormHtml() {
   const type = `<label>Type <select name="kind"><option value="priority"${kind === 'priority' ? ' selected' : ''}>Top Priority</option><option value="task"${kind === 'task' ? ' selected' : ''}>Other task</option></select></label>`;
   const activity = globalThis.LearningUI?.formHtml(item) || '';
   return `<form class="pc-form pc-item-form" id="pc-task-form">
-    <div class="pc-head"><h3>${item ? 'Edit planned task' : short ? 'Add a task for today' : 'Add to My Day'}</h3><button type="button" class="pc-icon" data-pc-action="close-item-form" aria-label="Close add task">✕</button></div>
-    ${item ? '' : `<div class="pc-entry-types" role="group" aria-label="What to add"><button type="button" class="btn sm primary" aria-pressed="true">Task</button><button type="button" class="btn sm ghost" data-pc-action="add-commitment" aria-pressed="false">Commitment</button></div>`}
+    <div class="pc-head"><h3>${editing ? 'Edit planned task' : short ? 'Add a task for today' : 'Add to My Day'}</h3><button type="button" class="pc-icon" data-pc-action="close-item-form" aria-label="Close ${editing ? 'edit' : 'add'} task">✕</button></div>
+    ${editing ? '' : `<div class="pc-entry-types" role="group" aria-label="What to add"><button type="button" class="btn sm primary" aria-pressed="true">Task</button><button type="button" class="btn sm ghost" data-pc-action="add-commitment" aria-pressed="false">Commitment</button></div>`}
     <label>What do you want to do?<input name="title" maxlength="200" value="${escape(item?.task || '')}" required autofocus></label>
-    ${short ? `${type}<details class="pc-more-fields"><summary>Day, time and details</summary>${rest}${activity}</details>` : `${rest}${type}${activity}`}
+    ${activity}
+    ${short || state.itemForm?.host === 'row' ? `${type}<details class="pc-more-fields"><summary>Day, time and details</summary>${rest}</details>` : `${rest}${type}`}
     ${state.formError ? `<p class="pc-error" role="alert">${escape(state.formError)}</p>` : ''}
-    <div class="pc-form-actions"><button type="submit" class="btn sm primary">${item ? 'Save' : 'Add'}</button><button type="button" class="btn sm ghost" data-pc-action="close-item-form">Cancel</button></div>
+    <div class="pc-form-actions"><button type="submit" class="btn sm primary">${editing ? 'Save' : 'Add'}</button><button type="button" class="btn sm ghost" data-pc-action="close-item-form">Cancel</button></div>
   </form>`;
 }
 
@@ -422,12 +427,12 @@ function submitTaskForm(form) {
       layer.addItem({ destination: resolved.target, item: { ...item, ...activity?.fields } });
     }
     activity?.done();
-    const added = !state.itemForm?.itemId, inCard = state.itemForm?.host === 'today';
+    const added = !state.itemForm?.itemId, closed = state.itemForm;
     state.itemForm = null;
     state.formError = '';
     globalThis.refreshAuthoritativePlanSurfaces?.();
     if (added && typeof globalThis.showToast === 'function') globalThis.showToast(`Added to ${addedDayWord(resolved.target)} · ${title}`);
-    if (inCard) focusAddButton();
+    leaveForm(closed);
   } catch (err) {
     try { activity?.undo(); } catch { /* the unused session stays; it is never shown on an item */ }
     // Just after a time zone change today itself can be over: then no promise that the next press adds.
@@ -1056,10 +1061,11 @@ function staleAction(action, itemId, dayId) {
 }
 
 /** Brings the form in the My priorities card into view, whole, with the keyboard in its first field. */
-function showAddForm() {
-  const form = addHost()?.querySelector('form');
+const showAddForm = () => showForm(addHost());
+function showForm(host) {
+  const form = host?.querySelector('form');
   form?.querySelector('input')?.focus({ preventScroll: true });
-  form?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  form?.scrollIntoView({ block: host === rowHost() ? 'nearest' : 'start', behavior: 'instant' });
 }
 /** Escape closes the add form while nothing is typed in it; typed text is not thrown away by one key. */
 function closeEmptyForm(event) {
@@ -1067,6 +1073,33 @@ function closeEmptyForm(event) {
   if (event.key !== 'Escape' || event.isComposing || !fields?.title || fields.title.value.trim() || fields.description?.value.trim()) return;
   event.preventDefault(); event.stopPropagation();
   state.itemForm = null; state.formError = ''; render(); focusAddButton();
+}
+/** A form with something typed or chosen in it is not replaced by another one: it comes into view and says so. */
+function unsaved() {
+  const form = state.itemForm && (document.getElementById('pc-task-form') || document.getElementById('pc-commitment-form'));
+  return form && [...form.elements].some(field => (field.type === 'hidden' ? field.value && field.value !== 'task'
+    : field.tagName === 'SELECT' ? !['learningSession', 'activitySop'].includes(field.name) && field.value !== ([...field.options].find(option => option.defaultSelected) || field.options[0])?.value
+      : 'defaultValue' in field && field.value !== field.defaultValue)) ? form : null;
+}
+function keepUnsaved() {
+  const form = unsaved();
+  if (!form) return false;
+  if (!openHost()) globalThis.HouseholdMyDay?.openTools(SECTION_ID);
+  form.elements.title.focus({ preventScroll: true }); form.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  globalThis.showToast?.('Save or cancel this one first.');
+  return true;
+}
+function closeForm() {
+  const closed = state.itemForm;
+  state.itemForm = null; state.formOpen = false; state.formError = ''; state.formPending = null; render(); leaveForm(closed);
+}
+/** The keyboard goes back to where the form was opened. */
+function leaveForm(form) {
+  if (form?.host === 'today' || (form?.host === 'row' && !globalThis.HouseholdMyDay?.focusTask(form.itemId))) focusAddButton();
+}
+function closeUnchanged(event) {
+  if (event.key !== 'Escape' || event.isComposing || !state.itemForm || unsaved()) return;
+  event.preventDefault(); event.stopPropagation(); closeForm();
 }
 function focusAddButton() {
   const button = document.getElementById('household-add-button');
@@ -1163,7 +1196,7 @@ export function render() {
   const raw = lastRaw = layer.rawStaleUnfinished?.(nowMs) || layer.staleUnfinished(nowMs);
   globalThis.TaskCompletions?.ensure(raw.items);
   const stale = layer.staleUnfinished(nowMs);
-  const inCard = state.itemForm?.host === 'today' && !!addHost();
+  const host = openHost();
   followToday();
   let html = '', editor = '';
   try {
@@ -1177,18 +1210,19 @@ export function render() {
       : state.detail === 'commitments' ? upcomingHtml(nowMs) : '';
     html = notice
       + '<div class="pc-command-row"><button type="button" class="btn primary" data-pc-action="open-item-form">＋ Add</button></div>'
-      + (inCard ? '' : editor) + detail;
+      + (host ? '' : editor) + detail;
   } catch (err) {
     html = `<section class="pc-block"><p class="pc-muted" role="alert">Planning surfaces are unavailable right now. (${escape(err.message)})</p></section>`;
   }
   root.hidden = false;
   paint(root, html);
   if (addHost()) {
-    paint(wire(addHost()), inCard ? editor : '');
+    paint(wire(addHost()), host === addHost() ? editor : '');
     addHost().onkeydown = closeEmptyForm;
     const button = document.getElementById('household-add-button');
-    if (button) button.hidden = inCard;
+    if (button) button.hidden = host === addHost();
   }
+  if (rowHost()) { paint(wire(rowHost()), host === rowHost() ? editor : ''); rowHost().onkeydown = closeUnchanged; }
   const feedback = state.staleStatus ? `<div class="pc-notice pc-stale-feedback" role="status"><span>${escape(state.staleStatus)}</span>
       ${state.staleUndo ? `<span class="pc-stale-full-title">${escape(state.staleUndo.task)}</span><button type="button" class="btn sm ghost" data-pc-action="undo-dismiss">Undo</button>` : ''}
       <button type="button" class="pc-icon" data-pc-action="close-stale-status" aria-label="Dismiss unfinished notice">Close</button></div>` : '';
@@ -1229,17 +1263,13 @@ function onClick(event) {
   if (handleCompletionAction(action, control)) return;
   switch (action) {
     case 'open-item-form': {
+      if (keepUnsaved()) break;
       const current = authority()?.current();
       state.itemForm = { type: 'task', anchorDayId: current?.id, followsToday: true, dateTouched: false };
       state.formOpen = false; state.formError = ''; render(); break;
     }
     case 'add-commitment': state.itemForm = { type: 'commitment', ...(state.itemForm?.host ? { host: state.itemForm.host } : {}) }; state.formOpen = true; state.formError = ''; state.formPending = null; render(); break;
-    case 'close-item-form': case 'close-form': {
-      const inCard = state.itemForm?.host === 'today';
-      state.itemForm = null; state.formOpen = false; state.formError = ''; state.formPending = null; render();
-      if (inCard) focusAddButton();
-      break;
-    }
+    case 'close-item-form': case 'close-form': closeForm(); break;
     case 'open-form': state.itemForm = { type: 'commitment' }; state.formOpen = true; state.formError = ''; state.formPending = null; render(); break;
     case 'edit-commitment': state.itemForm = { type: 'commitment' }; state.formOpen = id; state.formError = ''; state.formPending = null; render(); break;
     case 'delete-commitment': deleteCommitment(id); break;
@@ -1341,6 +1371,7 @@ if (typeof window !== 'undefined') {
     refresh: refreshPlanningContinuityIfMounted,
     commitmentsForTarget: target => commitmentsForTarget(allCommitments(), target),
     editTask(dayId, itemId) {
+      if (keepUnsaved()) return;
       state.itemForm = { type: 'task', dayId, anchorDayId: dayId, itemId, dateTouched: false };
       state.formOpen = false;
       state.formError = '';
@@ -1356,10 +1387,26 @@ if (typeof window !== 'undefined') {
     },
     /** TASK-116: the same form, opened in the My priorities card instead of inside the closed tools. */
     addForToday() {
+      if (keepUnsaved()) return;
       state.itemForm = { type: 'task', host: 'today', anchorDayId: authority()?.current()?.id, followsToday: true, dateTouched: false };
       state.formOpen = false; state.formError = ''; state.formPending = null;
       render(); showAddForm();
     },
+    /** TASK-150: the edit form at the task's own row in My Day. A second press closes it while nothing is changed. */
+    editInRow(dayId, itemId) {
+      if (keepUnsaved()) return;
+      if (state.itemForm?.host === 'row' && state.itemForm.itemId === itemId) { closeForm(); return; }
+      state.itemForm = { type: 'task', host: 'row', dayId, anchorDayId: dayId, itemId, dateTouched: false };
+      state.formOpen = false; state.formError = ''; state.formPending = null;
+      render(); globalThis.HouseholdMyDay?.refresh(); showForm(rowHost());
+    },
+    /** My Day is on the screen again: an open form offers what was added meanwhile (a Learning Plan), and is in view. */
+    refreshForm() {
+      if (!state.itemForm) return;
+      render(); if (openHost()) openHost().querySelector('form')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    },
+    /** The task whose row holds the form now, or null. */
+    editedInRow: () => (state.itemForm?.host === 'row' ? state.itemForm.itemId : null),
     fillLateTicks,
     openDetails(detail) { state.detail = detail; render(); section()?.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   };

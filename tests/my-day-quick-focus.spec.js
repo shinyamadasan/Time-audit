@@ -123,15 +123,13 @@ for (const [name, size] of [['PC', PC], ['phone', PHONE]]) {
     expect(both).toHaveLength(2); expect(both[1]).toMatchObject({ planItemId: id, tsStart: facts.from }); expect(both[1].tsStart).toBeGreaterThanOrEqual(both[0].ts);
   });
 
-  test(`${name}: with nothing running, one tap at the top or on "Do first" starts Focus on that task; Start only tracks`, async ({ page }) => {
-    await openApp(page, size); const id = await addItem(page, LONG);
+  test(`${name}: with nothing running, one tap on "Do first" starts Focus on that task; Start only tracks`, async ({ page }) => {
+    await openApp(page, size); await expect(button(header(page), 'Focus')).toBeVisible();
+    const id = await addItem(page, LONG); await expect(button(header(page), 'Focus')).toBeHidden(); // TASK-150: "Do first" has one
     await fits(page, header(page)); await fits(page, hero(page)); await shot(page, `${name}-idle`);
     await button(hero(page), `Focus: ${LONG}`).click(); await inWork(page);
     expect(await focusFacts(page)).toMatchObject({ task: LONG, item: id, open: true });
     expect(await saved(page)).toEqual([]);
-    await page.evaluate(() => confirmExitFocus()); await drain(page); await page.waitForFunction(() => !focusModeOn);
-    await button(header(page), 'Focus').click(); await inWork(page);
-    expect(await focusFacts(page)).toMatchObject({ task: LONG, item: id, open: true });
     await page.evaluate(() => confirmExitFocus()); await drain(page); await page.waitForFunction(() => !focusModeOn);
     await startTask(page, LONG);
     expect(await page.evaluate(() => [pomodoroPhase, focusModeOn, currentTaskPlanItemId])).toEqual(['idle', false, id]);
@@ -254,13 +252,13 @@ for (const [length, left, starts] of [[200, 48_100, true], [1100, 48_000, false]
   expect(await saved(page)).toHaveLength(2);
 });
 
-test('a Stop that still waits: both Focus buttons are off until it is saved', async ({ page }) => {
+test('a Stop that still waits: Focus on "Do first" is off until it is saved', async ({ page }) => {
   await openApp(page); await addItem(page, 'Write the report'); await startTask(page, 'Write the report'); await advance(page, 480);
   await page.evaluate(() => { window.__timeAckDropPatch = true; }); await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden();
-  const both = [button(header(page), 'Focus'), button(hero(page), 'Focus: Write the report')];
-  for (const focus of both) { await expect(focus).toBeVisible(); await expect(focus).toBeDisabled(); }
+  const focus = button(hero(page), 'Focus: Write the report');
+  await expect(focus).toBeVisible(); await expect(focus).toBeDisabled(); await expect(button(header(page), 'Focus')).toBeHidden();
   await expect(button(hero(page), 'Start: Write the report')).toBeEnabled();
-  await page.evaluate(() => { window.__timeAckDropPatch = false; }); await expect.poll(async () => { await drain(page); return both[0].isEnabled(); }, { timeout: 15000 }).toBe(true); await expect(both[1]).toBeEnabled();
+  await page.evaluate(() => { window.__timeAckDropPatch = false; }); await expect.poll(async () => { await drain(page); return focus.isEnabled(); }, { timeout: 15000 }).toBe(true);
   expect(await saved(page)).toHaveLength(1);
 });
 
