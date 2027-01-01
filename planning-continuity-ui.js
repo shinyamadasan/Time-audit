@@ -406,7 +406,8 @@ function freshForm(form) {
   const date = item && savedDate(sourceTarget, item);
   if (date !== state.itemForm.savedDate) {
     state.itemForm.savedDate = date;
-    if ((state.itemForm.dateTouched || !ownDay) && form?.elements.date.value !== date) state.itemForm.changedElsewhere = true;
+    // A Start changed or emptied here is a change of the same schedule.
+    if (form?.elements.time.value !== (item?.when || '') || ((state.itemForm.dateTouched || !ownDay) && form?.elements.date.value !== date)) state.itemForm.changedElsewhere = true;
   }
   const activity = state.itemForm.type === 'task' ? activityOf(item) : undefined;
   if (activity !== state.itemForm.activity) {
@@ -1134,8 +1135,8 @@ function showForm(host) {
 /** A form with something typed or chosen in it is not replaced by another one: it comes into view and says so. */
 function unsaved() {
   const form = state.itemForm && (document.getElementById('pc-task-form') || document.getElementById('pc-commitment-form'));
-  const { type, itemId, dayId, anchorDayId, followsToday, dayPressed, savedDate: saved } = state.itemForm || {};
-  const otherDay = type === 'task' && (itemId ? anchorDayId !== dayId || (dayPressed && form?.elements.date.value !== saved) : followsToday === false); // Today or Tomorrow was pressed
+  const { type, itemId, dayId, anchorDayId, followsToday, dayPressed } = state.itemForm || {}, stored = form && dayPressed && type === 'task' ? taskFormValue() : {};
+  const otherDay = type === 'task' && (itemId ? anchorDayId !== dayId || (stored.item && form.elements.date.value !== savedDate(stored.sourceTarget, stored.item)) : followsToday === false); // Today or Tomorrow was pressed
   return form && (otherDay || [...form.elements].some(field => (field.type === 'hidden' ? field.value && field.value !== 'task'
     : field.name && !OFFERED.includes(field.name) && field.value !== shownFirst(field)))) ? form : null;
 }
