@@ -7821,4 +7821,5 @@ npm test: 3,347 tests, 3,346 passed, 0 failed, 1 skipped (exit 0)
 ## Connector: library updates and input limit (TASK-152) · 2027-01-01 (Claude, the builder)
 Worker `npm test`: 149 of 149. Three new cases with made-up data: the largest plan change the contract allows (2,405 elements) is saved by the real backend code; the widest session, outcome and review pass the tool schema and are sent (to a stand-in; the backend's own check accepts that review); 4,097 elements are refused by count in both variants with learning, with nothing sent (red without the limit).
 Codex review: 02b3584d APPROVED with three small corrections to words and one test fixture, made after it.
-Full, forward-fix and learning-only Worker compile (Wrangler dry run). Not checked: the deployed Worker, a real Claude connection.
+Full, forward-fix and learning-only Worker compile (Wrangler dry run). `npm audit --omit=dev`: 0. Full `npm audit`: 5 (3 high, 2 moderate), all of the publishing tool `wrangler` and its parts, not updated (DECISIONS #97).
+Not checked: the deployed Worker, a real Claude connection.

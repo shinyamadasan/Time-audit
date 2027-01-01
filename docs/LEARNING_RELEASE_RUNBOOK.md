@@ -11,7 +11,8 @@ request with 401. The live Function revision was not read (needs the owner's Goo
 
 **Library updates (owner's yes of 2027-01-01, DECISIONS #97).** The Worker now uses `@modelcontextprotocol/server` 2.3.0 and `zod` 4.6.6 and
 refuses a call with more than 4,096 input elements. Worker tests 149 of 149; the full, the forward-fix and the learning-only Worker compile. The
-Function is unchanged. The steps below stay the same: `npm ci` installs these versions.
+Function is unchanged. The steps below stay the same: `npm ci` installs these versions. `npm ci` and `npm audit` still name five packages (3 high, 2 moderate): all belong to
+`wrangler`, the publishing tool, none runs in the Worker. That is expected and no reason to stop; do not run `npm audit fix` (DECISIONS #97).
 
 **Learning permission at connect (owner's yes of 2026-12-31, DECISIONS #96).** The learning-only Worker offers `chronasense:read`, `chronasense:plan.write`
 and `chronasense:learning.write` when a client connects; the forward-fix Worker offers the first two. Tested with the real OAuth library: an old connection

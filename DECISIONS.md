@@ -2911,3 +2911,8 @@ The largest call the contract allows is a plan change with 300 steps, each in an
 `LEARNING_LIMITS.newNodes` or a review limit checks this number too; the Worker's test/learning.test.js sends these largest calls.
 
 **Not changed:** the size limits, the tools, the permissions, the Function. 2.3.0 and not a later version: the smallest step that has the limit.
+
+**Notices that remain (`npm audit`, January 1, 2027).** None for the packages that run in the Worker (`npm audit --omit=dev`: 0). Five for the publishing and test tool only, marked dev in the lockfile: `wrangler` 4.149.0, `miniflare`, `undici` 7.29.1, `ws` 8.21.0
+(3 high), `semver` (2 moderate with `wrangler`). `wrangler` carries its own copies of `undici`, `ws` and `semver`, so only a newer `wrangler` removes them. They do not go into the Worker.
+For publishing: no reason to wait, in the builder's view. The notices need a hostile server at the other end, or a use that the deploy does not make (an own certificate check passed as `tls`, a shared cache behind redirects, a WebSocket connection, a version range written by a stranger).
+The deploy talks to Cloudflare over HTTPS with the owner's login. What is left is a crash of the command, which the steps after each deploy would show. Do not run `wrangler dev` on untrusted input. Updating `wrangler` is a separate step with its own yes: it is the tool that publishes, so its steps would be checked again.
