@@ -307,7 +307,8 @@ worker_ready --learning-only && npm run deploy -- --learning-only --vars "$VARS"
 
 **Agree with the second user before 5.5.** If they cannot check right after it, do not deploy the Worker that day. **If check 4 or 5 fails: nobody
 reconnects.** On a failure, roll back at once: section 7 says which block.
-Block A only if you are sure that nobody has approved a new permission page; else block B. Then have both users ask for today's plan again. Then correct the settings file and start again at 5.2.
+Block A only if you are sure that nobody has approved a new permission page; else block B. **Block B uses the settings file too: correct it first** if a
+wrong setting, such as a mistyped second subject, can be the cause. Then have both users ask for today's plan again. Start again at 5.2 with a correct settings file.
 
 ## 6. Reconnect once, then test
 
