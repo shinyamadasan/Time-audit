@@ -189,7 +189,7 @@ function bridge(t, worker) {
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }));
   const call = async (accessToken, name, args) => rpc(await mcp(accessToken, 'tools/call', { name, arguments: args }));
   const list = async accessToken => (await rpc(await mcp(accessToken, 'tools/list', {}))).result.tools;
-  return { backend, authorize, connect, refresh, call, list };
+  return { backend, send, authorize, connect, refresh, call, list };
 }
 
 function form(url, fields, headers = {}) {
@@ -227,7 +227,7 @@ test('the forward-fix keeps chronasense:review.write known and advertised: OAuth
   }
   const { apiHandler: fullApi, defaultHandler: fullDefault, ...fullConfig } = captured.full;
   const { apiHandler: fixApi, defaultHandler: fixDefault, ...fixConfig } = captured['forward-fix'];
-  assert.deepEqual(fixConfig, fullConfig);
+  assert.deepEqual(fixConfig, { ...fullConfig, requiredScopes: [READ, PLAN_WRITE] }); // TASK-152: learning write is offered only with the learning tools
   assert.deepEqual(fixConfig, { ...OAUTH_PROVIDER_CONFIG });
   assert.equal(fixDefault.fetch, fullDefault.fetch, 'the same /authorize handler');
   assert.notEqual(fixApi, fullApi);
@@ -418,6 +418,37 @@ test('learning-only keeps the scopes: OAuth config is the full Worker\'s, and gr
     assertSuccess(await b.call(refreshed.access_token, 'get_today', {}), 'get_today');
     t.mock.restoreAll();
   }
+});
+
+/** What a client reads before its first consent: the 401 challenge and the metadata it points to. */
+async function offered(b) {
+  const refused = await b.send(new Request(`${ISSUER}/mcp`, { method: 'POST', headers: { Host: new URL(RESOURCE).host, Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' }, body: '{}' }));
+  assert.equal(refused.status, 401);
+  const challenge = refused.headers.get('WWW-Authenticate'), metadata = /resource_metadata="([^"]+)"/.exec(challenge)[1];
+  return { challenge: /scope="([^"]*)"/.exec(challenge)[1].split(' ').sort(), metadata: (await (await b.send(new Request(metadata))).json()).scopes_supported.sort() };
+}
+test('TASK-152: learning.write is offered at connect with the learning tools, not by the forward-fix; review.write by none', async t => {
+  for (const [worker, scopes] of [[learningOnlyWorker, [READ, PLAN_WRITE, LEARNING_WRITE_SCOPE]], [fullWorker, [READ, PLAN_WRITE, LEARNING_WRITE_SCOPE]], [forwardFixWorker, [READ, PLAN_WRITE]]]) {
+    assert.deepEqual(await offered(bridge(t, worker)), { challenge: [...scopes].sort(), metadata: [...scopes].sort() });
+    t.mock.restoreAll();
+  }
+});
+test('TASK-152: a connection of before, with read and plan write only, keeps every tool it had and its refresh; a learning write is refused, naming the scope', async t => {
+  const b = bridge(t, learningOnlyWorker);
+  const { tokens } = await b.connect([READ, PLAN_WRITE]);
+  const refreshed = await b.refresh(tokens);
+  assert.deepEqual(refreshed.scope.split(' ').sort(), [PLAN_WRITE, READ].sort());
+  const calls = EXISTING_CALLS();
+  for (const tool of EXISTING_TOOL_NAMES.filter(name => name !== 'brain_dump_add')) assertSuccess(await b.call(refreshed.access_token, tool, calls[tool]), tool);
+  const sent = b.backend.length, refused = await b.call(refreshed.access_token, 'learning_plan_upsert', { actionId: actionId(), capturedAt: CAPTURED, title: 'Rust' });
+  assert.match(JSON.stringify(refused), /The chronasense:learning\.write scope is required\./);
+  assert.equal(b.backend.length, sent, 'nothing was sent');
+});
+test('TASK-152: a client that asks exactly for what is offered gets a grant that may write a Learning Plan', async t => {
+  const b = bridge(t, learningOnlyWorker), { challenge } = await offered(b), { html, tokens } = await b.connect(challenge);
+  assert.match(html, /learning plan/i, 'the permission page names it');
+  await b.call(tokens.access_token, 'learning_plan_upsert', { actionId: actionId(), capturedAt: CAPTURED, title: 'Rust' });
+  assert.ok(b.backend.length > 0, 'the write passed the permission check'); // the fixture backend does not know it, so the Worker asks again
 });
 
 test('all 11 existing tools succeed on the learning-only Worker, signing the same scopes as on the full Worker', async t => {

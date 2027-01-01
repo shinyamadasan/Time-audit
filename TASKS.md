@@ -6723,8 +6723,32 @@ acceptance:
 
 constraints: no change of what is stored or shared. Gate `approved`, held for the owner. Independent review.
 
+### TASK-152 - Get the learning release ready (prepare only)
+status: approved
+owner: claude (at the owner's request); independent walk-through by Codex
+source: owner-direct (passed on by the Orchestrator, thread 8544d97b-3751-4e3d-a478-b73763621991; the owner's own messages read there)
+priority: P1
+depends-on: none
+context: 2026-12-31, the same two messages of the owner as TASK-151. Details: D:/ChronaSenseResearch/20261231-start-link/BRIEF.md, job 2
+files: docs/LEARNING_RELEASE_RUNBOOK.md, TASKS.md, DECISIONS.md (#96), the Worker's src/index.js and tests; outside the repository D:/ChronaSenseResearch/20261231-start-link/OWNER-STEPS.md
+
+added 2026-12-31: the owner's own yes ("Yes to all.", chat "My Day quick Focus controls") to offering the learning permission when Claude connects. Prepared only; switching it on needs a separate yes.
+
+goal: one short, tested list the owner can follow in one sitting, so that afterwards the Orchestrator can add a Learning Plan, a session and its task.
+scope: read, check and write only.
+acceptance:
+  - [x] what is live compared with main, in plain words, also for the second user and the partner's card
+  - [x] the runbook matches current main; everything testable without production is tested
+  - [x] the tools of the connector cover the whole flow, or what is missing is named
+  - [x] OWNER-STEPS.md exists; an agent that did not write them has walked through both
+constraints: no deploy, no rules or live-data change, no gcloud, wrangler or firebase command that writes; no secrets read.
+stop and ask: the release would change something the owner has not decided, or a step cannot be undone.
+checked: Worker 146 of 146 (an old connection without the new permission keeps every tool and its refresh), Function 425 of 425 on c7a203eb (unchanged), both Worker variants compile. Not checked: what today's Claude asks for; the live Function revision.
+added 2027-01-01: the owner's own yes ("yes, to all", Orchestrator chat) to preparing two library updates before learning is switched on. Worker: `@modelcontextprotocol/server` 2.2.0 to 2.3.0, `zod` 4.6.5 to 4.6.6, and at most 4,096 input elements in one call. The largest allowed plan change (made-up data: 300 steps in 300 existing lessons) has 2,405 and is saved. Worker 149 of 149, all three variants compile. `main` d7767d0a merged in. Prepared only. Codex review: 02b3584d APPROVED (2027-01-01); its three small corrections to words and a test fixture are made after it.
+reviewed: Codex, three rounds. Permission change approved on a8da199f; its last small findings (wording of one refusal, two runbook lines) are corrected after that, with a test. Nothing is deployed; the release needs the owner's own yes.
+
 ### TASK-150 - My Day: press a task to edit it, with a visible Regular / Learn / SOP choice
-status: review
+status: done
 owner: claude (at the owner's request); independent review by Codex
 source: owner-direct (passed on by the Orchestrator, thread 8544d97b-3751-4e3d-a478-b73763621991; the owner's own messages read there)
 priority: P1
@@ -6741,9 +6765,11 @@ acceptance:
   - [x] Regular, Learn, SOP is one small row under the task name, Regular chosen; after a press it closes to one small label and the one picker it needs; it replaces the Activity menu
   - [x] with no Learning Plan or SOP it says so in one line and offers the way to add one; typed text is kept
   - [x] editing the running task changes no tracked time; tasks save exactly as now
-  - [ ] 360 px, PC, 200% text and screen reader names checked on rendered screens; tests; npm test; reviewed
+  - [x] 360 px, PC, 200% text and screen reader names checked on rendered screens; tests; npm test; reviewed
 constraints: no new screen, setting, card or text on My Day. No change to saved data, sync, timer, Focus, rules, functions or server. Gate `approved`, held: no merge or release without the owner's yes for it.
 stop and ask: saved tasks, sessions, SOP links or tracked time could be lost or changed, or it needs more than the rows and the form.
+review: Codex, independent, nine rounds; round 9 APPROVED d7767d0a (app code 7b3a06d1).
+released 2027-01-01 (d7767d0a) on the owner's own yes ("yes, to all", Orchestrator chat); hosted run 53117037085 green, 16 of 16, attempt 2, before it; 125 of 125 live files match.
 
 ### TASK-151 - A link that opens ChronaSense and starts one planned task in Focus
 status: review
@@ -6761,7 +6787,7 @@ acceptance:
   - [x] only an open task of the signed-in account's plan; anything else starts nothing and says so in one line; only ids in the address, removed after use
   - [x] a running timer, Focus, break or away, here or on another device, is never ended by itself: it asks first
   - [x] what a stranger's page can do with such a link is worked out and written down; at worst a task of the own plan starts and can be stopped, else one press on Start is asked
-  - [ ] the entry has the right task link and is recorded once; tests; npm test; reviewed; the link format described
+  - [x] the entry has the right task link and is recorded once; tests; npm test; reviewed; the link format described (Codex review 6: APPROVED 6c7bb8b1)
 constraints: no change to how time is recorded, Focus lengths, saved data, rules, functions or server. Gate `approved`, held: no release without the owner's yes for it.
 stop and ask: tracked time could be lost or counted twice, the link would need a secret, or it needs a server change.
 

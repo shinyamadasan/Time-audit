@@ -562,7 +562,7 @@ export const REVIEW_TOOLS_HIDDEN = Object.freeze({ reviewTools: false, learningT
 export const LEARNING_ONLY = Object.freeze({ reviewTools: false, learningTools: true });
 
 export function createReadServer(env = {}, deps = {}, ctx = {}, variant = FULL_WORKER) {
-  const server = new McpServer({ name: 'chronasense-private-reads', version: '1.0.0' });
+  const server = new McpServer({ name: 'chronasense-private-reads', version: '1.0.0' }, { maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS });
   const registerRead = (kind, spec) => {
     server.registerTool(kind, { ...spec, _meta: { securitySchemes: SCHEMES }, annotations: ANNOTATIONS }, async parameters => {
       let identity;
@@ -654,6 +654,11 @@ export function validateMcpRequestOrigin(request) {
  *  (one session is up to 40 KiB); the check results add at most ~1.5 KiB to such a command. */
 export const MCP_MAX_REQUEST_BODY_BYTES = 8192;
 export const REVIEW_MAX_REQUEST_BODY_BYTES = 60 * 1024;
+
+/** The most array entries and object keys that the arguments of one tool call may hold, counted before the tool's schema is checked
+ *  (GHSA-46jr-4wx8-v453; the library's own default is no limit). The largest call the contract allows adds 300 steps, each in
+ *  another existing lesson of another existing phase: 300 x 8 + 5 = 2,405. The largest session and review hold fewer. */
+export const MAX_TOOL_INPUT_ELEMENTS = 4096;
 
 async function readBodyPrefix(request, limit) {
   const reader = request.body?.getReader();

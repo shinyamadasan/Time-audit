@@ -36,8 +36,8 @@ test('OAuth configuration is CIMD-enabled, DCR-disabled, read by default with di
   assert.deepEqual(options.scopesSupported, [READ_SCOPE, WRITE_SCOPE, PLAN_WRITE_SCOPE, 'chronasense:review.write', 'chronasense:learning.write', OFFLINE_ACCESS_SCOPE]); // TASK-077, TASK-089
   assert.equal(options.accessTokenTTL, 15 * 60);
   assert.equal(options.refreshTokenTTL, 14 * 24 * 60 * 60);
-  // TASK-040: the connect-time challenge names read + plan write so Claude requests both up front.
-  assert.deepEqual(options.requiredScopes, [READ_SCOPE, PLAN_WRITE_SCOPE]);
+  // TASK-040: the connect-time challenge names read + plan write so Claude requests both up front. TASK-152: learning write too.
+  assert.deepEqual(options.requiredScopes, [READ_SCOPE, PLAN_WRITE_SCOPE, 'chronasense:learning.write']);
   assert.equal(options.resourceMetadata.resource, RESOURCE);
   assert.equal(options.allowTokenExchangeGrant, false);
   assert.equal(ISSUER, 'https://chronasense-conversational-bridge.shinyamadasan.workers.dev');
@@ -82,7 +82,7 @@ test('offline access is consented for refresh while unknown scopes remain reject
     parseAuthRequest: async () => ({ scope: scopes, resource: RESOURCE }),
     describeConsent: async () => ({ clientName: 'Fixture client', redirectHost: 'chatgpt.com' }),
     beginConsent: async () => ({ handle: 'opaque', headers: new Headers() }),
-    approveConsent: async () => ({ request: { scope: scopes, resource: RESOURCE }, headers: new Headers() }),
+    approveConsent: async () => ({ request: { scope: scopes, shown: { subject: OWNER_SUB, resource: RESOURCE } }, headers: new Headers() }),
     listUserGrants: async () => ({ items: [] }),
     completeAuthorization: async value => { completed = value; return { redirectTo: 'https://client.test/callback' }; },
   };
@@ -112,7 +112,7 @@ test('Brain Dump write authorization requires explicit step-up consent and grant
     parseAuthRequest: async () => ({ scope: scopes, resource: RESOURCE }),
     describeConsent: async () => ({ clientName: 'Fixture client', redirectHost: 'chatgpt.com' }),
     beginConsent: async () => ({ handle: 'opaque', headers: new Headers() }),
-    approveConsent: async () => ({ request: { scope: scopes, resource: RESOURCE }, headers: new Headers() }),
+    approveConsent: async () => ({ request: { scope: scopes, shown: { subject: OWNER_SUB, resource: RESOURCE } }, headers: new Headers() }),
     listUserGrants: async () => ({ items: [] }),
     completeAuthorization: async value => { completed = value; return { redirectTo: 'https://client.test/callback' }; },
   };
@@ -142,7 +142,7 @@ test('token grant requires the canonical resource but no Access assertion', asyn
 test('Access-gated consent POST accepts 8192 bytes, rejects 8193 and malformed form safely', async () => {
   const calls = [];
   const oauth = {
-    async approveConsent(_request, handle) { calls.push(['approve', handle]); return { request: { scope: [READ_SCOPE], resource: RESOURCE }, headers: new Headers() }; },
+    async approveConsent(_request, handle) { calls.push(['approve', handle]); return { request: { scope: [READ_SCOPE], shown: { subject: OWNER_SUB, resource: RESOURCE } }, headers: new Headers() }; },
     async listUserGrants() { return { items: [] }; },
     async denyConsent(_request, handle) { calls.push(['deny', handle]); return { headers: new Headers() }; },
     async completeAuthorization() { calls.push(['complete']); return { redirectTo: 'https://client.test/callback' }; },

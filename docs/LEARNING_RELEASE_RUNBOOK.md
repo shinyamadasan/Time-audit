@@ -1,13 +1,30 @@
 # Learning tools release: runbook (TASK-099)
 
 Status: **prepared, not executed.** Nothing here has been deployed. Reasoning and risks:
-`D:/ChronaSenseResearch/DEPLOY_READINESS_FUNCTIONS_WORKER_20261223.md`. Decision: DECISIONS #70.
+`D:/ChronaSenseResearch/DEPLOY_READINESS_FUNCTIONS_WORKER_20261223.md`. Decision: DECISIONS #70. Short list for the owner:
+`D:/ChronaSenseResearch/20261231-start-link/OWNER-STEPS.md`.
+
+**Checked again on 2026-12-31 against `main` c7a203eb** (TASK-152). Function code changed since the first check only by TASK-105
+(`partner-plan-update`, `plan-read`); the Worker only by TASK-099 itself. Tests there: Function 425 of 425, Worker 139 of 139, both
+Worker variants compile. Live, read only: Worker `b5152b9d-ca7f-4798-be39-405ba9d28c25` at 100%, no learning permission offered; the Function answers an unsigned
+request with 401. The live Function revision was not read (needs the owner's Google account): section 2 does that.
+
+**Library updates (owner's yes of 2027-01-01, DECISIONS #97).** The Worker now uses `@modelcontextprotocol/server` 2.3.0 and `zod` 4.6.6 and
+refuses a call with more than 4,096 input elements. Worker tests 149 of 149; the full, the forward-fix and the learning-only Worker compile. The
+Function is unchanged. The steps below stay the same: `npm ci` installs these versions. `npm ci` and `npm audit` still name five packages (3 high, 2 moderate): all belong to
+`wrangler`, the publishing tool, none runs in the Worker. That is expected and no reason to stop; do not run `npm audit fix` (DECISIONS #97).
+
+**Learning permission at connect (owner's yes of 2026-12-31, DECISIONS #96).** The learning-only Worker offers `chronasense:read`, `chronasense:plan.write`
+and `chronasense:learning.write` when a client connects; the forward-fix Worker offers the first two. Tested with the real OAuth library: an old connection
+without the new permission keeps every tool it had and its refresh, and is refused only the three learning writes. Expected, not proven: today's Claude
+asks for what is offered (seen in TASK-040). Section 6 shows it: if the permission page does not name learning plan changes, stop there.
 
 **What it releases.** The Function `chronasenseActionApi`, then the **learning-only** Worker: 16 tools, learning on,
 Execution Review off (owner decision 2026-12-23). The Function also contains the Execution Review code. Nothing can reach
 it, because no Worker offers those tools. No database rules deploy is needed, and `chronasenseCompletionApi` is not part of it.
 
-**The owner runs every production step.** Stop at the first unexpected result.
+**The owner runs every production step.** Stop at the first unexpected result. One exception: when a check **after a deploy** fails, do not wait, roll back
+as that section says.
 
 **Two rules that protect the live settings**
 
@@ -22,11 +39,13 @@ leftovers of an earlier release are never used.
 
 ## 1. Before you start
 
-1. **Baseline check in ChatGPT.** Create one plan item and move it to another day, then delete it. If the move fails now,
-   the cause is the rules released on 2026-12-23, not this release. Stop.
-2. The release commit is on `main`, reviewed, with green CI. Below it is `<release commit>`: always the full 40 characters,
-   copied from the approval.
-3. Save a checkpoint. Export the database (Firebase console → Realtime Database → Export JSON) to a place outside the repository.
+1. The owner's yes for this release **and** for its live tests. The release commit is on `main`, reviewed, with green CI. Below it is `<release commit>`:
+   always the full 40 characters, copied from the approval.
+2. Save a checkpoint. Export the database (Firebase console → Realtime Database → Export JSON) to a place outside the repository.
+3. **Baseline check**, in the AI app that will be used afterwards. Ask for today's plan first: its target must be a calendar day (`cal1:YYYY-MM-DD`). An
+   older plan format refuses new tasks; switching to calendar days cannot be undone and is not part of this release. Stop and ask. Then create one plan
+   item, move it to another day and delete it. If the move fails now, the cause is the rules released on 2026-12-23, not this release. Stop. A deleted
+   item disappears from the app, but a mark that it was deleted stays in the database.
 4. On the PC that deploys the Worker, `.deploy-vars.json` holds these **six** settings. Never print, share or commit the values:
    - `ACCESS_TEAM_DOMAIN`
    - `ACCESS_POLICY_AUD`
@@ -176,7 +195,7 @@ ready && gcloud functions deploy chronasenseActionApi --gen2 $P --source "$SRC"
    live
    ```
    It must end with `LIVE:`, a new revision and the release commit. `WRONG SOURCE`: roll back (section 7). `NOT SERVING`: the
-   traffic is pinned, see section 7. `NOT READ`: run `live` again. If it still fails, leave the Function as it is,
+   new revision is there but another one serves. Do not roll back and do not start the Worker; ask (section 7 explains pinned traffic). `NOT READ`: run `live` again. If it still fails, leave the Function as it is,
    do not start the Worker, and ask.
 2. **The live settings are unchanged:**
    ```bash
@@ -187,14 +206,18 @@ ready && gcloud functions deploy chronasenseActionApi --gen2 $P --source "$SRC"
    ```bash
    curl -s -w "\n%{http_code}\n" -X POST -H 'content-type: application/json' -d '{}' https://asia-southeast1-time-audit-3c3da.cloudfunctions.net/chronasenseActionApi/v1/query
    ```
-   It must return `401`, and the text must **not** contain `config-invalid`. That word means a setting is missing: roll back.
+   It must return `401`. That shows only that unsigned requests are refused: a missing setting gives the same answer, so check 4 is the one
+   that finds it. Anything else than `401`: roll back.
 4. In ChatGPT, on the existing connection, ask for today's plan. It must answer as before. The second user does the same
    from their own account.
 
 In a new window, paste the helpers again and run `prepare "<release commit>"` before `live`.
 
 You can stop here for a day. The old Worker works with the new Function. One change is active at once: after a plan change
-from ChatGPT, the partner's view of today's plan is refreshed (TASK-067).
+from ChatGPT or Claude, the partner's view of today's plan is refreshed (TASK-067). While the new day is still empty, and only until noon,
+that refresh keeps last night's plan on the partner's card (TASK-105). It needs a linked partner, the daily list shared in Settings › Partner, and a
+plan change through an AI app by the person whose plan it is. It tries once and can miss; it updates the plan, never
+the tracked progress. "Last update N d ago" on the card is the age of the latest shared information it can use; it does not say why there is nothing newer.
 
 ## 5. Deploy the learning-only Worker
 
@@ -275,25 +298,40 @@ worker_ready --learning-only && npm run deploy -- --learning-only --vars "$VARS"
 1. `worker_here && npx wrangler deployments list`: the version that the deploy printed is at 100%. Its message starts with
    `learning-only:`.
 2. Cloudflare dashboard: 8 bindings (the six settings, the secret and `OAUTH_KV`).
-3. `<worker>/.well-known/oauth-authorization-server` lists `chronasense:learning.write`. `/mcp` without a login returns 401.
-4. In ChatGPT, on the old connection, the owner asks for today's plan and gets their own.
+3. The public answers. The first line and the second must contain `chronasense:learning.write` (the second is what is offered
+   at connect: three permissions), the third must be `401`:
+   ```bash
+   B=https://chronasense-conversational-bridge.shinyamadasan.workers.dev
+   curl -s $B/.well-known/oauth-authorization-server | grep -o '"scopes_supported":[^]]*]'
+   curl -s $B/.well-known/oauth-protected-resource/mcp | grep -o '"scopes_supported":[^]]*]'
+   curl -s -o /dev/null -w "%{http_code}\n" -X POST -H 'content-type: application/json' -d '{}' $B/mcp
+   ```
+4. In the AI app, on the old connection, the owner asks for today's plan and gets their own.
 5. **The second user asks for today's plan too,** from their own account on their old connection, and gets **their own** plan. A mistyped
    `CHRONASENSE_SECOND_SUBJECT` passes the script and still shows 8 bindings, so **this is the only check that finds it**.
 
-**If check 4 or 5 fails, or the second user cannot check now: nobody reconnects.** On a failure, roll back at once with the "before" row
-of section 7, and have both users ask for today's plan again. Then correct the settings file and start again at 5.2.
+**Agree with the second user before 5.5.** If they cannot check right after it, do not deploy the Worker that day. **If check 4 or 5 fails: nobody
+reconnects.** On a failure, roll back at once: section 7 says which block.
+Block A only if you are sure that nobody has approved a new permission page; else block B. **Block B uses the settings file too: correct it first** if a
+wrong setting, such as a mistyped second subject, can be the cause. Then have both users ask for today's plan again. Start again at 5.2 with a correct settings file.
 
-## 6. Reconnect ChatGPT once, then test
+## 6. Reconnect once, then test
 
-Reconnect only after every check in section 5 passed, because **the reconnect changes the Worker rollback** (section 7).
-The permission page may also mention `chronasense:review.write`. It has no effect while the review tools are off.
+Reconnect only after every check in section 5 passed, because **the first approval of a permission page changes the Worker rollback** (section 7).
+It can also sign out an older connection of the same account, which then has to be connected again; a rollback does not bring it back.
+On the permission page, check that it is the right account and that it names **both** the plan task changes and the learning plan and session changes.
+If learning is missing, the reading in step 1 still works but nothing can be saved: do not go on (see the permission note at the top).
+The page may also mention `chronasense:review.write`. It has no effect while the review tools are off.
 
 1. "Show my learning plans." It only reads. The tool list has the five learning tools and no review tool.
-2. "Prepare a learning session for the next step of <a real plan>, 25 minutes, with this link: <a public https page>. Do not
-   attach it to a task." It asks first, then confirms the save and the link result. Use a session you want: the app cannot delete it.
-3. "Add a task 'deploy test' to tomorrow." Then "move it to the day after." One item, on the new day only.
-4. In the app: the session is there, the task appears once, and the time entries look unchanged.
-5. "Delete the 'deploy test' task."
+2. The real flow, with a lesson the owner wants to keep, because the app cannot delete a session: "Create a Learning Plan for <course> with this lesson if I
+   have none, add today's task for it, then prepare the session and attach it to that task. Show me everything and the links first." The tools:
+   `learning_plan_upsert`, `get_learning` (`stepId`), `get_today` (the day), `plan_create` (item id, revision), `learning_session_prepare` with `planId`, `stepId`
+   and `attach: { target: { store, id }, itemId, itemRevision }`. `target` without the `date` that `plan_create` returns, else it is refused.
+3. "Read the session back and tell me its task and day." It must say `attached`, with that task and today. **Saved but not attached:** read the task again
+   and ask; do not make a second session.
+4. "Add a task 'deploy test' to tomorrow." Then "move it to the day after." One item, on the new day only. Then "delete it."
+5. In the app, on My Day: the task is there once and shows the lesson, and the time entries look unchanged.
 
 ## 7. Rollback
 
@@ -301,16 +339,19 @@ If both parts must go back, do the Worker first. No data needs to be undone: sav
 
 | Part | When | What to do |
 |---|---|---|
-| Worker | **Before** the ChatGPT reconnect | Block A: back to the version noted in 5.3 |
-| Worker | **After** the ChatGPT reconnect | Block B: the forward-fix Worker |
+| Worker | **Before** anyone approved a new permission page | Block A: back to the version noted in 5.3 |
+| Worker | **After** anyone approved one, also when connecting failed halfway, or when unsure | Block B: the forward-fix Worker |
 | Function | Any time | Block C: traffic back to the old revision |
 
 **Which Worker row applies.** "After" starts when **either** user has approved a permission page of the new Worker, from any app. If you are
 not sure, use the "after" row: it is safe in both cases. The old Worker refuses every call from a connection that holds a
-permission it does not know, so all ChatGPT tools would fail until another reconnect. The forward-fix Worker keeps the 11
+permission it does not know, so all tools of that connection would fail until another reconnect. The forward-fix Worker keeps the 11
 original tools working without a reconnect. It hides the learning tools.
 
-**Block A. Only before the ChatGPT reconnect.** It needs no helpers, tests or settings file. Paste it in any
+A permission page that is still open during a rollback does no harm: the old Worker refuses a page that the new one made, and the app says so.
+Connect again from the app.
+
+**Block A. Only before anyone approved a new permission page.** It needs no helpers, tests or settings file. Paste it in any
 `workers/chronasense-conversational-bridge` folder where `npm ci` has run. Use the version noted in 5.3, expected `b5152b9d-ca7f-4798-be39-405ba9d28c25`:
 
 ```bash
@@ -336,7 +377,13 @@ Then deploy:
 worker_ready --forward-fix && npm run deploy -- --forward-fix --vars "$VARS" --confirm
 ```
 
-After either Worker rollback, check the 8 bindings, that `/authorize` opens, and that **both** users get their own plan for today.
+After either Worker rollback, check the 8 bindings, and that an unsigned request is refused. This must print `401`:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -X POST -H 'content-type: application/json' -d '{}' https://chronasense-conversational-bridge.shinyamadasan.workers.dev/mcp
+```
+
+Then have **both** users ask for their own plan for today on their existing connection. Do not approve a new connection as a test. (`/authorize` opened by hand answers 400; that is normal.)
 
 **Block C, the Function.** It moves traffic to the old revision, which keeps the code and settings it had. Nothing is
 rebuilt. In a new Cloud Shell window, paste the helpers of section 2 first.
