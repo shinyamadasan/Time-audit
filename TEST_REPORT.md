@@ -7800,3 +7800,14 @@ The 49 browser files that touch the card, Focus and Learning, run on d89bdbb7: s
 Reviewer: 37 of 37 and 25 probes of its own on eab26186.
 Hosted run 52945194482 on e23c6819: red, attempt 1; one case outside the baseline, tests/my-day-daily-workflow.spec.js "TASK-115: one refresh with ten tasks parses the accounting record at most once". Repeated here: red 4 of 4 on e23c6819, green 4 of 4 on c7a203eb, green 5 of 5 on 45c75c4e. On 45c75c4e: that file and the 37 new cases 48 of 48; npm test 3,346 passed, 0 failed, 1 skipped; lint 0 errors; www parity OK. The local run stopped at 882 of 2,015 did not report this case, so it was no evidence for it.
 Not checked: a real phone, Android, assistive technology, the live database.
+
+## My Day: press a task to edit it (TASK-150) · 2026-12-31 (Claude, the builder)
+tests/my-day-press-to-edit.spec.js: 31 cases, 31 passed on 41ad6abe; eight of them are for the findings of Codex review 1.
+Related browser files on the same app files, five groups at once: 478 of 481 passed. The three red ones, repeated:
+- my-day-morning.spec.js "one task reads ...": the page did not load within 30 s under the load of ten workers; 5 of 5 alone.
+- my-day-quick-focus.spec.js, two cases "past four hours, a ...": unsteady before this task too. 3 of 32 red on 41e1b153 (the released code): a check-in that is due may still be saving. In those the timer went on and nothing was saved. With the steadier test 48 of 48.
+Found by these tests on the way and mended: an unchanged form counted as changed, and the double-tap guard swallowed a press that had not opened the form.
+lint 0 errors; www parity OK; npm test: see the last line of this entry.
+Screenshots looked at: 320, 360, 768 and 1280 px, 100 % and 200 % text.
+Not checked: a real phone, Android, assistive technology, two real devices, the live database. household-my-day.spec.js needs the Meal Prep emulators and was not run.
+npm test: 3,347 tests, 3,346 passed, 0 failed, 1 skipped (exit 0)

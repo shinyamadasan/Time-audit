@@ -9006,3 +9006,16 @@ Codex review 1 (ef83fda0): offline during the question, idle Focus while a Stop 
 Known, there before, not changed: a negative Work length typed in Focus setup is refused after the session was saved; a plain Stop still drops a session under half a minute.
 Review 4 (2e2a1a94): approved with one nit. The measured factor of the room is an estimate, not a proven upper limit: with a name of 730 characters, no IndexedDB and "Save nothing" Focus used 1,124 characters of the reserve for its end, and still started and ended.
 The hosted run 52945194482 on e23c6819 was red: while a Start waits, one redraw read the accounting record twice (TASK-115 allows once), because the seconds asked for the start time again. Mended in 45c75c4e: `shownTimer()` gives `startedAt` from the read it already made. Nothing on the screen changes. Review 5 (45c75c4e): approved, no findings that block.
+
+## My Day: press a task to edit it (TASK-150) · 2026-12-31 (built by Claude)
+Runtime 41ad6abe on base 41e1b153, token 20270101-press-to-edit. In My priorities the name of an own task is a button that opens its edit form in that row. The add and edit form show Regular, Learn and SOP in one row that closes after a press to one label and the picker it needs. The top Focus button is hidden while "Do first" has one (the owner's yes of 2026-12-31).
+In the row's form the day, time and description are folded under "Day, time and details", so the form fits a phone.
+Nothing changed in the saved data, sync, timer, Focus, rules, functions or server.
+Codex review 1 (29f700c9), six findings, mended in 41ad6abe:
+1. a change from another device while a task or commitment is edited: untouched fields follow it; a field changed in both places is asked about at the first Save, and a second Save keeps what is in the form;
+2. "Move & edit", "Add commitment", "Commitment" and editing a commitment no longer replace a form with typed text, and nothing is moved then;
+3. a half-typed new SOP stays through every redraw, for the same account;
+4. the second tap of a double tap (same spot, within 350 ms of the press that opened the form) is ignored;
+5. after a press on Regular, Learn or SOP, Save and Cancel are scrolled above the bottom bar; keyboard focus too;
+6. a folded "Other tasks" opens again to show the unsaved form; Back, reload and closing the tab let the browser ask first.
+tests/my-day-quick-focus.spec.js, the four "past four hours, a ..." cases: the test now waits for the check-in that is due. No app change.
