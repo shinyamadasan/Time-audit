@@ -457,6 +457,50 @@ test('a refused learning start left in Focus: another task with the same name as
   expect(await facts(page)).toMatchObject({ item: plain.item, minutes: 25 });
 });
 
+test('a start that is kept and not confirmed counts as used', async ({ page }) => {
+  await openApp(page);
+  const link = await addItem(page, 'Write the outline'), asked = answers(page, false);
+  await page.evaluate(() => { window.__enter = enterFocusMode; window.__pending = accountingHasPending; window.enterFocusMode = async () => { window.accountingHasPending = () => true; return false; }; });
+  await press(page, link); await page.waitForFunction(() => window.accountingHasPending()); await page.waitForTimeout(300);
+  await page.evaluate(() => { window.enterFocusMode = window.__enter; window.accountingHasPending = window.__pending; });
+  await press(page, link); await expect.poll(() => asked.length).toBe(1); expect(asked[0]).toContain('This link was used before.');
+  await page.waitForTimeout(400); await idle(page);
+});
+
+test('a name waiting in Focus in another tab is not lost without asking', async ({ page, context }) => {
+  await openApp(page);
+  const link = await addItem(page, 'Write the outline');
+  await page.evaluate(() => enterFocusMode()); await page.locator('#focus-task-input').fill('My own idea');
+  const second = await context.newPage(); await prepare(second); const asked = answers(second, false);
+  await second.goto(appUrl + hash(link)); await expect.poll(() => asked.length, { timeout: 15_000 }).toBe(1);
+  expect(asked[0]).toBe('“My own idea” is waiting in Focus in another tab, not started. It will be replaced. Start Focus on “Write the outline”?');
+  await second.waitForTimeout(500); await idle(second);
+  await expect(page.locator('#focus-task-input')).toHaveValue('My own idea');
+});
+
+test('a learning place that belongs to a task of an earlier day asks too', async ({ page }) => {
+  await openApp(page);
+  const link = await addItem(page, 'Learn B', { ...MINE, learningSessionId: 'gone-b' }), key = `ta3-learning-position:${ROOM}`, asked = answers(page, false);
+  await page.evaluate(key => localStorage.setItem(key, JSON.stringify({ itemId: 'plongago', phase: 'do', resumeAt: 1 })), key);
+  await press(page, link); await expect.poll(() => asked.length, { timeout: 12_000 }).toBe(1);
+  expect(asked[0]).toBe('Your place in another learning task is kept on this device only. It will be lost. Start Focus on “Learn B”?');
+  await page.waitForTimeout(400); await idle(page); expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).itemId, key)).toBe('plongago');
+});
+
+for (const [what, change] of [['changed into a learning session', 'item'], ['of a day that has ended', 'day']]) test(`a task ${what} while the app asks about a long timer does not start as it was`, async ({ page }) => {
+  await openApp(page);
+  const link = await addItem(page, 'Write the outline'); answers(page, true);
+  await page.evaluate(() => { window.doPing = () => {}; window.longTimerCheckin = () => false; return _startTimer('Answer mail'); });
+  await page.waitForFunction(() => running && !shownTimer().waits); await drain(page); await advance(page, 250 * 60);
+  await press(page, link);
+  const right = page.getByRole('button', { name: /^It is right as it is/ }); await expect(right).toBeVisible({ timeout: 10_000 });
+  if (change === 'item') await page.evaluate(([id, mine]) => { const day = PlanAuthority.current(); PlanAuthority.saveItems(day, PlanAuthority.rawItems(day).map(item => item.id === id ? stampPlanItemMutation({ ...item, ...mine }) : item)); }, [link.item, { ...MINE, learningSessionId: 's-ready' }]);
+  else await page.evaluate(() => { const real = currentPlanTarget; window.currentPlanTarget = () => PlanAuthority.next(real()); });
+  await right.click();
+  await said(page, change === 'item' ? 'The task was changed in the meantime. Nothing was started.' : 'This task is not in your plan for today.');
+  expect(await page.evaluate(() => [running, currentTask, pomodoroPhase])).toEqual([true, 'Answer mail', 'idle']); expect(await saved(page)).toEqual([]);
+});
+
 test('a refused start leaves the link usable', async ({ page }) => {
   await openApp(page);
   const link = await addItem(page, 'Write the outline'), asked = answers(page, true);

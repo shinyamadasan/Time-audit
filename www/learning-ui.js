@@ -458,11 +458,13 @@ export function createLearningUi({
   }
   /** Does the item name a prepared session that is not on this device (yet)? */
   const sessionMissing = item => isLearn(item) && !!item.learningSessionId && !readSession(item.learningSessionId);
-  /** The one place kept on this device (savePosition) belongs to another open task, and a start of `item` would take it: that task's name. */
+  /** The one place kept on this device (savePosition) belongs to another open task, and a start of `item` would take it: that task's name, or
+   *  '' when the task is not in the days near today and so cannot be named. */
   function placeLost(item) {
     const kept = isLearn(item) && !readSession(item.learningSessionId) ? position.get() : null;
-    const other = kept?.itemId && kept.itemId !== item.id ? find(kept.itemId)?.item : null;
-    return other && !other.done ? other.task : null;
+    if (!kept?.itemId || kept.itemId === item.id) return null;
+    const other = find(kept.itemId)?.item;
+    return other?.done ? null : other?.task || '';
   }
   /** The Start button's name on a learning row, or null. */
   function startLabel(item) {

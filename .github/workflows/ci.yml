@@ -214,7 +214,8 @@ env:
   # TASK-151: 2377 + 19 + 4 = 2400 (tests/focus-link.spec.js, tests/focus-link-devices.spec.js; playwright --list).
   # TASK-151, review 1: 2400 + 8 = 2408 (tests/focus-link.spec.js; playwright --list).
   # TASK-151, review 2: 2408 + 7 = 2415 (tests/focus-link.spec.js; playwright --list).
-  WIDER_COUNT: 2415
+  # TASK-151, review 3: 2415 + 5 = 2420 (tests/focus-link.spec.js; playwright --list).
+  WIDER_COUNT: 2420
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.

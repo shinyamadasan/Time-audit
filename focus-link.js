@@ -3,12 +3,12 @@
    What follows "#" is not sent to any server. It is taken out of the address at once, so that Back, Forward or a copied address cannot bring it back.
    Anyone can write such a link, so it can do no more than one press on My Day: start an open task of today's own plan. It never ends
    something that runs without asking, and never works inside another page's frame or in a tab nobody looks at. */
-/* global accountingIdentity, accountingOnline, accountingHasPending, planStoresLoaded, currentPlanTarget, planItemsFor, planRawItemsFor, PlanAuthority,
+/* global accountingIdentity, accountingOnline, accountingHasPending, planStoresLoaded, currentPlanTarget, planItemsFor, planRawItemsFor, BroadcastChannel,
   getActiveTimerOwnerSnapshot, shownTimer, isFocusSessionRunning, activeFocusPlanItemId, getFocusTaskLabel, enterFocusMode, confirmExitFocus,
   pendingFocusPlanItemId, pendingFocusLearningPlan, pendingFocusContext, showActionToast, timeAckBlocks, accountLocalKey, showView, history, performance, sessionStorage */
 (function () {
   const PREFIX = '#start=', USED = 'ta3-focus-links-used', KEEP = 200, TAB = 'ta3-focus-link-waiting';
-  const LOOK_MS = 250, LOAD_MS = 30000, ARRIVE_MS = 5000, LINK_MS = 15 * 60000;
+  const LOOK_MS = 250, LOAD_MS = 30000, ARRIVE_MS = 5000, TABS_MS = 250, LINK_MS = 15 * 60000;
   const LATE = 'Your plan did not load in time. Nothing was started. Press the link again when you are online.';
   const NOT_IN_PLAN = 'This task is not in your plan for today. Nothing was started.', done = item => `“${item.task}” is already done. Nothing was started.`;
   let pending = null, timer = null, busy = false; // `pending`: { day, item, at, since, told, agreed, missing }
@@ -99,23 +99,42 @@
   /** What can still be on its way from the server gets a few seconds from the moment it is missed; the task and its session each their own. */
   const arriving = (link, what) => Date.now() - (link.missing[what] ??= Date.now()) < ARRIVE_MS;
 
-  /** What the person would lose or end by this start, in sentences. */
-  function costs(item) {
+  /** What was typed in a Focus screen of this tab that is open and not started. */
+  const draft = () => (openOverlay('focus-overlay') && !isFocusSessionRunning() ? document.getElementById('focus-task-input')?.value.trim() || '' : '');
+  /** The same of the other open tabs: every tab shows a Focus that starts, and would lose its own. */
+  const tabs = typeof BroadcastChannel === 'function' ? new BroadcastChannel('ta3-focus-link') : null;
+  let answers = null;
+  tabs?.addEventListener('message', ({ data }) => {
+    if (data?.ask) { const account = accountingIdentity()?.owner, typed = draft(); if (typed && account === data.ask) tabs.postMessage({ typed }); }
+    else if (typeof data?.typed === 'string') answers?.push(data.typed);
+  });
+  async function draftElsewhere() {
+    if (!tabs) return '';
+    answers = [];
+    tabs.postMessage({ ask: accountingIdentity()?.owner });
+    await new Promise(heard => setTimeout(heard, TABS_MS));
+    const [typed = ''] = answers; answers = null;
+    return typed;
+  }
+
+  /** What the person would lose or end by this start, in sentences. `elsewhere`: a draft in another tab. */
+  function costs(item, elsewhere) {
     const now = shownTimer(), list = [];
     if (now.pause) list.push('Your break is running. It will end.');
     else if (now.away) list.push('Away is running. It will end.');
     else if (now.running) list.push(`“${now.task}” is running. It will be stopped and saved.`);
     // A Focus screen that was filled in and not started: by hand, or by a start that was refused.
-    const typed = openOverlay('focus-overlay') ? document.getElementById('focus-task-input')?.value.trim() : '';
+    const typed = draft();
     if (typed && (typed !== item.task || pendingFocusLearningPlan || pendingFocusContext || pendingFocusPlanItemId && pendingFocusPlanItemId !== item.id)) {
       list.push(`“${typed}” is waiting in Focus, not started. It will be replaced.`);
     }
-    const place = globalThis.LearningUI?.placeLost(item);
-    if (place) list.push(`Your place in “${place}” is kept on this device only. It will be lost.`);
+    if (elsewhere) list.push(`“${elsewhere}” is waiting in Focus in another tab, not started. It will be replaced.`);
+    const place = globalThis.LearningUI?.placeLost(item) ?? null;
+    if (place !== null) list.push(`Your place in ${place ? `“${place}”` : 'another learning task'} is kept on this device only. It will be lost.`);
     return list;
   }
   /** What the link would do now: { refuse }, { show } when its own Focus runs already, { wait }, or { item, ask }. */
-  function judge(link, key) {
+  function judge(link, key, elsewhereTyped) {
     const target = currentPlanTarget();
     if (!target) return { wait: true };
     const item = target.id === link.day ? planItemsFor(target).find(candidate => candidate.id === link.item) : null;
@@ -135,13 +154,19 @@
     if (['pomo-work-min', 'pomo-break-min'].some(id => parseInt(document.getElementById(id)?.value, 10) < 0)) {
       return { refuse: 'The work or break length in Focus is below zero. Correct it there, then press the link again.' };
     }
-    const list = costs(item);
+    const list = costs(item, elsewhereTyped);
     return { item, ask: list.length ? `${list.join(' ')} Start Focus on “${item.task}”?`
       : wasUsed(key, link) ? `This link was used before. Start Focus on “${item.task}” again?` : null };
   }
   async function start(link) {
     if (pending !== link || late(link) || held() || !loaded()) return; // changed in the meantime: look again
-    const key = accountLocalKey(USED), next = judge(link, key);
+    const key = accountLocalKey(USED);
+    let next = judge(link, key, '');
+    if (next.item) {
+      const typed = await draftElsewhere();
+      if (pending !== link || held() || !loaded()) return;
+      next = judge(link, key, typed);
+    }
     if (next.wait) return;
     if (next.refuse) { if (next.myDay) showView('today'); finish(next.refuse); return; }
     if (next.show) { finish(); await enterFocusMode(); return; }
@@ -162,16 +187,19 @@
     // Leaves a Focus screen that is open and not started the ordinary way: what it held, also a borrowed length, goes with it.
     if (openOverlay('focus-overlay') && !await confirmExitFocus()) { asBefore(); return; }
     /** Asked again right before the change is kept, also after the app's own question about a long timer. */
+    const facts = item => JSON.stringify([item.task, item.activity, item.learningSessionId, !!globalThis.LearningUI?.sessionMissing(item)]), agreed = facts(next.item);
     const still = () => {
-      const now = accountLocalKey(USED) === key && planItemsFor(PlanAuthority.targetById(link.day)).find(candidate => candidate.id === link.item);
-      if (now && !now.done) return true;
-      showActionToast(now ? done(now) : NOT_IN_PLAN);
+      const target = accountLocalKey(USED) === key ? currentPlanTarget() : null;
+      const now = target?.id === link.day ? planItemsFor(target).find(candidate => candidate.id === link.item) : null;
+      if (now && !now.done && facts(now) === agreed) return true;
+      showActionToast(!now ? NOT_IN_PLAN : now.done ? done(now) : 'The task was changed in the meantime. Nothing was started. Press the link again.');
       return false;
     };
     const options = { fromCard: true, still }; // a session that runs is kept in full, and only ends if Focus can follow it
     const began = await (globalThis.LearningUI?.startFocus(next.item, options)
       || enterFocusMode({ ...options, task: next.item.task, planItemId: next.item.id, autoStart: true }));
-    if (!began) asBefore(); // refused, and the app said why: the link is as it was before
+    // Refused, and the app said why: the link is as it was before. A start that is kept and not confirmed yet can still run, so it counts as used.
+    if (!began && !accountingHasPending()) asBefore();
     else if (!kept) keepLater(key, link);
   }
 
