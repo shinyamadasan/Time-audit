@@ -9008,7 +9008,7 @@ Review 4 (2e2a1a94): approved with one nit. The measured factor of the room is a
 The hosted run 52945194482 on e23c6819 was red: while a Start waits, one redraw read the accounting record twice (TASK-115 allows once), because the seconds asked for the start time again. Mended in 45c75c4e: `shownTimer()` gives `startedAt` from the read it already made. Nothing on the screen changes. Review 5 (45c75c4e): approved, no findings that block.
 
 ## My Day: press a task to edit it (TASK-150) · 2026-12-31 (built by Claude)
-Runtime c870a41a on base 41e1b153, token 20270101-press-to-edit. In My priorities the name of an own task is a button that opens its edit form in that row. The add and edit form show Regular, Learn and SOP in one row that closes after a press to one label and the picker it needs. The top Focus button is hidden while "Do first" has one (the owner's yes of 2026-12-31).
+Runtime 3a16c396 on base 41e1b153, token 20270101-press-to-edit. In My priorities the name of an own task is a button that opens its edit form in that row. The add and edit form show Regular, Learn and SOP in one row that closes after a press to one label and the picker it needs. The top Focus button is hidden while "Do first" has one (the owner's yes of 2026-12-31).
 In the row's form the day, time and description are folded under "Day, time and details", so the form fits a phone.
 Nothing changed in the saved data, sync, timer, Focus, rules, functions or server.
 Codex review 1 (29f700c9), six findings, mended in 41ad6abe:
@@ -9022,6 +9022,7 @@ Codex review 2 (41ad6abe), nine points; eight mended in bbcdf504: an activity gi
 The ninth is kept on purpose: a press at the same spot within 350 ms cannot be told from a double tap. Any other press in between ends that guard.
 Hosted run 53087344596 on 07294b4b was red: the room for the bottom bar (point 7) also worked on a PC, where the menu is at the side; a press on a field scrolled the page and Save moved away from the pointer. Mended in 4fcc3a23: only below 1200 px.
 Codex review 3 (bbcdf504), mended in c870a41a: a new SOP is chosen only in the form in which "Add an SOP" was pressed, never in another task's form; an End without a Start is refused but stays in its field (the released version empties it).
+Codex review 4 (326be7fb), mended in 3a16c396: with a day chosen in the form, a redraw moved an overnight task one day further, unseen (the "next day" of its old plan was added again); an SOP picked by hand is not replaced by a draft that is saved later.
 Left as it is, also in the released version: when the SOP of a task is not on this device yet, choosing Learn can store both links.
 tests/my-day-quick-focus.spec.js, the "past four hours" cases: the app's own four-hour question opened over the card, or its check-in held up a press, at a random moment; both are kept out of these cases. No app change.
 tests/planning-continuity.spec.js, "a refused explicit future-date Edit ...": expects the chosen Type to stay.
