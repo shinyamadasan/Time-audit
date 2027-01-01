@@ -7803,7 +7803,7 @@ Not checked: a real phone, Android, assistive technology, the live database.
 
 ## My Day: press a task to edit it (TASK-150) · 2026-12-31 (Claude, the builder)
 tests/my-day-press-to-edit.spec.js: 38 cases, 38 passed on 3a16c396; fifteen of them are for the findings of Codex reviews 1 to 4, the last three red before the change.
-tests/calendar-native-plan-identity.spec.js: 3 new cases for an overnight task (two of them red before the change), the whole file 34 of 34 on 3a16c396.
+tests/calendar-native-plan-identity.spec.js (19 new cases) and tests/planning-continuity.spec.js (1 new): which day is stored after Today, Tomorrow, a date by hand, Start and a sync in several orders. 10 were red before 1d474b7c; the three files 135 of 135 after it.
 Related browser files on bbcdf504, four groups and npm test at once: 334 of 338 passed. One red expected the old behaviour (Type went back after a refused save; changed with review 2, point 8). Three were the "past four hours" cases below; after the last change to the test 48 of 48 with six workers.
 Before that, on 41ad6abe, five groups at once: 478 of 481. The three red ones, repeated:
 - my-day-morning.spec.js "one task reads ...": the page did not load within 30 s under the load of ten workers; 5 of 5 alone.
