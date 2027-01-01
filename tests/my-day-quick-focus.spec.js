@@ -218,6 +218,7 @@ for (const learning of [false, true]) for (const freed of [false, true]) test(`p
   const from = await started(page);
   await expect(button(card(page), 'Focus')).toBeEnabled(); await button(card(page), 'Focus').click();
   const right = page.getByRole('button', { name: /^It is right as it is/ }); await expect(right).toBeVisible();
+  await drain(page); await expect.poll(() => page.evaluate(() => accountingHasPending())).toBe(false); // a check-in is due after four hours: let it finish
   const left = await page.evaluate(freed => {
     const room = accountingCoordinator().recordRoom(); localStorage.setItem('zz-filler', 'f'.repeat(room - 25_000 - 9));
     if (freed) { const make = accountingMakesRoom; window.accountingMakesRoom = async (...args) => { window.__made = true; localStorage.removeItem('zz-filler'); const done = await make(...args); _timeAckOnline.online = false; return done; }; }
@@ -227,11 +228,13 @@ for (const learning of [false, true]) for (const freed of [false, true]) test(`p
   await right.click();
   await expect(page.locator('#toast')).toContainText(freed ? 'Your timer keeps running' : 'too little storage left');
   if (freed) expect(await page.evaluate(() => window.__made)).toBe(true);
-  expect(await page.evaluate(() => [running, taskStartTime, focusModeOn, pomodoroPhase, accountingHasPending()])).toEqual([true, from, false, 'idle', false]);
+  // The check-in that is due may just be saving: the only thing that may still be on its way, and not for long.
+  expect(await page.evaluate(() => [running, taskStartTime, focusModeOn, pomodoroPhase, !!accountingPendingStop()])).toEqual([true, from, false, 'idle', false]);
+  await expect.poll(() => page.evaluate(() => accountingHasPending())).toBe(false);
   expect(await saved(page)).toEqual([]);
   await page.evaluate(() => { localStorage.removeItem('zz-filler'); _timeAckOnline.online = true; });
   // The check-in that is due may just be saving; then the press is refused in words, as always, and the next one works.
-  await expect(async () => { await drain(page); await button(card(page), 'Focus').click({ timeout: 1000 }); await expect(right).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 15000 });
+  await expect(async () => { await drain(page); if (!await right.isVisible()) await button(card(page), 'Focus').click({ timeout: 1000 }); await expect(right).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 15000 });
   await right.click(); await inWork(page);
   expect(await saved(page)).toEqual([expect.objectContaining({ planItemId: id, tsStart: from, blockIntervalMin: 250 })]);
 });

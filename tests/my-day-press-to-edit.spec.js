@@ -73,6 +73,8 @@ const mine = page => page.locator('#household-mine'), hero = page => page.locato
 const row = (page, id) => page.locator(`#household-mine li[data-item-id="${id}"]`);
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const name = (page, title) => button(mine(page), `Edit: ${title}`);
+/** One press on a task, and a moment as a person takes it: a press at the same spot right after is the second tap of a double tap. */
+const openTask = async (page, title) => { await name(page, title).click(); await page.waitForTimeout(400); };
 const form = page => page.locator('#pc-task-form');
 const field = (page, key) => form(page).locator(`[name=${key}]`);
 const title = page => form(page).getByLabel('What do you want to do?');
@@ -101,7 +103,7 @@ for (const [device, size] of [['PC', PC], ['phone', PHONE]]) {
     const tools = page.locator('#household-secondary');
     for (const [id, text, place] of [[first, 'Write the report', hero(page)], [second, 'Call the bank', row(page, second)], [other, 'Water the plants', row(page, other)]]) {
       if (id === other) await mine(page).locator('#household-rest > summary').click();
-      await name(page, text).click();
+      await openTask(page, text);
       await expect(place.locator('#pc-task-form')).toBeVisible(); await expect(form(page)).toHaveCount(1);
       await expect(title(page)).toHaveValue(text); await expect(title(page)).toBeFocused(); await expect(title(page)).toBeInViewport();
       await expect(button(form(page), 'Save')).toBeInViewport({ ratio: 1 }); await uncovered(page);
@@ -134,13 +136,13 @@ for (const [device, size] of [['PC', PC], ['phone', PHONE]]) {
     const first = await addItem(page, 'Write the report'), second = await addItem(page, 'Call the bank');
     await start(page, 'Write the report'); await advance(page, 600);
     const before = await timer(page);
-    await name(page, 'Write the report').click();
+    await openTask(page, 'Write the report');
     await expect(row(page, first).locator('#pc-task-form')).toBeVisible(); await uncovered(page); await shot(page, `${device}-edit-while-running`);
     await title(page).fill('Write the long report'); await press(page, 'Learn'); await press(page, 'Save');
     expect(await itemOf(page, first)).toMatchObject({ task: 'Write the long report', activity: 'learn' });
     expect(await timer(page)).toEqual(before); expect(await saved(page)).toEqual([]);
     await expect(button(row(page, first), 'Stop: Write the long report')).toBeVisible();
-    await name(page, 'Call the bank').click(); await title(page).fill('Call the bank first'); await press(page, 'Save');
+    await openTask(page, 'Call the bank'); await title(page).fill('Call the bank first'); await press(page, 'Save');
     expect(await timer(page)).toEqual(before);
     await advance(page, 300); await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden(); await drain(page);
     expect(await saved(page)).toEqual([{ activity: 'Write the report', planItemId: first, tsStart: before.taskStartTime, blockIntervalMin: 15 }]);
@@ -151,7 +153,7 @@ for (const [device, size] of [['PC', PC], ['phone', PHONE]]) {
     await openApp(page, { size });
     const id = await addItem(page, 'Write the report'); await start(page, 'Write the report'); await advance(page, 600);
     const before = await timer(page);
-    await name(page, 'Write the report').click(); await form(page).getByText('Day, time and details').click(); await press(page, 'Tomorrow'); await press(page, 'Save');
+    await openTask(page, 'Write the report'); await form(page).getByText('Day, time and details').click(); await press(page, 'Tomorrow'); await press(page, 'Save');
     await expect(form(page)).toHaveCount(0); expect(await itemOf(page, id)).toBeUndefined();
     expect(await page.evaluate(id => PlanAuthority.items(PlanAuthority.next(PlanAuthority.current())).map(item => item.id).includes(id), id)).toBe(true);
     expect(await timer(page)).toEqual(before); await expect(button(card(page), 'Stop')).toBeVisible();
@@ -194,7 +196,7 @@ for (const [choice, expected] of [[null, undefined], ['Regular', undefined], ['L
 test('a task that already has an activity shows it as before, without a choice', async ({ page }) => {
   await openApp(page); await page.locator('#household-add-button').click(); await title(page).fill('Study tool use'); await press(page, 'Learn'); await press(page, 'Add');
   const [item] = await items(page);
-  await name(page, 'Study tool use').click();
+  await openTask(page, 'Study tool use');
   await expect(form(page)).toContainText('Learning session: Write a tool definition'); await expect(form(page).getByRole('group', { name: 'Activity' })).toHaveCount(0);
   await title(page).fill('Study tool use again'); await press(page, 'Save');
   expect(await itemOf(page, item.id)).toMatchObject({ activity: 'learn', learningSessionId: item.learningSessionId, task: 'Study tool use again' });
@@ -217,11 +219,11 @@ for (const [device, size] of [['PC', PC], ['phone', PHONE]]) test(`${device}: wi
 
 test('one form at a time, and nothing typed is lost: another task, "+ Add", the same task, Escape, a redraw', async ({ page }) => {
   await openApp(page); await addItem(page, 'Write the report'); const second = await addItem(page, 'Call the bank');
-  await name(page, 'Call the bank').click(); await name(page, 'Write the report').click(); // nothing typed: the form just goes there
+  await openTask(page, 'Call the bank'); await openTask(page, 'Write the report'); // nothing typed: the form just goes there
   await expect(hero(page).locator('#pc-task-form')).toBeVisible(); await expect(form(page)).toHaveCount(1);
-  await name(page, 'Write the report').click(); await expect(form(page)).toHaveCount(0); await expect(name(page, 'Write the report')).toBeFocused();
-  await name(page, 'Call the bank').click(); await page.keyboard.press('Escape'); await expect(form(page)).toHaveCount(0); await expect(name(page, 'Call the bank')).toBeFocused();
-  await name(page, 'Call the bank').click(); await title(page).fill('Call the bank about the card');
+    await openTask(page, 'Write the report'); await expect(form(page)).toHaveCount(0); await expect(name(page, 'Write the report')).toBeFocused();
+  await openTask(page, 'Call the bank'); await page.keyboard.press('Escape'); await expect(form(page)).toHaveCount(0); await expect(name(page, 'Call the bank')).toBeFocused();
+  await openTask(page, 'Call the bank'); await title(page).fill('Call the bank about the card');
   for (const other of [() => name(page, 'Write the report').click(), () => page.locator('#household-add-button').click(), () => name(page, 'Call the bank').click(), () => title(page).press('Escape'),
     () => page.evaluate(() => PlanningContinuityUI.editTask(PlanAuthority.current().id, PlanAuthority.items(PlanAuthority.current())[0].id))]) {
     await other(); await expect(row(page, second).locator('#pc-task-form')).toBeVisible(); await expect(form(page)).toHaveCount(1); await expect(title(page)).toHaveValue('Call the bank about the card'); await expect(title(page)).toBeFocused();
@@ -235,7 +237,7 @@ test('one form at a time, and nothing typed is lost: another task, "+ Add", the 
 
 test('the form goes with its task when the timer starts or stops, and a task that is gone keeps the typed text', async ({ page }) => {
   await openApp(page); const id = await addItem(page, 'Write the report'); await addItem(page, 'Call the bank');
-  await name(page, 'Write the report').click(); await title(page).fill('Write the long report');
+  await openTask(page, 'Write the report'); await title(page).fill('Write the long report');
   await start(page, 'Write the report'); await expect(row(page, id).locator('#pc-task-form')).toBeVisible(); await expect(title(page)).toHaveValue('Write the long report');
   await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden(); await drain(page);
   await expect(mine(page).locator('#pc-task-form')).toBeVisible(); await expect(title(page)).toHaveValue('Write the long report');
@@ -246,10 +248,77 @@ test('the form goes with its task when the timer starts or stops, and a task tha
   expect((await items(page)).map(item => item.task)).toEqual(['Call the bank']);
 });
 
+/** The saved task as another device would leave it. */
+const elsewhere = (page, id, changes) => page.evaluate(([id, changes]) => { const day = PlanAuthority.current(); PlanAuthority.saveItems(day, PlanAuthority.rawItems(day).map(item => item.id === id ? { ...item, ...changes, updatedAt: Date.now() + 1 } : item)); }, [id, changes]);
+const redraw = page => page.evaluate(() => { refreshAuthoritativePlanSurfaces(); HouseholdMyDay.refresh(); });
+
+for (const shown of [true, false]) test(`changed on another device while it is edited here, ${shown ? 'after' : 'before'} a redraw: what was not touched is kept, and the same field is asked about`, async ({ page }) => {
+  await openApp(page); const id = await addItem(page, 'Call the bank');
+  await openTask(page, 'Call the bank'); await title(page).fill('Call the bank today');
+  await elsewhere(page, id, { when: '17:00', description: 'Ask about the card', kind: 'task' }); if (shown) await redraw(page);
+  await expect(title(page)).toHaveValue('Call the bank today'); await press(page, 'Save'); await expect(form(page)).toHaveCount(0);
+  expect(await itemOf(page, id)).toMatchObject({ task: 'Call the bank today', when: '17:00', description: 'Ask about the card', kind: 'task' });
+  await openTask(page, 'Call the bank today'); await title(page).fill('My words');
+  await elsewhere(page, id, { task: 'Their words', when: '18:00' }); if (shown) await redraw(page);
+  await press(page, 'Save'); await expect(form(page).getByRole('alert')).toContainText('also changed somewhere else'); await expect(title(page)).toHaveValue('My words');
+  expect(await itemOf(page, id)).toMatchObject({ task: 'Their words', when: '18:00' });
+  await press(page, 'Save'); await expect(form(page)).toHaveCount(0); expect(await itemOf(page, id)).toMatchObject({ task: 'My words', when: '18:00' });
+});
+
+test('a commitment changed on another device while it is edited keeps what was not touched', async ({ page }) => {
+  await openApp(page);
+  const id = await page.evaluate(() => CommitmentsRepository.create({ title: 'Dentist', date: '2026-12-12', time: null, precision: 'date', timezone: 'UTC', updatedBy: 'x', durationMinutes: null, note: null }).record.id);
+  await page.evaluate(id => { HouseholdMyDay.openTools('planning-continuity-section'); PlanningContinuityUI.editCommitment(id); }, id);
+  const edit = page.locator('#pc-commitment-form'); await edit.locator('[name=title]').fill('Dentist, upper left');
+  await page.evaluate(id => { CommitmentsRepository.update(id, { note: 'Bring the card', updatedBy: 'y' }); }, id);
+  await button(edit, 'Save').click(); await expect(edit).toHaveCount(0);
+  expect(await page.evaluate(id => CommitmentsRepository.read(id), id)).toMatchObject({ title: 'Dentist, upper left', note: 'Bring the card' });
+});
+
+test('nothing else replaces a form with typed text: Move & edit, Add commitment, a folded list; and leaving the page asks first', async ({ page }) => {
+  await openApp(page); await addItem(page, 'Write the report'); const other = await addItem(page, 'Water the plants', 'task');
+  const old = await page.evaluate(() => { const day = PlanAuthority.previous(PlanAuthority.current()), item = createPlanItem('Yesterday task', '', 'task'); PlanAuthority.saveItems(day, [...PlanAuthority.rawItems(day), item]); refreshAuthoritativePlanSurfaces(); HouseholdMyDay.refresh(); return { day: day.id, id: item.id }; });
+  await mine(page).locator('#household-rest > summary').click(); await openTask(page, 'Water the plants'); await title(page).fill('Water all the plants');
+  const stays = async () => { await expect(row(page, other).locator('#pc-task-form')).toBeVisible(); await expect(title(page)).toHaveValue('Water all the plants'); await expect(title(page)).toBeFocused(); await expect(page.locator('#toast')).toContainText('Save or cancel this one first.'); };
+  const choose = action => page.evaluate(([action, { day, id }]) => { const host = document.getElementById('household-yesterday'), b = document.createElement('button'); Object.assign(b.dataset, { pcAction: action, day, id }); host.append(b); b.click(); b.remove(); }, [action, old]);
+  for (const action of ['move-edit', 'open-form', 'edit-commitment', 'open-item-form']) { await choose(action); await stays(); }
+  expect((await items(page)).map(item => item.task)).not.toContain('Yesterday task');
+  await mine(page).locator('#household-rest > summary').click(); await expect(title(page)).toBeHidden(); await openTask(page, 'Write the report'); await stays();
+  const leaves = () => page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  expect(await leaves()).toBe(false); await press(page, 'Cancel'); expect(await leaves()).toBe(true);
+});
+
+test('a half-typed SOP stays when "Add an SOP" is pressed again, and is gone once it is saved', async ({ page }) => {
+  await openApp(page, { sops: null }); await page.locator('#household-add-button').click(); await title(page).fill('Review'); await press(page, 'SOP'); await press(page, 'Add an SOP');
+  const sop = page.locator('.sop-create-form'); await sop.locator('input').fill('Weekly review'); await sop.locator('textarea').fill('Clear inbox');
+  await press(page, 'Add an SOP'); await expect(sop.locator('input')).toHaveValue('Weekly review'); await expect(sop.locator('textarea')).toHaveValue('Clear inbox'); await expect(sop.locator('input')).toBeFocused();
+  await button(sop, 'Save SOP').click(); await expect(field(page, 'activitySop').locator('option:checked')).toHaveText('Weekly review'); await expect(sop.locator('input')).toHaveValue(''); await expect(sop).toBeHidden();
+});
+
+test('phone: a double tap only opens the form; it chooses nothing in it and does not close it', async ({ page }) => {
+  await openApp(page, { size: PHONE }); const ids = [await addItem(page, 'Write the report'), await addItem(page, 'Call the bank')];
+  for (const [id, text] of [[ids[0], 'Write the report'], [ids[1], 'Call the bank']]) {
+    const box = await name(page, text).boundingBox(), x = box.x + 20, y = box.y + box.height / 2;
+    await page.mouse.click(x, y); await page.waitForTimeout(90); await page.mouse.click(x, y);
+    await expect(title(page)).toHaveValue(text); await expect(field(page, 'activity')).toHaveValue(''); await title(page).fill(`${text} now`); await press(page, 'Save'); await expect(form(page)).toHaveCount(0);
+    expect((await itemOf(page, id)).activity).toBeUndefined();
+  }
+});
+
+for (const size of [PHONE, { width: 320, height: 740 }]) test(`${size.width} px: after Learn or SOP, Save and Cancel are above the bar at the bottom`, async ({ page }) => {
+  await openApp(page, { size }); await addItem(page, 'Write the report'); await addItem(page, LONG);
+  const reach = () => expect.poll(() => form(page).locator('.pc-form-actions button').evaluateAll(all => all.every(el => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 3)); }))).toBe(true);
+  for (const open of [() => name(page, LONG).click(), () => page.locator('#household-add-button').click()]) {
+    await open();
+    for (const text of ['Learn', 'SOP']) { await press(page, text); await reach(); await button(form(page), 'Cancel').focus(); await reach(); await form(page).locator('[data-activity-change]').click(); }
+    await press(page, 'Cancel');
+  }
+});
+
 for (const [width, zoom] of [[320, 100], [360, 200], [768, 100], [1280, 200]]) test(`${width} px, text ${zoom}%: the rows, the edit form and the choice are not cut off`, async ({ page }) => {
   await openApp(page, { size: { width, height: 800 } }); await addItem(page, 'Write the report'); const id = await addItem(page, LONG);
   const grow = () => zoom > 100 && page.evaluate(() => { const all = [...document.querySelectorAll('#household-dashboard *')]; for (const el of all) el.dataset.size ||= parseFloat(getComputedStyle(el).fontSize) * 2; for (const el of all) el.style.fontSize = `${el.dataset.size}px`; });
   await grow(); await fits(page, mine(page));
-  await name(page, LONG).click(); await grow(); await expect(row(page, id).locator('#pc-task-form')).toBeVisible(); await fits(page, mine(page)); await shot(page, `edit-${width}-${zoom}`);
+  await openTask(page, LONG); await grow(); await expect(row(page, id).locator('#pc-task-form')).toBeVisible(); await fits(page, mine(page)); await shot(page, `edit-${width}-${zoom}`);
   for (const text of ['Learn', 'SOP']) { await press(page, text); await grow(); await fits(page, form(page)); await form(page).locator('[data-activity-change]').click(); }
 });

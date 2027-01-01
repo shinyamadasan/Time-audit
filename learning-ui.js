@@ -375,11 +375,13 @@ export function createLearningUi({
     const pick = target.closest('[data-activity-pick]'), change = target.closest('[data-activity-change]'), add = target.closest('[data-activity-add]');
     const form = (pick || change || add)?.form;
     if (!form) return false;
+    /** The choice changes the height of the form: Save and Cancel stay above the bar at the bottom, and so does the control in use. */
+    const use = control => { control?.focus({ preventScroll: true }); for (const el of [form.querySelector('.pc-form-actions'), control]) el?.scrollIntoView({ block: 'nearest', behavior: 'instant' }); };
     if (pick) {
       form.elements.activity.value = pick.dataset.activityPick; showActivity(form);
-      (form.querySelector('[data-activity-for]:not([hidden]) :is(select,button)') || form.querySelector('[data-activity-change]')).focus({ preventScroll: true });
+      use(form.querySelector('[data-activity-for]:not([hidden]) :is(select,button)') || form.querySelector('[data-activity-change]'));
     } else if (change) {
-      showActivity(form, true); form.querySelector('[aria-pressed="true"][data-activity-pick]')?.focus({ preventScroll: true });
+      showActivity(form, true); use(form.querySelector('[aria-pressed="true"][data-activity-pick]'));
     } else if (add.dataset.activityAdd === 'learn') globalThis.showView('learning');
     else { awaitsSop = true; globalThis.HouseholdMyDay?.openTools('sop-execution'); sops()?.startNew?.(); }
     return true;

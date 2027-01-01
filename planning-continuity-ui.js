@@ -109,6 +109,17 @@ function wire(host) {
   host.addEventListener('invalid', event => { const fold = event.target.closest('details'); if (fold) fold.open = true; }, true);
   return host;
 }
+/** What a field showed before anything was typed or chosen in it. */
+const shownFirst = field => (field.type === 'hidden' ? '' : field.tagName === 'SELECT'
+  ? ([...field.options].find(option => option.defaultSelected) || field.options[0])?.value : field.defaultValue ?? field.value);
+/** These lists say nothing about the saved task: their first entry is only an offer. */
+const OFFERED = ['learningSession', 'activitySop'];
+/** The open form edits something that is still there, so what the owner did not touch follows the saved version. */
+function editsStored() {
+  if (!state.itemForm) return false;
+  return state.itemForm.type === 'task' ? !!(state.itemForm.itemId && taskFormValue().item)
+    : state.formOpen !== true && !!normalizeCommitment(repository()?.read(state.formOpen));
+}
 const painted = new WeakMap(); // host -> { html, form }: an unchanged surface is not rebuilt
 /** Redraws a surface that can hold the open form, without losing what was typed or the keyboard's place (DESIGN.md rule 5). */
 function paint(host, html) {
@@ -116,18 +127,25 @@ function paint(host, html) {
   if (last?.html === html && last.form === state.itemForm && (host.childElementCount || !html)) return;
   const form = host.querySelector('form'), active = document.activeElement;
   const kept = form && state.itemForm && last?.form === state.itemForm
-    ? { values: [...form.elements].filter(field => field.name).map(field => [field.name, field.value]), open: !!form.querySelector('details')?.open } : null;
+    ? { values: [...form.elements].filter(field => field.name).map(field => [field.name, field.value, shownFirst(field)]), open: !!form.querySelector('details')?.open } : null;
   const focused = host.contains(active) ? { name: active.name, action: active.dataset.pcAction, at: active.type === 'text' || active.type === 'textarea' ? [active.selectionStart, active.selectionEnd] : null } : null;
   host.innerHTML = html; painted.set(host, { html, form: state.itemForm });
   const next = host.querySelector('form');
   if (kept && next) {
-    for (const [name, value] of kept.values) {
+    const stored = editsStored();
+    for (const [name, value, first] of kept.values) {
       // An untouched date follows the plan day, so only a date the owner chose is put back.
       const field = next.elements[name];
+      // Changed on another device meanwhile: an untouched field shows that, and a field changed in both places is asked about at Save.
+      if (stored && !OFFERED.includes(name)) {
+        if (value === first) continue;
+        if (field ? shownFirst(field) !== first && shownFirst(field) !== value : value !== 'task') state.itemForm.changedElsewhere = true;
+      }
       if (!field || (name === 'date' && state.itemForm.type === 'task' && !state.itemForm.dateTouched) || (name === 'kind' && state.itemForm.typeReset)) continue;
       field.value = value;
     }
     state.itemForm.typeReset = false;
+    if (state.itemForm.type === 'task' && !state.itemForm.dateTouched && next.elements.time?.value !== next.elements.time?.defaultValue) followTime(next);
     next.elements.activity?.dispatchEvent(new globalThis.Event('change', { bubbles: true }));
     const fold = next.querySelector('details'); if (fold && kept.open) fold.open = true;
   }
@@ -373,11 +391,25 @@ function addedDayWord(target) {
   return target.id === quick.today.target?.id ? 'today' : target.id === quick.tomorrow.target?.id ? 'tomorrow' : dayWindowLabel(target);
 }
 
+/** Brings an edit form up to date with the saved version before it is saved. Null when the owner has to look first. */
+function freshForm(form) {
+  if (!editsStored()) return form;
+  const id = form.id; render();
+  if (!state.itemForm) return null;
+  if (state.itemForm.changedElsewhere) {
+    state.itemForm.changedElsewhere = false;
+    state.formError = 'This was also changed somewhere else. Check it, then press Save again to keep what is in the form.';
+    return null;
+  }
+  return document.getElementById(id);
+}
+
 function submitTaskForm(form) {
   const layer = authority();
   const context = appContext();
   if (!layer || !context) { refuseTaskForm('Your plan is still loading.'); return; }
   if (followToday()) return; // the screen did not say it yet: the next press adds
+  form = freshForm(form); if (!form) return;
   const data = new FormData(form);
   const title = String(data.get('title') || '').trim();
   const date = String(data.get('date') || '');
@@ -481,6 +513,7 @@ function describeRefusal(result) {
 function submitCommitmentForm(form) {
   const repo = repository();
   if (!repo) { state.formError = 'Commitments are still loading.'; return; }
+  form = freshForm(form); if (!form) return;
   const input = readForm(form);
   if (!input.title) { state.formError = 'Name the commitment first.'; return; }
   if (!input.date) { state.formError = 'Choose a date.'; return; }
@@ -1021,6 +1054,7 @@ function staleAction(action, itemId, dayId) {
   if (!layer) return;
   const inCard = state.fromCard;
   if (inCard && completionDialog?.open && action !== 'dismiss') closeCompletionBacklog(); // what follows is on the page behind it
+  if (action === 'move-edit' && keepUnsaved()) return; // before the task is moved
   const sourceTarget = layer.targetById(dayId);
   if (!sourceTarget) { setNotice('That day cannot be resolved right now.', 'error'); render(); return; }
   try {
@@ -1060,9 +1094,17 @@ function staleAction(action, itemId, dayId) {
   if (inCard && action === 'move-edit' && state.itemForm?.host === 'today') showAddForm();
 }
 
+/** A form that opens moves the page, so the second tap of a double tap would press whatever came under the finger. */
+let lastPress = null, opener = null; // opener: the press that opened the form, and when
+function ignoreSecondTap(event) {
+  const same = event.detail && opener && Math.hypot(event.clientX - opener.x, event.clientY - opener.y) < 24;
+  if (same && event.timeStamp - opener.at < 350) { event.preventDefault(); event.stopImmediatePropagation(); return; }
+  if (event.type === 'click') lastPress = event.detail ? { x: event.clientX, y: event.clientY } : null;
+}
 /** Brings the form in the My priorities card into view, whole, with the keyboard in its first field. */
 const showAddForm = () => showForm(addHost());
 function showForm(host) {
+  opener = lastPress && globalThis.event?.type === 'click' ? { ...lastPress, at: performance.now() } : null;
   const form = host?.querySelector('form');
   form?.querySelector('input')?.focus({ preventScroll: true });
   form?.scrollIntoView({ block: host === rowHost() ? 'nearest' : 'start', behavior: 'instant' });
@@ -1078,13 +1120,13 @@ function closeEmptyForm(event) {
 function unsaved() {
   const form = state.itemForm && (document.getElementById('pc-task-form') || document.getElementById('pc-commitment-form'));
   return form && [...form.elements].some(field => (field.type === 'hidden' ? field.value && field.value !== 'task'
-    : field.tagName === 'SELECT' ? !['learningSession', 'activitySop'].includes(field.name) && field.value !== ([...field.options].find(option => option.defaultSelected) || field.options[0])?.value
-      : 'defaultValue' in field && field.value !== field.defaultValue)) ? form : null;
+    : field.name && !OFFERED.includes(field.name) && field.value !== shownFirst(field))) ? form : null;
 }
 function keepUnsaved() {
   const form = unsaved();
   if (!form) return false;
   if (!openHost()) globalThis.HouseholdMyDay?.openTools(SECTION_ID);
+  for (let fold = form.closest('details'); fold; fold = fold.parentElement.closest('details')) fold.open = true;
   form.elements.title.focus({ preventScroll: true }); form.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   globalThis.showToast?.('Save or cancel this one first.');
   return true;
@@ -1268,10 +1310,10 @@ function onClick(event) {
       state.itemForm = { type: 'task', anchorDayId: current?.id, followsToday: true, dateTouched: false };
       state.formOpen = false; state.formError = ''; render(); break;
     }
-    case 'add-commitment': state.itemForm = { type: 'commitment', ...(state.itemForm?.host ? { host: state.itemForm.host } : {}) }; state.formOpen = true; state.formError = ''; state.formPending = null; render(); break;
+    case 'add-commitment': if (keepUnsaved()) break; state.itemForm = { type: 'commitment', ...(state.itemForm?.host ? { host: state.itemForm.host } : {}) }; state.formOpen = true; state.formError = ''; state.formPending = null; render(); break;
     case 'close-item-form': case 'close-form': closeForm(); break;
-    case 'open-form': state.itemForm = { type: 'commitment' }; state.formOpen = true; state.formError = ''; state.formPending = null; render(); break;
-    case 'edit-commitment': state.itemForm = { type: 'commitment' }; state.formOpen = id; state.formError = ''; state.formPending = null; render(); break;
+    case 'open-form': if (keepUnsaved()) break; state.itemForm = { type: 'commitment' }; state.formOpen = true; state.formError = ''; state.formPending = null; render(); break;
+    case 'edit-commitment': if (keepUnsaved()) break; state.itemForm = { type: 'commitment' }; state.formOpen = id; state.formError = ''; state.formPending = null; render(); break;
     case 'delete-commitment': deleteCommitment(id); break;
     case 'dst-earlier': resolveAmbiguous('earlier'); break;
     case 'dst-later': resolveAmbiguous('later'); break;
@@ -1379,6 +1421,7 @@ if (typeof window !== 'undefined') {
       section()?.scrollIntoView({ block: 'start', behavior: 'instant' });
     },
     editCommitment(id) {
+      if (keepUnsaved()) return;
       state.itemForm = { type: 'commitment' };
       state.formOpen = id;
       state.formError = '';
@@ -1415,6 +1458,9 @@ if (typeof window !== 'undefined') {
   const root = section();
   wire(root);
   wire(staleSection());
+  for (const type of ['mousedown', 'click']) document.addEventListener(type, ignoreSecondTap, true);
+  // Back, reload or closing the tab: the browser asks first while something typed is not saved.
+  window.addEventListener('beforeunload', event => { if (unsaved()) { event.preventDefault(); event.returnValue = true; } });
   render();
   globalThis.refreshMyDayTimeline?.();
 }
