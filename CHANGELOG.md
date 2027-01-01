@@ -9032,6 +9032,3 @@ Left as it is, also in the released version: on the night of a daylight-saving c
 Left as it is, also in the released version: when the SOP of a task is not on this device yet, choosing Learn can store both links.
 tests/my-day-quick-focus.spec.js, the "past four hours" cases: the app's own four-hour question opened over the card, or its check-in held up a press, at a random moment; both are kept out of these cases. No app change.
 tests/planning-continuity.spec.js, "a refused explicit future-date Edit ...": expects the chosen Type to stay.
-
-## TASK-152 - 2027-01-01 - two library updates and an input limit in the connector, prepared only (built by Claude)
-Worker: `@modelcontextprotocol/server` 2.3.0, `zod` 4.6.6 (with `@modelcontextprotocol/core` 2.3.0), at most 4,096 input elements in one tool call (DECISIONS #97). No app file, rule, Function or live data changed; nothing deployed.

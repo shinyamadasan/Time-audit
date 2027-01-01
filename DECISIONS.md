@@ -1894,7 +1894,7 @@ networks, and (c) word every result so that a model neither reports a false succ
 - **A preparation asks first (TASK-092).** The tool text says to show the user the session, its links and the plan item and get their agreement, and never to put personal data in a link, because the Worker requests the address without a click. The text stays under 2,048 characters, where some clients cut it.
 - **The unread revision is withheld** when a result is superseded, unproven or stale. A model could otherwise build on a version it never read.
 - **`attach` needs `chronasense:plan.write` too**, because it writes a plan item. Only that command is signed with both scopes.
-- **`chronasense:learning.write` is a step-up scope**, not asked for at connect (changed by #96: offered at connect). Existing grants keep exactly what they had.
+- **`chronasense:learning.write` is a step-up scope**, not asked for at connect. Existing grants keep exactly what they had.
 - **The forward-fix Worker hides the learning tools too**, so it stays the 11 tools it was approved with.
 - **Learning writes share the 60 KiB request cap** of the review writes: a session may be 40 KiB.
 
@@ -2884,35 +2884,3 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 **Unchanged:** everything else in #35, with its gating (`tools/Task-Gating.ps1`), review, the risk-gated merge and the stop conditions. No app code, tool or protection setting changed.
 
 **Rejected.** *Trust the Orchestrator's message:* then an agent could authorize work. *The owner pastes each job again:* that is what this ends.
-
-## 96. ChronaSense offers the learning permission when an AI app connects (TASK-152, January 1, 2027)
-
-**Context.** #67 made `chronasense:learning.write` a step-up permission. In an earlier test (TASK-040) Claude asked only for what is offered at
-connect, so it would probably never get it, also after a reconnect. That today's Claude does the same is expected, not proven.
-
-**Decision (the owner's yes, December 31, 2026).** The Worker variants with learning tools offer read, plan write and learning write at connect.
-The forward-fix Worker has no learning tools and still offers the first two. `chronasense:review.write` and the Brain Dump permission stay step-up.
-
-**Why it is safe.** The OAuth provider names these scopes in its metadata and in the 401 challenge; it does not demand them. A connection made before
-keeps every tool it had and its refresh, and is refused only the learning writes. The person still approves the permission page, which names learning plans.
-The account on that page is stored with the consent on the server; if Cloudflare Access is signed in as the other person at Approve, nothing is granted.
-A page made by this Worker is refused by an older one, which does not make that comparison, so a page left open during a rollback is harmless too.
-The page always says that the app stays connected for up to 14 days, because a refresh token is issued with or without `offline_access`.
-Replaces the step-up rule of #67 for this one permission.
-
-## 97. A limit on the number of input elements of a connector call (TASK-152, January 1, 2027)
-
-**Context.** Two public notices: one request with very many list entries or keys could use up the server's memory while it is validated
-(GHSA-46jr-4wx8-v453, `@modelcontextprotocol/server` up to 2.2.0; GHSA-mrhx-c7xc-m3w5, `zod` up to 4.6.5). Every caller is signed in and a request is at
-most 8 KiB, 60 KiB for the learning and review writes, so the risk was limited; the learning release opens the larger size. Updating the library alone changes nothing: its limit is off by default.
-
-**Decision (the owner's yes, January 1, 2027).** `@modelcontextprotocol/server` 2.3.0, `zod` 4.6.6 and `MAX_TOOL_INPUT_ELEMENTS = 4096` for every tool and variant, counted before the tool's schema is checked.
-The largest call the contract allows is a plan change with 300 steps, each in another existing lesson of another existing phase: 2,405 elements. The widest session and review are smaller. Whoever raises
-`LEARNING_LIMITS.newNodes` or a review limit checks this number too; the Worker's test/learning.test.js sends these largest calls.
-
-**Not changed:** the size limits, the tools, the permissions, the Function. 2.3.0 and not a later version: the smallest step that has the limit.
-
-**Notices that remain (`npm audit`, January 1, 2027).** None for the packages that run in the Worker (`npm audit --omit=dev`: 0). Five for the publishing and test tool only, marked dev in the lockfile: `wrangler` 4.149.0, `miniflare`, `undici` 7.29.1, `ws` 8.21.0
-(3 high), `semver` (2 moderate with `wrangler`). `wrangler` carries its own copies of `undici`, `ws` and `semver`, so only a newer `wrangler` removes them. They do not go into the Worker.
-For publishing: no reason to wait, in the builder's view. The notices need a hostile server at the other end, or a use that the deploy does not make (an own certificate check passed as `tls`, a shared cache behind redirects, a WebSocket connection, a version range written by a stranger).
-The deploy talks to Cloudflare over HTTPS with the owner's login. What is left is a crash of the command, which the steps after each deploy would show. Do not run `wrangler dev` on untrusted input. Updating `wrangler` is a separate step with its own yes: it is the tool that publishes, so its steps would be checked again.

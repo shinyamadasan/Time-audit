@@ -92,7 +92,7 @@ test('/authorize admits A and B by verified Access sub; unknown, removed, expire
 test('the grant B approves is bound to B: completeAuthorization userId and props.ownerSubject are both B', async () => {
   let completed;
   const oauth = {
-    approveConsent: async () => ({ request: { scope: [READ_SCOPE], shown: { subject: B.subject, resource: RESOURCE } }, headers: new Headers() }),
+    approveConsent: async () => ({ request: { scope: [READ_SCOPE], resource: RESOURCE }, headers: new Headers() }),
     listUserGrants: async () => ({ items: [] }),
     completeAuthorization: async value => { completed = value; return { redirectTo: 'https://client.test/callback' }; },
   };
@@ -102,16 +102,6 @@ test('the grant B approves is bound to B: completeAuthorization userId and props
   assert.equal(response.status, 302);
   assert.equal(completed.userId, B.subject);
   assert.equal(completed.props.ownerSubject, B.subject);
-});
-
-test('TASK-152: a page made before the account was stored with it is refused, without naming a wrong reason', async () => {
-  const oauth = { approveConsent: async () => ({ request: { scope: [READ_SCOPE], resource: RESOURCE }, headers: new Headers() }),
-    completeAuthorization: async () => assert.fail('nothing may be granted') };
-  const response = await handleDefaultRequest(new Request(`${ISSUER}/authorize`, { method: 'POST', headers: {
-    'Cf-Access-Jwt-Assertion': await jwt(B.subject), 'Content-Type': 'application/x-www-form-urlencoded' },
-  body: 'handle=opaque&decision=approve' }), { ...env, OAUTH_PROVIDER: oauth }, accessDeps);
-  assert.equal(response.status, 403);
-  assert.equal(await response.text(), 'This permission page is no longer valid. Nothing was connected. Go back to the app and connect again.');
 });
 
 test('consent names the signed-in person (escaped, display only); the email label never chooses the account', async () => {

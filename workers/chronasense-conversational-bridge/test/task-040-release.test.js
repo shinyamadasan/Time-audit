@@ -231,7 +231,7 @@ function assertSignedCall({ path, method, headers, body }, subject, scope) {
   return payload;
 }
 
-test('TASK-040, TASK-152: read, plan write and learning write are offered in the challenge and protected-resource metadata', async t => {
+test('TASK-040 advertises read and plan write in the challenge and protected-resource metadata', async t => {
   const { send } = bridge(t);
   const denied = await send(mcpRequest());
   const resource = await send(new Request(`${ISSUER}/.well-known/oauth-protected-resource/mcp`));
@@ -239,13 +239,12 @@ test('TASK-040, TASK-152: read, plan write and learning write are offered in the
   assert.equal(denied.status, 401);
   assert.equal(resource.status, 200);
   assert.equal(server.status, 200);
-  const OFFERED = [...CONNECT_SCOPES, 'chronasense:learning.write']; // TASK-152: learning write is offered too
   // Compare both advertising surfaces together so the scope mutation shows both differences.
   assert.deepEqual({
     challengeScope: /\bscope="([^"]*)"/.exec(denied.headers.get('WWW-Authenticate') ?? '')?.[1],
     resourceScopes: (await resource.json()).scopes_supported,
     serverScopes: (await server.json()).scopes_supported?.sort()
-  }, { challengeScope: OFFERED.join(' '), resourceScopes: OFFERED, serverScopes: [...CHATGPT_SCOPES, 'chronasense:learning.write'].sort() });
+  }, { challengeScope: CONNECT_SCOPES.join(' '), resourceScopes: CONNECT_SCOPES, serverScopes: [...CHATGPT_SCOPES, 'chronasense:learning.write'].sort() });
 });
 
 test('the release keeps pre-release read-only grants readable and refreshable without gaining write access', async t => {

@@ -6,13 +6,12 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, webcrypto } from 'node:crypto';
 import { createLocalJWKSet, exportJWK, SignJWT } from 'jose';
 
-import { FULL_WORKER, handleMcpRequest, ISSUER, KNOWN_SCOPES, LEARNING_ONLY, LEARNING_READ_TOOLS, LEARNING_RETRY_DELAYS_MS, LEARNING_RETRY_WINDOW_MS, LEARNING_WRITE_SCOPE, LEARNING_WRITE_TOOLS, MAX_TOOL_INPUT_ELEMENTS,
+import { FULL_WORKER, handleMcpRequest, ISSUER, KNOWN_SCOPES, LEARNING_ONLY, LEARNING_READ_TOOLS, LEARNING_RETRY_DELAYS_MS, LEARNING_RETRY_WINDOW_MS, LEARNING_WRITE_SCOPE, LEARNING_WRITE_TOOLS,
   MCP_MAX_REQUEST_BODY_BYTES, PLAN_WRITE_SCOPE, READ_SCOPE, requestBodyLimit, RESOURCE, REVIEW_MAX_REQUEST_BODY_BYTES, REVIEW_TOOLS_HIDDEN, REVIEW_WRITE_SCOPE, WRITE_SCOPE } from '../src/mcp.js';
 import { MAX_REQUEST_BYTES } from '../src/action-client.js';
 import { PROBE_LIMITS } from '../src/reachability.js';
 import { OAUTH_PROVIDER_CONFIG, handleDefaultRequest } from '../src/index.js';
 import { LEARNING_LIMITS } from '../../../functions/src/envelope.js';
-import { validateReviewInput } from '../../../execution-review-model.js';
 import { ApiError } from '../../../functions/src/errors.js';
 import { KEY, NOW_MS, OWNER } from '../../../functions/test/support.js';
 import { TOMORROW, api, item, lost, once, plan, record, revisionOf } from '../../../functions/test/learning-support.js';
@@ -148,7 +147,7 @@ test('TASK-092 N1 and N4: a preparation asks for agreement before anything else,
   for (const [name, { description }] of Object.entries({ ...LEARNING_READ_TOOLS, ...LEARNING_WRITE_TOOLS })) assert.ok(description.length < 2048, `${name}: ${description.length}`);
 });
 
-test('scopes: learning.write is known and advertised (offered at connect by the variants with learning tools: forward-fix.test.js); it unlocks no other write, and no other grant unlocks it', async () => {
+test('scopes: learning.write is known and advertised, not asked for at connect; it unlocks no other write, and no other grant unlocks it', async () => {
   assert.ok(KNOWN_SCOPES.includes(LEARNING_WRITE_SCOPE) && OAUTH_PROVIDER_CONFIG.scopesSupported.includes(LEARNING_WRITE_SCOPE));
   assert.deepEqual(OAUTH_PROVIDER_CONFIG.requiredScopes, [READ_SCOPE, PLAN_WRITE_SCOPE]);
   const { calls, deps } = untouched();
@@ -567,69 +566,6 @@ test('a full-size session fits: learning writes get the 60 KiB body cap, everyth
   assert.ok(sent.length === 3 && sent[0] < MAX_REQUEST_BYTES, `${sent[0]} B`);
 });
 
-/** Array entries and object keys, as the library counts them. */
-const elements = value => (value === null || typeof value !== 'object' ? 0 : Object.values(value).reduce((sum, child) => sum + 1 + elements(child), 0));
-const bytes = (name, args) => new TextEncoder().encode(rpc('tools/call', { name, arguments: args })).length;
-
-test('the element limit: the largest plan change the contract allows is saved', async () => {
-  const b = backend({ plans: [] });
-  const third = from => Array.from({ length: 100 }, (_, index) => ({ title: `Phase ${from + index}`, lessons: [{ title: `Lesson ${from + index}`, steps: [{ title: 'First' }] }] }));
-  const made = saved(await b.run(UPSERT, { ...act(), title: 'Everything', phases: third(0) })).result, planId = made.planId;
-  for (const from of [100, 200]) saved(await b.run(UPSERT, { ...act(), planId, expectedRevision: await b.planRevision(planId), phases: third(from) }));
-  const { phases, revision } = saved(await b.run('get_learning', { planId })).result.plan;
-  // Such a plan does not fit one answer: the phases at its end come without their lessons, and are read one by one.
-  for (const phase of phases) phase.lessons ??= saved(await b.run('get_learning', { planId, phaseId: phase.phaseId })).result.plan.phases[0].lessons;
-  assert.equal(phases.length, LEARNING_LIMITS.newNodes);
-  const args = { ...act(), planId, expectedRevision: revision,
-    phases: phases.map((phase, index) => ({ phaseId: phase.phaseId, lessons: [{ lessonId: phase.lessons[0].lessonId, steps: [{ title: `Step ${index}` }] }] })) };
-  assert.equal(elements(args), 2405);
-  assert.ok(elements(args) * 1.5 < MAX_TOOL_INPUT_ELEMENTS && bytes(UPSERT, args) <= REVIEW_MAX_REQUEST_BODY_BYTES, `${bytes(UPSERT, args)} B`);
-  assert.deepEqual(saved(await b.run(UPSERT, args)).result.added, { phases: 0, lessons: 0, steps: 300 });
-  // All 300 new entries in one new plan: fewer elements, and it gets through as well.
-  const fresh = { ...act(), title: 'New', description: 'All at once', phases: Array.from({ length: 100 }, (_, index) => ({ title: `P${index}`, lessons: [{ title: 'L', steps: [{ title: 'S' }] }] })) };
-  assert.ok(elements(fresh) < elements(args));
-  assert.deepEqual(saved(await b.run(UPSERT, fresh)).result.added, { phases: 100, lessons: 100, steps: 100 });
-});
-
-test('the element limit: the widest session, outcome and review pass the tool schema and are sent', async () => {
-  const calls = [];
-  const deps = { ...untouched().deps, sleep: async () => {}, probeFetch: async () => new Response(null, { status: 200 }), commandActionApi: async (_env, { command }) => { calls.push(command.kind); throw failure('DOMAIN_LIMIT'); } };
-  const many = (count, make = () => 'x') => Array.from({ length: count }, (_, index) => make(index)), { list, outcomeList } = LEARNING_LIMITS;
-  const id = index => `item-${index}`, uuid = index => `u1_${index.toString(16).padStart(8, '0')}-3d4a-4b5c-8d6e-7f8091a2b3c4`;
-  const causes = ['sleep_recovery', 'distraction', 'competing_priorities', 'interruption', 'unrealistic_planning', 'unclear_next_action', 'missing_dependency', 'procrastination_avoidance', 'illness', 'other_unknown'];
-  const DAY = 'cal1:2026-01-02';
-  const occurrence = index => ({ store: 'calendar', targetId: DAY, itemId: id(index), planDate: '2026-01-02' });
-  const review = { facts: {
-    sleep: { plannedBedtime: { localTime: '23:00', dayOffset: 0 }, actualBedtimeAt: '2026-01-02T23:00:00Z', actualWakeAt: '2026-01-02T07:00:00Z' }, wakeToPriority: { minutes: 1, basis: 'tracked' },
-    mainPriority: { ref: { store: 'calendar', targetId: DAY, itemId: id(0) }, title: 'x', status: 'missed', note: 'x' }, reflection: 'x', obstacles: many(10), correctiveActions: many(10), completeness: 'complete',
-    tasks: many(30, index => ({ occurrence: occurrence(index), seriesKey: 'xx', status: 'missed', scheduledOutcome: 'x', plannedMinutes: 1, actualMinutes: 1, userReason: 'x', rootCauses: causes, otherLabel: 'x', correctiveAction: 'x', disposition: { kind: 'none', note: 'x' } })),
-    unplanned: many(20, index => ({ id: uuid(index), title: 'x', actualMinutes: 1, note: 'x' })), unknownItemIds: many(120, index => id(index + 100)) },
-  ai: { summary: 'x', taskInterpretations: many(30, index => ({ itemId: id(index), suggestedRootCauses: causes, interpretation: 'x' })), recommendations: many(10) } };
-  // The backend's own check of a review accepts it.
-  validateReviewInput({ date: '2026-01-02', timezone: 'UTC', nowMs: Date.parse('2026-01-03T12:00:00Z'), review, approval: { approvedByUser: true, approvedVia: 'conversation' } });
-  const widest = {
-    [PREPARE]: prepareArgs({ ...Object.fromEntries(['objectives', 'prerequisites', 'tools', 'exercises', 'verification', 'recall'].map(name => [name, many(list)])),
-      materials: many(list, index => ({ title: 'x', url: `${LINK}/${index}`, kind: 'x', access: 'open' })), timebox: { learn: 1, do: 1, verify: 1, teach: 1 }, attach: attachTo(item('i1')) }),
-    [OUTCOME]: { ...act(), sessionId: 'ls1_x', expectedRevision: REVISION, outcome: { gaps: many(outcomeList), summary: 'x', difficulties: many(outcomeList), evidence: many(outcomeList) } },
-    execution_review_correct: { ...act(), expectedRevision: `err1:1:${'r'.repeat(43)}`, date: '2026-01-02', review, approval: { approvedByUser: true, approvedVia: 'conversation' }, correctionNote: 'x' } };
-  for (const [name, args] of Object.entries(widest)) {
-    assert.ok(elements(args) * 1.5 < MAX_TOOL_INPUT_ELEMENTS && bytes(name, args) <= REVIEW_MAX_REQUEST_BODY_BYTES, `${name}: ${elements(args)} elements, ${bytes(name, args)} B`);
-    const result = await tool(name, args, deps, [...ATTACHING, REVIEW_WRITE_SCOPE]);
-    assert.equal(calls.at(-1), name, JSON.stringify(result).slice(0, 600));
-  }
-});
-
-test('the element limit: one more is refused by count before the tool schema is checked, in both variants with learning, and nothing is sent', async () => {
-  // `phases` is one key, each `0` in it one more; the schema would refuse it too.
-  const args = count => ({ phases: Array(count - 1).fill(0) });
-  for (const variant of [FULL_WORKER, LEARNING_ONLY]) for (const [count, limited] of [[MAX_TOOL_INPUT_ELEMENTS, false], [MAX_TOOL_INPUT_ELEMENTS + 1, true], [25_000, true]]) {
-    const { calls, deps } = untouched(), { result } = await message(await handleMcpRequest(post(rpc('tools/call', { name: UPSERT, arguments: args(count) })), env, deps, ctx(ATTACHING), variant));
-    assert.equal(result.isError, true); assert.deepEqual(calls, []);
-    assert.equal(text(result).includes(`more than the maximum of ${MAX_TOOL_INPUT_ELEMENTS} elements`), limited, text(result).slice(0, 200));
-    if (limited) assert.ok(text(result).length < 300);
-  }
-});
-
 test('no learning text, link or site answer reaches a log or an error', async () => {
   const lines = [], original = {};
   for (const channel of ['log', 'info', 'warn', 'error', 'debug']) { original[channel] = console[channel]; console[channel] = (...args) => lines.push(args.map(String).join(' ')); }
@@ -657,7 +593,7 @@ test('OAuth consent names the learning scope, the link check and what stays impo
     [[READ_SCOPE, PLAN_WRITE_SCOPE], 'Allow adding and changing tasks in your ChronaSense plan?'], [[READ_SCOPE], 'Allow read access to ChronaSense?']]) {
     let completed;
     const oauth = { parseAuthRequest: async () => ({ scope: scopes, resource: RESOURCE }), describeConsent: async () => ({ clientName: 'Fixture', redirectHost: 'chatgpt.com' }),
-      beginConsent: async () => ({ handle: 'opaque', headers: new Headers() }), approveConsent: async () => ({ request: { scope: scopes, shown: { subject: 'owner-sub', resource: RESOURCE } }, headers: new Headers() }),
+      beginConsent: async () => ({ handle: 'opaque', headers: new Headers() }), approveConsent: async () => ({ request: { scope: scopes, resource: RESOURCE }, headers: new Headers() }),
       listUserGrants: async () => ({ items: [] }), completeAuthorization: async value => { completed = value; return { redirectTo: 'https://client.test/cb' }; } };
     const headers = { 'Cf-Access-Jwt-Assertion': assertion };
     const html = await (await handleDefaultRequest(new Request(`${ISSUER}/authorize?resource=${encodeURIComponent(RESOURCE)}`, { headers }), { ...accessEnv, OAUTH_PROVIDER: oauth }, deps)).text();
