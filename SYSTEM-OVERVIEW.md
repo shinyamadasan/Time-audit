@@ -228,7 +228,8 @@ saying "Continue" at the PC or sending `/build`/`/go` from Telegram (a separate 
               · approved → red-zone (Firestore/sync/storage, tombstone-merge-delete machinery,
                            saveData()/write-guard, auth, security, the AI Dev OS itself)
                            → HELD. main untouched; you eyeball the branch and merge.
-              (Interactive chats, jobs you asked for yourself: CLAUDE.md § Standing approval.)
+              Unattended runs only. Jobs you asked for in a chat: CLAUDE.md § Standing approval, before anything
+              goes live; red-zone work waits for your yes there too.
               Why: a bad UI change is reverted in a minute; LOST USER DATA CANNOT BE REVERTED.
 12. DOCUMENT  docs/ + DONE + DECISIONS update with the task branch before merge
 ```

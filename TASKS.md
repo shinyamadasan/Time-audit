@@ -11,7 +11,8 @@
 `todo` -> `codex` -> `in-progress` -> `review` -> `approved` / `done`
 
 - `done`     = approved AND reversible -> auto-merged to main (see CLAUDE.md Risk-gated merge)
-- `approved` = approved BUT red-zone   -> HELD, human merges after a glance (interactive chats: CLAUDE.md § Standing approval)
+- `approved` = approved BUT red-zone   -> HELD, human merges after a glance
+- a task with `source: owner-direct` goes live only as CLAUDE.md § Standing approval says, whichever of the two it has
 - `blocked`  = Codex hit an ambiguity; Claude must resolve before work continues
 
 ---
@@ -6776,9 +6777,9 @@ status: review
 owner: claude (at the owner's request); independent review by Codex
 source: owner-direct (the owner's own messages read in the Orchestrator chat, thread 8544d97b-3751-4e3d-a478-b73763621991)
 priority: P2
-depends-on: TASK-151
+depends-on: none (its branch stands on TASK-151, the first change the rule is meant for, so it is merged after it)
 context: 2027-01-01 19:53 UTC, the owner's message 51640ef9-ae38-41f9-b563-a7e008e9a1b1 "yes, use the new rule", an answer to the Orchestrator's table of 18:29 UTC
-files: CLAUDE.md, AGENTS.md, AI-DEV-OS.md, SYSTEM-OVERVIEW.md, OPERATOR.md, DECISIONS.md (#99; notes at #35 and #95), TASKS.md, CHANGELOG.md
+files: CLAUDE.md, AGENTS.md, AI-DEV-OS.md, SYSTEM-OVERVIEW.md, OPERATOR.md, WORKFLOW.md, DECISIONS.md (#99; notes at #35 and #95), TASKS.md, CHANGELOG.md
 
 goal: the project's own rules say which changes go live without another question, and which still need the owner's yes.
 acceptance:

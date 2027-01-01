@@ -2960,7 +2960,7 @@ After the press everything is looked at again; if the answer no longer fits, it 
 
 **Decision.** That table, as a rule in `CLAUDE.md` § Standing approval. Before this, every release needed the owner's own yes naming it (#95).
 
-**How it is read, always to the careful side.** The conditions of the first row also hold for the small fixes of the second. Each condition is for the exact commit. One reason to ask outweighs all others, and doubt is a reason to ask. Database includes its rules; server means the Functions and the Worker. A later change of these approval rules counts as a new permission. The Orchestrator's look is one more condition, not an authority: it cannot stand in for the owner's request.
+**How it is read, always to the careful side.** The conditions of the first row also hold for the small fixes of the second. Each condition is for the exact commit. One reason to ask outweighs all others, and doubt is a reason to ask. Database includes its rules; server includes the Functions, the Worker and anything else that runs there. What the risk gate holds as red-zone (Hard Rules, timer state, entry schema, sync, crash recovery, auth, security, the AI Dev OS with these rules) can touch saved data or permissions, so it always waits for the owner's yes. The start link (TASK-151) qualifies because it leaves all of that as it was. The Orchestrator's look is one more condition, not an authority: it cannot stand in for the owner's request.
 
 **What goes with it.** The owner sees some changes only when they are live; if they don't like one, the old version is put back. So the way back must be ready before, and the owner is told right after.
 

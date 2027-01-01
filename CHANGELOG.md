@@ -9049,4 +9049,4 @@ Left as it is, also in the released version: a start of Focus, pressed by the ow
 Left as it is, also in the released version: when the connection is lost between the end of a running session and the start of Focus, the session is saved and Focus does not follow.
 
 ## TASK-153 - 2027-01-01 - the owner's standing approval for releases (documents only)
-What the owner asked for may go live once the full check is green, Codex approved it, the Orchestrator chat looked at it and the old version can be put back; the owner is told afterwards. Permissions, server, database, saved data, the partner, money, posting, passwords or private data and real choices about the app still need the owner's yes first (DECISIONS #99, `CLAUDE.md` § Standing approval).
+What the owner asked for may go live once the full check is green, Codex approved it, the Orchestrator chat looked at it and the old version can be put back; the owner is told afterwards. Red-zone work, permissions, server, database, saved data, the partner, money, posting, passwords or private data and real choices about the app still need the owner's yes first (DECISIONS #99, `CLAUDE.md` § Standing approval).
