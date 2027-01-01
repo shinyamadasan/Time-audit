@@ -199,8 +199,10 @@ test('another device, Away and a break: no Focus button, and their own words ins
   await expect(button(card(page), 'Take over')).toBeVisible(); await expect(button(card(page), 'Focus')).toHaveCount(0); await expect(elapsed(page)).toHaveText('');
 });
 
+/** The app's own question after four hours opens by itself when it is due (tests/accounting-long-timer.spec.js). Here it would cover the card at a random moment. */
+const noCheckin = page => page.evaluate(() => { window.longTimerCheckin = () => {}; });
 for (const online of [false, true]) test(`past four hours Focus asks for the end first; ${online ? 'then it saves that time once and starts' : 'when the connection goes while it asks, nothing is stopped'}`, async ({ page }) => {
-  await openApp(page); const id = await addItem(page, 'Write the report'); await startTask(page, 'Write the report'); await advance(page, 250 * 60);
+  await openApp(page); await noCheckin(page); const id = await addItem(page, 'Write the report'); await startTask(page, 'Write the report'); await advance(page, 250 * 60);
   const from = await started(page);
   await button(card(page), 'Focus').click(); const right = page.getByRole('button', { name: /^It is right as it is/ }); await expect(right).toBeVisible();
   if (!online) await page.evaluate(() => { _timeAckOnline.online = false; });
@@ -213,7 +215,7 @@ for (const online of [false, true]) test(`past four hours Focus asks for the end
 
 // The device fills up while the question is open. `freed`: room comes back while the app is making room, and the connection goes meanwhile.
 for (const learning of [false, true]) for (const freed of [false, true]) test(`past four hours, ${learning ? 'a learning item' : 'a task'}: ${freed ? 'the connection goes while room is made' : 'too little room is left for Focus after the question'}: nothing is stopped, and Focus works later`, async ({ page }) => {
-  await openApp(page); const id = await addItem(page, 'Write the report', learning ? { activity: 'learn', learningSessionId: 's-ready' } : {});
+  await openApp(page); await noCheckin(page); const id = await addItem(page, 'Write the report', learning ? { activity: 'learn', learningSessionId: 's-ready' } : {});
   await page.evaluate(id => _startTimer('Write the report', id), id); await page.waitForFunction(() => running && !shownTimer().waits); await drain(page); await advance(page, 250 * 60);
   const from = await started(page);
   await expect(button(card(page), 'Focus')).toBeEnabled(); await button(card(page), 'Focus').click();

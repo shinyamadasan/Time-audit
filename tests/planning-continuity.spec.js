@@ -426,6 +426,7 @@ test('a refused explicit future-date Edit resets to the source anchor before ret
   await expect(form.locator('input[name="date"]')).toHaveValue('2026-09-19');
 
   form = page.locator('#pc-task-form');
+  await expect(form.locator('select[name="kind"]')).toHaveValue('priority'); // TASK-150: what was chosen stays, only the date goes back
   await form.locator('input[name="title"]').fill('Edit retry anchored');
   await form.locator('input[name="time"]').fill('21:00');
   await expect(form.locator('input[name="date"]')).toHaveValue('2026-09-18');
@@ -439,7 +440,7 @@ test('a refused explicit future-date Edit resets to the source anchor before ret
       future: window.PlanAuthority.items(future).filter(item => item.id === id).length,
     };
   }, originalId);
-  expect(result).toEqual({ current: { task: 'Edit retry anchored', when: '21:00', kind: 'task' }, future: 0 });
+  expect(result).toEqual({ current: { task: 'Edit retry anchored', when: '21:00', kind: undefined }, future: 0 });
 });
 
 test('a historical-date refusal also resets the retry to target-preserving mode', async ({ page }) => {

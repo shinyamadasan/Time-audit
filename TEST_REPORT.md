@@ -7802,10 +7802,11 @@ Hosted run 52945194482 on e23c6819: red, attempt 1; one case outside the baselin
 Not checked: a real phone, Android, assistive technology, the live database.
 
 ## My Day: press a task to edit it (TASK-150) · 2026-12-31 (Claude, the builder)
-tests/my-day-press-to-edit.spec.js: 31 cases, 31 passed on 41ad6abe; eight of them are for the findings of Codex review 1.
-Related browser files on the same app files, five groups at once: 478 of 481 passed. The three red ones, repeated:
+tests/my-day-press-to-edit.spec.js: 35 cases, 35 passed on bbcdf504; twelve of them are for the findings of Codex reviews 1 and 2.
+Related browser files on bbcdf504, four groups and npm test at once: 334 of 338 passed. One red expected the old behaviour (Type went back after a refused save; changed with review 2, point 8). Three were the "past four hours" cases below; after the last change to the test 48 of 48 with six workers.
+Before that, on 41ad6abe, five groups at once: 478 of 481. The three red ones, repeated:
 - my-day-morning.spec.js "one task reads ...": the page did not load within 30 s under the load of ten workers; 5 of 5 alone.
-- my-day-quick-focus.spec.js, two cases "past four hours, a ...": unsteady before this task too. 3 of 32 red on 41e1b153 (the released code): a check-in that is due may still be saving. In those the timer went on and nothing was saved. With the steadier test 48 of 48.
+- my-day-quick-focus.spec.js, two cases "past four hours, a ...": unsteady before this task too. 3 of 32 red on 41e1b153 (the released code): a check-in that is due may still be saving. In those the timer went on and nothing was saved. The other cause, found later: the app's own four-hour question opened over the card.
 Found by these tests on the way and mended: an unchanged form counted as changed, and the double-tap guard swallowed a press that had not opened the form.
 lint 0 errors; www parity OK; npm test: see the last line of this entry.
 Screenshots looked at: 320, 360, 768 and 1280 px, 100 % and 200 % text.
