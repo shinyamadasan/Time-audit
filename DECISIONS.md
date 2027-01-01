@@ -2885,7 +2885,7 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 
 **Rejected.** *Trust the Orchestrator's message:* then an agent could authorize work. *The owner pastes each job again:* that is what this ends.
 
-## 98. A link may start one planned task in Focus by itself (TASK-151, January 1, 2027)
+## 98. A link opens one planned task in Focus after one press on Start (TASK-151, January 1, 2027)
 
 Number 97 is taken by TASK-152, which is not merged yet.
 
@@ -2894,15 +2894,19 @@ Number 97 is taken by TASK-152, which is not merged yet.
 **Format.** `https://shinyamadasan.github.io/Time-audit/#start=<plan day id>/<item id>`, each part through `encodeURIComponent()`. The connector's plan tools return both: `target.id` and `itemId`.
 It stands behind `#`, so no server sees it, and it leaves the address at once. While it waits, only this tab keeps it (`sessionStorage`, for a reload), with the time of the press. Only ids, no title, name or token.
 
-**Decision: it starts by itself, without one more press.** The worst a stranger's page can do:
-- It can open the app with such a link. To start anything it needs the id of an open task in today's plan of the person who is signed in. Such an id cannot be guessed in practice, but it is not a secret:
-  when the owner shares the daily list, the partner's account receives the ids of today's tasks (`dailyTasks`, `planUpdate`). Without an id: one line, nothing starts.
-- With a right id (from the partner, or a link that was passed on): that one task starts in Focus on the owner's own screen, and Exit ends it. It never ends, saves or changes a running session without a question that only the person can answer. That also holds for a task that waits in an open Focus screen, here or in another open tab (they are asked over a `BroadcastChannel`; a tab that the browser has frozen cannot answer), and for the place in another learning task when only this device keeps it. It deletes, edits or sends nothing.
-- It gets nothing back: the page that opened it cannot read the app, and the answer is the same line for an unknown, deleted or foreign task.
-- Not in a frame of another page, and not in a tab that nobody looks at: it waits until the tab is shown, for at most 15 minutes.
+**Decision: it asks for one press on Start, every time.** The first version started by itself and asked only where something would be lost or ended. The brief allowed that as long as a stranger's page could do no more than
+"a task from my own plan starts and I can stop it". Codex review 4 showed that it can do more: a start replaces a name that was typed in Focus and not started, on every other device and tab of the account, and no device can know in time what another one holds.
+My Day's own Focus buttons replace it in the same way, but there the owner presses. With one press on Start, every start is the owner's own again. The press also tells the browser that the person is there, so it may play sound.
 
-**It starts once.** The pair of ids is kept on the device for the account (the last 200) before the start. Used again, the link asks. A start that was kept and is not confirmed yet counts as used. A device that is too full to keep it asks, and tries again for two minutes after the start; if the page is closed before there is room, the next press can start without the question. Back, or another link, before the start drops the link. One tab at a time (`navigator.locks`). On a second device the same link can start again: that is a new press by the person,
-and a session that runs elsewhere is never touched.
+**What a stranger's page can do now.** Open the app with such a link, and, if it has the id of an open task in today's plan of the person who is signed in, show the question with that task's name on the owner's own screen. Nothing starts, ends or is saved without the press.
+- Such an id cannot be guessed in practice, but it is not a secret: when the owner shares the daily list, the partner's account receives the ids of today's tasks (`dailyTasks`, `planUpdate`).
+- It gets nothing back: the page that opened it cannot read the app, and the answer is the same line for an unknown, deleted or foreign task.
+- Not in a frame of another page, and not in a tab that nobody looks at. A press in the first half second does not count, so a second tap meant for another page is no answer; Enter and Space count only on a button the person went to.
+
+**The question** is a dialog in the page (the look of the long-timer question), not `window.confirm`, which some in-app browsers refuse without a word. It names what the start would end or replace on this screen: a timer, Away, a break, a name waiting in Focus, the place in another learning task that only this device keeps.
+After the press everything is looked at again; if the answer no longer fits, it asks anew. It goes away with Back, another link, another account, and after 15 minutes. A reload asks again.
+
+**It starts once per press.** So no list of used links is kept, and tabs need not talk to each other. When the task's Focus already runs, the link only shows it. A session that runs on another device is never touched.
 
 **It believes the server, not this device's memory.** It waits until plan and running session have arrived (`planStoresLoaded()`, the four accounting sources), at most 30 seconds while the person looks. A task that is still missing then gets 5 seconds more, and so does its prepared session. That it is still the same open task of the same day is asked once more right before the change is kept (`still`, through the `ready` of `stageAccountingChange`). Without a connection it starts nothing and says so; My Day still works offline.
 

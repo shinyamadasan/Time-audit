@@ -10,16 +10,18 @@ test.beforeAll(openLab); test.afterAll(() => lab?.stop());
 const plan = (page, title) => page.evaluate(title => { const item = createPlanItem(title), day = PlanAuthority.current(); PlanAuthority.addItem({ destination: day, item }); refreshAuthoritativePlanSurfaces(); return { day: day.id, item: item.id }; }, title);
 const hash = ({ day, item }) => `#start=${encodeURIComponent(day)}/${encodeURIComponent(item)}`;
 const press = (page, ids) => page.evaluate(next => { location.hash = next; }, hash(ids));
+const start = async page => { const button = page.locator('#focus-link-dialog').getByRole('button', { name: 'Start' }); await expect(button).toBeVisible({ timeout: 15_000 }); await page.waitForTimeout(600); return button; };
 const phase = page => page.evaluate(() => [pomodoroPhase, activeFocusPlanItemId, location.hash]);
 const known = page => page.waitForFunction(() => planStoresLoaded() && accountingOnline() && !accountingHasPending(), null, { timeout: 20_000 });
 
-for (const gap of [0, 300]) test(`two tabs, the same link ${gap} ms apart: one Focus, in both tabs, recorded once`, async ({ context }) => {
+for (const gap of [0, 300]) test(`two tabs, the same link, Start pressed ${gap} ms apart: one Focus, in both tabs, recorded once`, async ({ context }) => {
   const d = await device(context, `fl_tabs_${gap}`), one = d.page, two = await context.newPage();
   two.on('dialog', dialog => dialog.dismiss().catch(() => {})); two.on('pageerror', error => d.errors.push(error.message));
   const ids = await plan(one, 'Write the outline');
   await lab.open(two, d.who); await settle(two); await known(one); await known(two);
   await two.waitForFunction(id => PlanAuthority.items(PlanAuthority.current()).some(item => item.id === id), ids.item);
-  await Promise.all([press(one, ids), two.waitForTimeout(gap).then(() => press(two, ids))]);
+  await press(one, ids); await press(two, ids); const first = await start(one), second = await start(two);
+  await Promise.all([first.click(), two.waitForTimeout(gap).then(() => second.click({ timeout: 2000 }).catch(() => {}))]);
   for (const page of [one, two]) await expect.poll(() => phase(page), { timeout: 15_000 }).toEqual(['work', ids.item, '']);
   await sent(one); await to(one, 10);
   await one.evaluate(() => { confirmExitFocus(); }); await expect.poll(async () => (await phase(one))[0], { timeout: 15_000 }).toBe('idle'); await settle(one); await sent(one);

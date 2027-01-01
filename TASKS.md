@@ -6754,7 +6754,7 @@ depends-on: TASK-150
 context: 2026-12-31, the owner's messages 9a590bbd-182c-46a7-a1ef-90ba73e38a90 ("why not also give you the permission to start it. so that its like all in one. like after telling you, i can start right away without distractions") and 5ffbd04b-99ec-45f8-9db9-f456aa9ac189 ("yes, both", to the start link and to preparing the learning release). Details: D:/ChronaSenseResearch/20261231-start-link/BRIEF.md, job 1
 files: focus-link.js (new), learning-ui.js (two questions: is the session here, whose place would be lost), focus-mode.js (option `still`), index.html (one script line), www mirrors, tests/focus-link.spec.js, tests/focus-link-devices.spec.js, package.json (lint), ci.yml pins and count
 
-goal: one press on a link ends in Focus on that task, with the time running.
+goal: a link opens the app and ends in Focus on that task, with the time running. Since Codex review 4: after one press on Start (brief, point 7; DECISIONS #98).
 scope: a link with the item id and plan day of one planned task; nothing new on the screens.
 acceptance:
   - [x] works on phone and PC, app closed or open; starts once, also after a reload, Back, a second tab or the same link again
