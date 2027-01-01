@@ -69,6 +69,10 @@ AI Dev OS itself, the reviewer approves it but does **not** merge — it waits f
 (`status: approved`). A broken UI change is reverted in a minute, but **lost user data cannot be
 reverted at all**. See DECISIONS D-032.
 
+For jobs you ask for in a chat there is one more rule since January 1, 2027: what you asked for goes live once every check
+has passed, and you are told afterwards. You are still asked first about permissions, the server or database, saved data,
+what your partner can do or see, money, posting, passwords or private data, and real choices about the app. See `CLAUDE.md` § Standing approval.
+
 You can land it **from the phone**, in two steps (D-036):
 
 ```

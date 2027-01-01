@@ -11,7 +11,7 @@
 `todo` -> `codex` -> `in-progress` -> `review` -> `approved` / `done`
 
 - `done`     = approved AND reversible -> auto-merged to main (see CLAUDE.md Risk-gated merge)
-- `approved` = approved BUT red-zone   -> HELD, human merges after a glance
+- `approved` = approved BUT red-zone   -> HELD, human merges after a glance (interactive chats: CLAUDE.md § Standing approval)
 - `blocked`  = Codex hit an ambiguity; Claude must resolve before work continues
 
 ---
@@ -6771,6 +6771,23 @@ stop and ask: saved tasks, sessions, SOP links or tracked time could be lost or 
 review: Codex, independent, nine rounds; round 9 APPROVED d7767d0a (app code 7b3a06d1).
 released 2027-01-01 (d7767d0a) on the owner's own yes ("yes, to all", Orchestrator chat); hosted run 53117037085 green, 16 of 16, attempt 2, before it; 125 of 125 live files match.
 
+### TASK-153 - Write down the owner's standing approval for releases
+status: review
+owner: claude (at the owner's request); independent review by Codex
+source: owner-direct (the owner's own messages read in the Orchestrator chat, thread 8544d97b-3751-4e3d-a478-b73763621991)
+priority: P2
+depends-on: TASK-151
+context: 2027-01-01 19:53 UTC, the owner's message 51640ef9-ae38-41f9-b563-a7e008e9a1b1 "yes, use the new rule", an answer to the Orchestrator's table of 18:29 UTC
+files: CLAUDE.md, AGENTS.md, AI-DEV-OS.md, SYSTEM-OVERVIEW.md, OPERATOR.md, DECISIONS.md (#99; notes at #35 and #95), TASKS.md, CHANGELOG.md
+
+goal: the project's own rules say which changes go live without another question, and which still need the owner's yes.
+acceptance:
+  - [x] the text is no wider than the table the owner said yes to; the table stands in DECISIONS #99 word for word
+  - [x] every place that says each release needs its own yes points to it
+  - [ ] Codex has checked the text
+constraints: documents only. No app code, tool, workflow or protection setting. The global instruction files are not touched.
+stop and ask: a case that the table does not settle.
+
 ### TASK-151 - A link that opens ChronaSense and starts one planned task in Focus
 status: review
 owner: claude (at the owner's request); independent review by Codex, with a security look
@@ -6788,7 +6805,7 @@ acceptance:
   - [x] a running timer, Focus, break or away, here or on another device, is never ended by itself: it asks first
   - [x] what a stranger's page can do with such a link is worked out and written down; at worst a task of the own plan starts and can be stopped, else one press on Start is asked
   - [x] the entry has the right task link and is recorded once; tests; npm test; reviewed; the link format described (Codex review 6: APPROVED 6c7bb8b1)
-constraints: no change to how time is recorded, Focus lengths, saved data, rules, functions or server. Gate `approved`, held: no release without the owner's yes for it.
+constraints: no change to how time is recorded, Focus lengths, saved data, rules, functions or server. Gate `approved`, held. Since 2027-01-01 the standing approval (DECISIONS #99) decides about its release.
 stop and ask: tracked time could be lost or counted twice, the link would need a secret, or it needs a server change.
 
 ### TASK-148 - My Day: the running time shows seconds, and Focus starts in one tap

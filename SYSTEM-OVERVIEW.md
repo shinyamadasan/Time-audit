@@ -130,6 +130,7 @@ The one bypass of this gated path is an **owner-direct** task: a bounded task th
 instructs (goal, scope, constraints, acceptance, stop conditions) may be recorded directly in
 `TASKS.md` as `source: owner-direct` (DECISIONS #35). The owner may also ask in their Orchestrator chat,
 which passes the job on; the agent must find the owner's own message there itself (DECISIONS #95).
+Which of these jobs may go live without another yes: `CLAUDE.md` § Standing approval (DECISIONS #99).
 Agents still may not self-authorize work;
 unattended automation never creates or executes owner-direct tasks (`/go` and `/build` skip them;
 they run only from a manual `Run-Codex-Build.ps1` or interactive Codex, once their `depends-on` tasks
@@ -227,6 +228,7 @@ saying "Continue" at the PC or sending `/build`/`/go` from Telegram (a separate 
               · approved → red-zone (Firestore/sync/storage, tombstone-merge-delete machinery,
                            saveData()/write-guard, auth, security, the AI Dev OS itself)
                            → HELD. main untouched; you eyeball the branch and merge.
+              (Interactive chats, jobs you asked for yourself: CLAUDE.md § Standing approval.)
               Why: a bad UI change is reverted in a minute; LOST USER DATA CANNOT BE REVERTED.
 12. DOCUMENT  docs/ + DONE + DECISIONS update with the task branch before merge
 ```

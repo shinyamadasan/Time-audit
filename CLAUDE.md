@@ -257,12 +257,38 @@ An approved review has **two** landing states. Pick by blast radius, not confide
 | Status | Meaning | Effect |
 |---|---|---|
 | `done` | Approved **and reversible** — UI copy/labels, colors, tracks, presets, CSS that doesn't touch layout logic, docs. | **Auto-merges** to `main` and deploys. No human step. |
-| `approved` | Approved **but red-zone** — any DO-NOT-TOUCH section (Hard Rules), timer state, entry schema, Firebase RTDB sync, auth, security, or the AI Dev OS itself. | **Held.** `main` is NOT merged; the human eyeballs the branch and merges. |
+| `approved` | Approved **but red-zone** — any DO-NOT-TOUCH section (Hard Rules), timer state, entry schema, Firebase RTDB sync, auth, security, or the AI Dev OS itself. | **Held.** `main` is NOT merged; the human eyeballs the branch and merges. In an interactive chat the standing approval below says when that look is still needed. |
 
 Why: `main` is **live production** (GitHub Pages serves it directly) — a broken push is a broken app.
 And **lost logged time cannot be reconstructed** (`docs/PROJECT.md` reliability principle). A bad CSS tweak is reverted in
 a minute; a corrupted entry schema is not. When torn, choose `approved`. State which gate you picked,
 and why, at the end of the `REVIEW.md` entry.
+
+#### Standing approval — when an approved change goes live without asking the owner again (DECISIONS #99)
+
+Given by the owner on 2027-01-01, for ChronaSense only. It may go live, and the owner is told right afterwards, when **all** of this holds:
+
+- It is an app change the owner asked for in their own words (§ Owner-Direct Tasks), or a small fix or update needed
+  to finish such a job.
+- The full hosted check is green on the exact commit.
+- Codex has approved that exact commit.
+- The Orchestrator chat has looked at it and says so in writing, naming that commit. Read that in the chat itself.
+- The previous version can be put back.
+
+**Ask the owner first, every time,** and wait for their own yes naming that release, for:
+
+- new permissions, or any change to the server (Functions, Worker), the database or its rules;
+- anything that could change or delete saved data;
+- anything that changes what the partner can do or see;
+- spending money, posting, or using passwords or private data;
+- a real choice about how the app looks or works.
+
+One item on the second list is enough to ask, whatever the first list says. If it is not clear which side a change is on, ask.
+An agent's word, the Orchestrator's included, can meet a condition above but never replaces the owner's request or a yes that
+is needed. A later message of the owner that limits or withdraws this counts from then on.
+
+Everything else stays: the release steps (checkpoint, nothing else releasing, way back ready, live check afterwards), the
+merge gate for the unattended runs (`approved` stays held there) and every stop condition.
 
 ### Definition of Done
 Every acceptance criterion passes · no hard rules violated · tests pass · `SMOKETEST.md` run for
@@ -337,6 +363,7 @@ lying about your time. Read `DECISIONS.md` before touching any of them.
 - Run `SMOKETEST.md` before pushing anything user-facing.
 - Deploy via `sync.bat` (also builds/copies `www/` for Capacitor).
 - **Never** force-push to `main`. If a push fails, fix the cause — don't bypass it.
+- Whether a release needs the owner's yes first: § Standing approval, under Risk-gated merge.
 
 ## Common Commands
 

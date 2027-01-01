@@ -735,7 +735,7 @@ The Worker authenticates to the backend with a dedicated HMAC service credential
 
 ## 35. Owner-direct tasks: an explicit owner instruction may authorize a bounded task without a BUILD_QUEUE relay; agents still never self-authorize
 
-**Status:** accepted by the owner (2026-10-06); governance/docs only. "In the current session" is extended by #95 (2026-12-31).
+**Status:** accepted by the owner (2026-10-06); governance/docs only. "In the current session" is extended by #95 (2026-12-31); which releases need a new yes is in #99 (2027-01-01).
 
 **Decision:** `TASKS.md` entries have two valid sources: an approved `planning/BUILD_QUEUE.md` item (normal path for planned, backlog and Claude/Tech-Lead-created work) or an explicit owner-direct instruction (`source: owner-direct`). Previously every task had to originate from `BUILD_QUEUE.md`, so even a fully specified owner instruction waited on a manual Claude relay. Owner-direct requires the owner's own message in the current session containing goal, allowed scope, constraints, acceptance/verification and stop conditions; Claude or Codex may then record the entry (`status: codex`), must re-read `TASKS.md` to verify it matches, and may not widen it. Missing/ambiguous instructions or an undecided product/architecture/security question: record nothing, stop and ask. Contract: `CLAUDE.md` § Owner-Direct Tasks.
 
@@ -2871,7 +2871,7 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 
 ## 95. The owner's request may come through their Orchestrator chat (December 31, 2026)
 
-**Status:** asked for by the owner (2026-12-31, their own message in the chat "My Day quick Focus controls"); governance/docs only. Extends #35.
+**Status:** asked for by the owner (2026-12-31, their own message in the chat "My Day quick Focus controls"); governance/docs only. Extends #35. Which releases still need a yes: #99 (2027-01-01).
 
 **Decision.** The owner asks for work in one place, the Orchestrator chat (now T3 thread `8544d97b-3751-4e3d-a478-b73763621991`), and a ChronaSense chat can start without the owner repeating it. A job passed on this way is owner-direct only if the receiving agent reads that chat itself and finds the owner's own message, marked as sent by the user, asking for it. The Orchestrator may fill in constraints, checks and stop conditions, never widen the goal or the scope. A yes to a release counts the same way, only if it names that release. Contract: `CLAUDE.md` § Owner-Direct Tasks.
 
@@ -2943,3 +2943,27 @@ After the press everything is looked at again; if the answer no longer fits, it 
 **Not changed:** how time is recorded, Focus lengths, saved data, rules, server. The start is the one of the Focus button (`enterFocusMode` / `LearningUI.startFocus` with `fromCard`).
 
 **Limits.** When another device's clock is behind, its Done can lose to this device's older change of the task (an existing merge rule); then the link still sees the task as open. The installed Android app does not open such links: the phone's browser does. Today's plan only.
+
+## 99. What the owner asked for may go live without a second question (January 1, 2027)
+
+**Status:** the owner's yes of 2027-01-01, 19:53 UTC, in the Orchestrator chat (thread `8544d97b-3751-4e3d-a478-b73763621991`, message `51640ef9-ae38-41f9-b563-a7e008e9a1b1`): "yes, use the new rule". It answers the table the Orchestrator had proposed there at 18:29 UTC, after the owner asked "Why do i need to approve this if the option is already obvious". For ChronaSense only; documents only.
+
+**The table the owner said yes to, word for word** ("I" is the Orchestrator, "you" the owner):
+
+| I go ahead and tell you afterwards | I still ask you first |
+|---|---|
+| App changes you already asked for, once the full check passes, Codex approves, I've looked at it, and the old version can be put back | New permissions, or changes to the server or database |
+| Small fixes and updates needed to finish a job you asked for | Anything that could change or delete your saved data |
+| | Anything that changes what your partner can do or see |
+| | Spending money, posting, or using passwords or private data |
+| | A real choice about how the app looks or works |
+
+**Decision.** That table, as a rule in `CLAUDE.md` § Standing approval. Before this, every release needed the owner's own yes naming it (#95).
+
+**How it is read, always to the careful side.** The conditions of the first row also hold for the small fixes of the second. Each condition is for the exact commit. One reason to ask outweighs all others, and doubt is a reason to ask. Database includes its rules; server means the Functions and the Worker. A later change of these approval rules counts as a new permission. The Orchestrator's look is one more condition, not an authority: it cannot stand in for the owner's request.
+
+**What goes with it.** The owner sees some changes only when they are live; if they don't like one, the old version is put back. So the way back must be ready before, and the owner is told right after.
+
+**Not covered by it:** switching on the learning tools (its own yes of 2027-01-01, and a sitting with the owner and the partner), and work nobody asked for.
+
+**Unchanged:** where a request may come from (#35, #95), review by an agent that did not build it, the release steps, the gate of the unattended runs, the stop conditions. No app code, tool or protection setting changed. These are instructions, not a technical lock.
