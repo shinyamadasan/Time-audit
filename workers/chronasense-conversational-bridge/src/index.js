@@ -24,7 +24,7 @@ export const OAUTH_PROVIDER_CONFIG = Object.freeze({
 });
 
 /** The Worker for one variant (mcp.js FULL_WORKER or REVIEW_TOOLS_HIDDEN). The variant only selects the MCP tool set;
- *  OAuth (scopesSupported, /authorize, tokens) is identical in both. This module's default export is the full Worker;
+ *  OAuth (scopesSupported, /authorize, tokens) is identical in all. Only what is offered at connect follows the tools. This module's default export is the full Worker;
  *  src/forward-fix.js is the separate entry for the runbook sec. 9.1 forward-fix. */
 export function createWorker(variant = FULL_WORKER) {
   let oauthWorkerPromise = null;
@@ -53,6 +53,9 @@ export default createWorker();
 
 export function createOAuthWorker(OAuthProvider, variant = FULL_WORKER) {
   return new OAuthProvider({ ...OAUTH_PROVIDER_CONFIG,
+    // TASK-152 (DECISIONS #96): a client that asks only for what is offered at connect could otherwise never write a Learning Plan. The
+    // provider only names these scopes (metadata and the 401 challenge); it does not demand them, so a grant without the new one keeps working.
+    requiredScopes: [...OAUTH_PROVIDER_CONFIG.requiredScopes, ...(variant.learningTools ? [LEARNING_WRITE_SCOPE] : [])],
     apiHandler: { fetch: (request, env, ctx) => handleMcpRequest(request, env, {}, ctx, variant) },
     defaultHandler: { fetch: handleDefaultRequest } });
 }

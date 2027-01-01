@@ -1894,7 +1894,7 @@ networks, and (c) word every result so that a model neither reports a false succ
 - **A preparation asks first (TASK-092).** The tool text says to show the user the session, its links and the plan item and get their agreement, and never to put personal data in a link, because the Worker requests the address without a click. The text stays under 2,048 characters, where some clients cut it.
 - **The unread revision is withheld** when a result is superseded, unproven or stale. A model could otherwise build on a version it never read.
 - **`attach` needs `chronasense:plan.write` too**, because it writes a plan item. Only that command is signed with both scopes.
-- **`chronasense:learning.write` is a step-up scope**, not asked for at connect. Existing grants keep exactly what they had.
+- **`chronasense:learning.write` is a step-up scope**, not asked for at connect (changed by #96: offered at connect). Existing grants keep exactly what they had.
 - **The forward-fix Worker hides the learning tools too**, so it stays the 11 tools it was approved with.
 - **Learning writes share the 60 KiB request cap** of the review writes: a session may be 40 KiB.
 
@@ -2884,3 +2884,15 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 **Unchanged:** everything else in #35, with its gating (`tools/Task-Gating.ps1`), review, the risk-gated merge and the stop conditions. No app code, tool or protection setting changed.
 
 **Rejected.** *Trust the Orchestrator's message:* then an agent could authorize work. *The owner pastes each job again:* that is what this ends.
+
+## 96. ChronaSense offers the learning permission when an AI app connects (TASK-152, January 1, 2027)
+
+**Context.** #67 made `chronasense:learning.write` a step-up permission. In an earlier test (TASK-040) Claude asked only for what is offered at
+connect, so it would probably never get it, also after a reconnect. That today's Claude does the same is expected, not proven.
+
+**Decision (the owner's yes, December 31, 2026).** The Worker variants with learning tools offer read, plan write and learning write at connect.
+The forward-fix Worker has no learning tools and still offers the first two. `chronasense:review.write` and the Brain Dump permission stay step-up.
+
+**Why it is safe.** The OAuth provider names these scopes in its metadata and in the 401 challenge; it does not demand them. A connection made before
+keeps every tool it had and its refresh, and is refused only the learning writes. The person still approves the permission page, which names learning plans.
+Replaces the step-up rule of #67 for this one permission.

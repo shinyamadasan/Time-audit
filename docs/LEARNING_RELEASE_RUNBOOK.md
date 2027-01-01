@@ -9,12 +9,10 @@ Status: **prepared, not executed.** Nothing here has been deployed. Reasoning an
 Worker variants compile. Live, read only: Worker `b5152b9d-ca7f-4798-be39-405ba9d28c25` at 100%, no learning permission offered; the Function answers an unsigned
 request with 401. The live Function revision was not read (needs the owner's Google account): section 2 does that.
 
-**Open decision before the release: may Claude add learning plans?** Proven in code: the Worker offers only `chronasense:read` and
-`chronasense:plan.write` when a client connects (`requiredScopes`, `src/index.js`); a connection with only these two reads learning plans but is refused
-the three learning writes; a client that asks for `chronasense:learning.write` at its first consent gets it. Expected, not proven: Claude asks only for
-what is offered at connect (seen in TASK-040), so it would lack the permission, also after a reconnect. ChatGPT may ask for it at the first learning write;
-that is not verified live either. The small fix is `chronasense:learning.write` in `requiredScopes`. It changes DECISIONS #67 (a step-up permission), so it
-needs the owner's yes, its own review, and a decision whether the forward-fix Worker keeps offering only the first two. Existing connections keep what they have.
+**Learning permission at connect (owner's yes of 2026-12-31, DECISIONS #96).** The learning-only Worker offers `chronasense:read`, `chronasense:plan.write`
+and `chronasense:learning.write` when a client connects; the forward-fix Worker offers the first two. Tested with the real OAuth library: an old connection
+without the new permission keeps every tool it had and its refresh, and is refused only the three learning writes. Expected, not proven: today's Claude
+asks for what is offered (seen in TASK-040). Section 6 shows it: if the permission page does not name learning plan changes, stop there.
 
 **What it releases.** The Function `chronasenseActionApi`, then the **learning-only** Worker: 16 tools, learning on,
 Execution Review off (owner decision 2026-12-23). The Function also contains the Execution Review code. Nothing can reach
@@ -294,10 +292,12 @@ worker_ready --learning-only && npm run deploy -- --learning-only --vars "$VARS"
 1. `worker_here && npx wrangler deployments list`: the version that the deploy printed is at 100%. Its message starts with
    `learning-only:`.
 2. Cloudflare dashboard: 8 bindings (the six settings, the secret and `OAUTH_KV`).
-3. The public answers. The first line must contain `chronasense:learning.write`, the second must be `401`:
+3. The public answers. The first line and the second must contain `chronasense:learning.write` (the second is what is offered
+   at connect: three permissions), the third must be `401`:
    ```bash
    B=https://chronasense-conversational-bridge.shinyamadasan.workers.dev
    curl -s $B/.well-known/oauth-authorization-server | grep -o '"scopes_supported":[^]]*]'
+   curl -s $B/.well-known/oauth-protected-resource/mcp | grep -o '"scopes_supported":[^]]*]'
    curl -s -o /dev/null -w "%{http_code}\n" -X POST -H 'content-type: application/json' -d '{}' $B/mcp
    ```
 4. In the AI app, on the old connection, the owner asks for today's plan and gets their own.
@@ -313,7 +313,7 @@ of section 7, and have both users ask for today's plan again. Then correct the s
 Reconnect only after every check in section 5 passed, because **the first approval of a permission page changes the Worker rollback** (section 7).
 It can also sign out an older connection of the same account, which then has to be connected again; a rollback does not bring it back.
 On the permission page, check that it is the right account and that it names **both** the plan task changes and the learning plan and session changes.
-If learning is missing, the reading in step 1 still works but nothing can be saved: do not go on (see the open decision at the top).
+If learning is missing, the reading in step 1 still works but nothing can be saved: do not go on (see the permission note at the top).
 The page may also mention `chronasense:review.write`. It has no effect while the review tools are off.
 
 1. "Show my learning plans." It only reads. The tool list has the five learning tools and no review tool.

@@ -147,7 +147,7 @@ test('TASK-092 N1 and N4: a preparation asks for agreement before anything else,
   for (const [name, { description }] of Object.entries({ ...LEARNING_READ_TOOLS, ...LEARNING_WRITE_TOOLS })) assert.ok(description.length < 2048, `${name}: ${description.length}`);
 });
 
-test('scopes: learning.write is known and advertised, not asked for at connect; it unlocks no other write, and no other grant unlocks it', async () => {
+test('scopes: learning.write is known and advertised (offered at connect by the variants with learning tools: forward-fix.test.js); it unlocks no other write, and no other grant unlocks it', async () => {
   assert.ok(KNOWN_SCOPES.includes(LEARNING_WRITE_SCOPE) && OAUTH_PROVIDER_CONFIG.scopesSupported.includes(LEARNING_WRITE_SCOPE));
   assert.deepEqual(OAUTH_PROVIDER_CONFIG.requiredScopes, [READ_SCOPE, PLAN_WRITE_SCOPE]);
   const { calls, deps } = untouched();
