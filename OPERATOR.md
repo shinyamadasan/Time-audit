@@ -62,11 +62,6 @@ moment to start a fresh AI thread without manually summarizing the old conversat
 
 Look at the app. Good → leave it. Wrong → revert the commit. That is the whole review.
 
-For jobs you ask for in a chat there is one more rule since January 1, 2027: an app change you
-asked for goes live once the full check is green, Codex approved it, the Orchestrator chat has looked at it and the old version
-can be put back. You are told right afterwards. You are still asked first about red-zone work, permissions, the server or
-database, saved data, what your partner can do or see, money, posting, passwords or private data, and real choices about the app. See `CLAUDE.md` § Standing approval.
-
 **The one thing that is deliberately NOT automatic**
 
 Red-zone work is **HELD**. If a task touches the data / sync / storage layer, auth, security, or the

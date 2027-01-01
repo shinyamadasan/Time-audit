@@ -264,35 +264,6 @@ And **lost logged time cannot be reconstructed** (`docs/PROJECT.md` reliability 
 a minute; a corrupted entry schema is not. When torn, choose `approved`. State which gate you picked,
 and why, at the end of the `REVIEW.md` entry.
 
-#### Standing approval — when an approved change goes live without asking the owner again (DECISIONS #99)
-
-Given by the owner on 2027-01-01, for ChronaSense only. It may go live, and the owner is told right afterwards, when **all** of this holds:
-
-- It is an app change the owner asked for in their own words (§ Owner-Direct Tasks), or a small fix or update needed
-  to finish such a job.
-- The full hosted check is green on the exact commit.
-- Codex has approved that exact commit.
-- The Orchestrator chat has looked at it and says so in writing, naming that commit. Read that in the chat itself.
-- The previous version can be put back.
-
-**Ask the owner first, every time,** and wait for their own yes naming that release, for:
-
-- new permissions, or any change to the server (Functions, Worker or anything else that runs there), the database or its rules;
-- anything that could change or delete saved data;
-- anything that changes what the partner can do or see;
-- spending money, posting, or using passwords or private data;
-- a real choice about how the app looks or works;
-- everything the table above holds as red-zone: a change to what the Hard Rules protect, timer state, entry schema, sync,
-  crash recovery, auth, security or the AI Dev OS itself, these rules included. The standing approval never lifts that hold.
-
-One item on the second list is enough to ask, whatever the first list says. If it is not clear which side a change is on, ask.
-An agent's word, the Orchestrator's included, can meet a condition above but never replaces the owner's request or a yes that
-is needed. A later message of the owner that limits or withdraws this counts from then on.
-
-For an owner-direct task neither `done` nor `approved` is a release by itself: this section is applied before any merge or push
-that goes live, also for a small or reversible change. Unattended runs gain nothing from it; their gate stays the table above.
-The release steps (checkpoint, nothing else releasing, way back ready, live check afterwards) and every stop condition stay.
-
 ### Definition of Done
 Every acceptance criterion passes · no hard rules violated · tests pass · `SMOKETEST.md` run for
 anything user-facing · docs updated · `REVIEW.md` contains an approval · `TASKS.md` status is `done`
@@ -366,7 +337,6 @@ lying about your time. Read `DECISIONS.md` before touching any of them.
 - Run `SMOKETEST.md` before pushing anything user-facing.
 - Deploy via `sync.bat` (also builds/copies `www/` for Capacitor).
 - **Never** force-push to `main`. If a push fails, fix the cause — don't bypass it.
-- Whether a release needs the owner's yes first: § Standing approval, under Risk-gated merge.
 
 ## Common Commands
 
@@ -383,8 +353,7 @@ lying about your time. Read `DECISIONS.md` before touching any of them.
 Priority order for the current task in `TASKS.md` (first match wins):
 1. `blocked` → Claude → Review
 2. `review` → Claude → Review
-3. `approved` → **Human** → merge the held branch. Only for owner-direct work outside the red zone: **Claude** applies
-   § Standing approval, releases and tells the owner if every condition is met, and otherwise it stays with the human
+3. `approved` → **Human** → merge the held branch
 4. `codex` → Codex → Continue
 5. `todo` → Claude → Plan
 

@@ -152,7 +152,7 @@ stateDiagram-v2
   checklist to `STATUS.md` as pending verification (it never blocks the commit).
 - **Golden rule:** **code + updated docs go in the same commit.** No deferred doc updates.
 - **Trigger:** after Task Completion (a *completion* commit) or after a Checkpoint (a *wip* commit; QA gate may be lighter for `wip:`).
-- **Does:** stage code + docs; commit with a message tied to the task; **push** (autonomous) or **propose the message** (interactive — don't push unless asked; a push or merge that goes live follows `CLAUDE.md` § Standing approval).
+- **Does:** stage code + docs; commit with a message tied to the task; **push** (autonomous) or **propose the message** (interactive — don't push unless asked).
 - **Exit:** → **Next Task Selection** (continuing) or stop.
 
 ### 7. Next Task Selection

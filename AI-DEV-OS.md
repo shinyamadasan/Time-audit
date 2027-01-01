@@ -82,8 +82,7 @@ constraints, acceptance, stop conditions all stated) may be recorded straight in
 onward is unchanged, except that owner-direct tasks are never executed by `/go` or `/build` (only by a
 manual `tools/Run-Codex-Build.ps1` / interactive Codex), and every task waits for its `depends-on`
 tasks to be merged (`tools/Task-Gating.ps1`). The owner may also ask in their Orchestrator chat, which
-passes the job on; the agent must find the owner's own message there itself (DECISIONS #95). Since DECISIONS #99
-some of these jobs may go live without another yes from the owner (`CLAUDE.md` § Standing approval). Agents never
+passes the job on; the agent must find the owner's own message there itself (DECISIONS #95). Agents never
 self-authorize work; see `CLAUDE.md` § Owner-Direct Tasks.
 
 Telegram also doubles as a remote control panel — `/status /next /go /run /build /review /stop
