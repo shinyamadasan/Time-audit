@@ -563,6 +563,7 @@ export function createLearningUi({
     if (phaseButton) goTo(phaseButton.dataset.learningPhase);
   }
   function onChange(event) {
+    if (event.target.name === 'activitySop') awaitsSop = null; // picked by hand: a draft that is saved later does not replace it
     const field = event.target; // sent by planning-continuity-ui.js after a redraw put the typed values back
     if (field instanceof Element && field.matches('#pc-task-form [name="activity"]')) showActivity(field.form);
   }

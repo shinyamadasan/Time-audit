@@ -1401,7 +1401,8 @@ function followTime(form, typed = false) {
     dateInput.value = taskDateHint(editing.anchorTarget);
     return;
   }
-  if (editing.anchorTarget?.store === 'calendar' && editing.item?.whenDayOffset === 1) {
+  // The task's own "next day" counts only in its own day's plan, not in a day chosen here (as in taskFormValue).
+  if (editing.anchorTarget?.store === 'calendar' && editing.item?.whenDayOffset === 1 && editing.anchorTarget.id === editing.sourceTarget?.id) {
     dateInput.value = addCalendarDays(editing.anchorTarget.dateKey, 1);
     return;
   }

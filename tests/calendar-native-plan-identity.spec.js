@@ -671,6 +671,31 @@ test('editor Save stays under the pointer during an end-only edit', async ({ pag
   await expect(row).toContainText('11:00 PM–3:00 AM');
 });
 
+// TASK-150: a redraw (a sync, a new SOP) must not add the "next day" of the old plan to a day chosen in the form.
+for (const order of ['Start, then Tomorrow', 'Tomorrow, then Start', 'Tomorrow, then Today']) test(`an overnight task: ${order}, a redraw and Save keep Monday`, async ({ page }) => {
+  await openApp(page, { now: at(SUN, '11:00') });
+  await switchToCalendarPlans(page);
+  await page.evaluate(() => {
+    const target = window.PlanAuthority.current();
+    window.PlanAuthority.saveItems(target, [{ id: 'wind-down', task: 'Wind down', when: '01:00', whenDayOffset: 1, durationMinutes: 60, done: false, updatedAt: 2, updatedBy: 'device-cnpi' }]);
+    window.refreshAuthoritativePlanSurfaces(); window.PlanningContinuityUI.editTask(target.id, 'wind-down');
+  });
+  const form = page.locator('#pc-task-form'), date = form.locator('[name=date]'), start = form.locator('[name=time]'), day = name => form.locator('.pc-quick-dates').getByRole('button', { name }).evaluate(el => el.click());
+  await expect(date).toHaveValue(MON);
+  if (order.startsWith('Start')) await start.fill('01:30');
+  await day('Tomorrow'); await expect(date).toHaveValue(MON);
+  if (order.endsWith('Today')) await day('Today');
+  if (!order.startsWith('Start')) await start.fill('01:30');
+  await expect(date).toHaveValue(MON);
+  await form.locator('[name=title]').fill('Wind down early');
+  await page.evaluate(() => { const target = window.PlanAuthority.current(), items = window.PlanAuthority.items(target); window.PlanAuthority.saveItems(target, items.map(item => ({ ...item, description: 'From the phone', updatedAt: 3 }))); window.refreshAuthoritativePlanSurfaces(); });
+  await expect(date).toHaveValue(MON); await expect(start).toHaveValue('01:30');
+  await form.getByRole('button', { name: 'Save', exact: true }).evaluate(el => el.click()); await expect(form).toBeHidden();
+  const store = await calendarStore(page), own = order.endsWith('Today') ? SUN : MON;
+  const item = store[`cal1:${own}`].items.find(item => item.id === 'wind-down' && !item.deleted);
+  expect(item).toMatchObject({ task: 'Wind down early', when: '01:30' }); expect(item.whenDayOffset || 0).toBe(own === SUN ? 1 : 0);
+});
+
 test('the default 36h Daily View shows several factual Monday items through 3 AM, with no projection writes or duplicate persistence', async ({ page }) => {
   await openApp(page, { now: at(SUN, '11:00') });
   await switchToCalendarPlans(page);

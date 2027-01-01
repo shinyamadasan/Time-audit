@@ -351,6 +351,17 @@ test('a new SOP is chosen only in the form that asked for it', async ({ page }) 
   expect(await itemOf(page, ids[1])).toMatchObject({ activity: 'sop', sopId: 'sop1' }); expect((await itemOf(page, ids[0])).activity).toBeUndefined();
 });
 
+test('an SOP picked by hand stays when an older SOP draft is saved', async ({ page }) => {
+  await openApp(page, { sops: null }); const id = await addItem(page, 'Write the report');
+  await openTask(page, 'Write the report'); await press(page, 'SOP'); await press(page, 'Add an SOP');
+  const sop = page.locator('.sop-create-form'); await sop.locator('input').fill('From the draft'); await sop.locator('textarea').fill('One');
+  const two = { ...SOPS, sops: [...SOPS.sops, { ...SOPS.sops[0], id: 'sop2', title: 'Monthly review' }] };
+  await page.evaluate(sops => { localStorage.setItem(`ta3-sops-v1:${roomCode}`, JSON.stringify(sops)); SopUI.refreshFromSync(); PlanningContinuityUI.refresh(); }, two);
+  await field(page, 'activitySop').selectOption('sop2'); await button(sop, 'Save SOP').click(); await expect(field(page, 'activitySop').locator('option')).toHaveCount(3);
+  await expect(field(page, 'activitySop')).toHaveValue('sop2'); await press(page, 'Save'); await expect(form(page)).toHaveCount(0);
+  expect(await itemOf(page, id)).toMatchObject({ activity: 'sop', sopId: 'sop2' });
+});
+
 test('an End without a Start is refused and stays; emptying Start still empties End', async ({ page }) => {
   await openApp(page); await addItem(page, 'Write the report'); await openTask(page, 'Write the report'); await form(page).getByText('Day, time and details').click();
   await field(page, 'endTime').fill('15:00'); await press(page, 'Save'); await expect(form(page).getByRole('alert')).toContainText('Choose a Start before setting an End.');
