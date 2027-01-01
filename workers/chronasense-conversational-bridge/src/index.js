@@ -155,8 +155,10 @@ async function beginAuthorization(request, oauth, accessSubject, accessLabel) {
     const authRequest = await oauth.parseAuthRequest(request);
     requireAuthorizationRequest(request, authRequest);
     const details = await oauth.describeConsent(authRequest);
-    // The account the page names is kept with the server-side consent record, so the browser cannot change it.
-    const consent = await oauth.beginConsent({ ...authRequest, consentSubject: accessSubject });
+    // The account the page names is kept with the server-side consent record, so the browser cannot change it. The
+    // resource moves in there too: a Worker from before TASK-152 does not compare accounts, and without a resource it
+    // refuses the page. So a page still open during a rollback cannot connect the wrong account.
+    const consent = await oauth.beginConsent({ ...authRequest, resource: undefined, shown: { subject: accessSubject, resource: authRequest.resource } });
     consent.headers.set('Content-Type', 'text/html; charset=utf-8');
     consent.headers.set('Cache-Control', 'no-store');
     return new Response(consentPage(details, consent.handle, accessSubject, accessLabel, authorizedScopes(authRequest)), { status: 200, headers: consent.headers });
@@ -184,15 +186,16 @@ async function finishAuthorization(request, oauth, accessSubject) {
     }
 
     const approved = await oauth.approveConsent(request, handle);
-    const { consentSubject, ...approvedRequest } = approved.request;
+    const { shown, ...pending } = approved.request;
     // Cloudflare Access can switch to the other person between the page and Approve. The account on the page is the
     // one that was approved, so anything else gets no grant. The consent is used up by now: connecting starts again.
-    if (consentSubject !== accessSubject) {
+    if (shown?.subject !== accessSubject) {
       approved.headers.set('Cache-Control', 'no-store');
       approved.headers.set('Content-Type', 'text/plain; charset=utf-8');
       return new Response('You are now signed in with a different account than the permission page showed. Nothing was connected. Go back to the app and connect again.',
         { status: 403, headers: approved.headers });
     }
+    const approvedRequest = { ...pending, resource: shown.resource };
     requireApprovedRequest(approvedRequest);
     const { redirectTo } = await oauth.completeAuthorization({
       request: approvedRequest,

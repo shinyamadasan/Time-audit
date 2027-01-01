@@ -6743,7 +6743,7 @@ acceptance:
   - [ ] OWNER-STEPS.md exists; an agent that did not write them has walked through both
 constraints: no deploy, no rules or live-data change, no gcloud, wrangler or firebase command that writes; no secrets read.
 stop and ask: the release would change something the owner has not decided, or a step cannot be undone.
-checked: Worker 144 of 144 (an old connection without the new permission keeps every tool and its refresh), Function 425 of 425 on c7a203eb (unchanged), both Worker variants compile. Not checked: what today's Claude asks for; the live Function revision.
+checked: Worker 145 of 145 (an old connection without the new permission keeps every tool and its refresh), Function 425 of 425 on c7a203eb (unchanged), both Worker variants compile. Not checked: what today's Claude asks for; the live Function revision.
 
 ### TASK-149 - The owner's request may come through the Orchestrator chat
 status: done

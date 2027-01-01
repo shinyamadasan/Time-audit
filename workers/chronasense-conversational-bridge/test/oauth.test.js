@@ -82,7 +82,7 @@ test('offline access is consented for refresh while unknown scopes remain reject
     parseAuthRequest: async () => ({ scope: scopes, resource: RESOURCE }),
     describeConsent: async () => ({ clientName: 'Fixture client', redirectHost: 'chatgpt.com' }),
     beginConsent: async () => ({ handle: 'opaque', headers: new Headers() }),
-    approveConsent: async () => ({ request: { scope: scopes, resource: RESOURCE, consentSubject: OWNER_SUB }, headers: new Headers() }),
+    approveConsent: async () => ({ request: { scope: scopes, shown: { subject: OWNER_SUB, resource: RESOURCE } }, headers: new Headers() }),
     listUserGrants: async () => ({ items: [] }),
     completeAuthorization: async value => { completed = value; return { redirectTo: 'https://client.test/callback' }; },
   };
@@ -112,7 +112,7 @@ test('Brain Dump write authorization requires explicit step-up consent and grant
     parseAuthRequest: async () => ({ scope: scopes, resource: RESOURCE }),
     describeConsent: async () => ({ clientName: 'Fixture client', redirectHost: 'chatgpt.com' }),
     beginConsent: async () => ({ handle: 'opaque', headers: new Headers() }),
-    approveConsent: async () => ({ request: { scope: scopes, resource: RESOURCE, consentSubject: OWNER_SUB }, headers: new Headers() }),
+    approveConsent: async () => ({ request: { scope: scopes, shown: { subject: OWNER_SUB, resource: RESOURCE } }, headers: new Headers() }),
     listUserGrants: async () => ({ items: [] }),
     completeAuthorization: async value => { completed = value; return { redirectTo: 'https://client.test/callback' }; },
   };
@@ -142,7 +142,7 @@ test('token grant requires the canonical resource but no Access assertion', asyn
 test('Access-gated consent POST accepts 8192 bytes, rejects 8193 and malformed form safely', async () => {
   const calls = [];
   const oauth = {
-    async approveConsent(_request, handle) { calls.push(['approve', handle]); return { request: { scope: [READ_SCOPE], resource: RESOURCE, consentSubject: OWNER_SUB }, headers: new Headers() }; },
+    async approveConsent(_request, handle) { calls.push(['approve', handle]); return { request: { scope: [READ_SCOPE], shown: { subject: OWNER_SUB, resource: RESOURCE } }, headers: new Headers() }; },
     async listUserGrants() { return { items: [] }; },
     async denyConsent(_request, handle) { calls.push(['deny', handle]); return { headers: new Headers() }; },
     async completeAuthorization() { calls.push(['complete']); return { redirectTo: 'https://client.test/callback' }; },

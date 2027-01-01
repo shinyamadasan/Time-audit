@@ -190,7 +190,7 @@ ready && gcloud functions deploy chronasenseActionApi --gen2 $P --source "$SRC"
    live
    ```
    It must end with `LIVE:`, a new revision and the release commit. `WRONG SOURCE`: roll back (section 7). `NOT SERVING`: the
-   traffic is pinned, see section 7. `NOT READ`: run `live` again. If it still fails, leave the Function as it is,
+   new revision is there but another one serves. Do not roll back and do not start the Worker; ask (section 7 explains pinned traffic). `NOT READ`: run `live` again. If it still fails, leave the Function as it is,
    do not start the Worker, and ask.
 2. **The live settings are unchanged:**
    ```bash
@@ -340,6 +340,9 @@ If both parts must go back, do the Worker first. No data needs to be undone: sav
 not sure, use the "after" row: it is safe in both cases. The old Worker refuses every call from a connection that holds a
 permission it does not know, so all tools of that connection would fail until another reconnect. The forward-fix Worker keeps the 11
 original tools working without a reconnect. It hides the learning tools.
+
+A permission page that is still open during a rollback does no harm: the old Worker refuses a page that the new one made, and the app says so.
+Connect again from the app.
 
 **Block A. Only before anyone approved a new permission page.** It needs no helpers, tests or settings file. Paste it in any
 `workers/chronasense-conversational-bridge` folder where `npm ci` has run. Use the version noted in 5.3, expected `b5152b9d-ca7f-4798-be39-405ba9d28c25`:

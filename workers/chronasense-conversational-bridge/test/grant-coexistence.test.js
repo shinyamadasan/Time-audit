@@ -78,7 +78,7 @@ const b64url = buffer => buffer.toString('base64').replace(/\+/g, '-').replace(/
  *  that the shipped MCP context check (requireReadContext) derives from the presented token. */
 function bridge(env = env0, kv = new MemoryKV()) {
   const fullEnv = { ...env, OAUTH_KV: kv };
-  let helpers;
+  let helpers, authorize = (request, e) => handleDefaultRequest(request, e, { jwks, currentDate: new Date(clockMs) });
   const provider = new OAuthProvider({ ...OAUTH_PROVIDER_CONFIG,
     apiHandler: { fetch: async (request, e, ctx) => {
       const wanted = request.headers.get('x-fixture-write-scope');
@@ -86,14 +86,14 @@ function bridge(env = env0, kv = new MemoryKV()) {
       catch (error) { return Response.json({ error: error.message }, { status: 403 }); }
     } },
     defaultHandler: { fetch: (request, e) => { helpers = e.OAUTH_PROVIDER;
-      return handleDefaultRequest(request, e, { jwks, currentDate: new Date(clockMs) }); } } });
+      return authorize(request, e); } } });
   const ctx = { waitUntil() {}, passThroughOnException() {} };
   const send = async request => (await rejectInvalidTokenResource(request)) ?? provider.fetch(request, fullEnv, ctx);
   const form = fields => new Request(`${ISSUER}/oauth/token`, { method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields) });
 
   /** One full ChatGPT connection: Access-gated consent, approval, PKCE code exchange. Returns a credential holder. */
-  async function connect(sub, { scope = [READ_SCOPE, PLAN_WRITE_SCOPE], exchange = true, approveAs = sub, decision = 'approve' } = {}) {
+  async function connect(sub, { scope = [READ_SCOPE, PLAN_WRITE_SCOPE], exchange = true, approveAs = sub, decision = 'approve', leaveOpen = false } = {}) {
     const verifier = b64url(randomBytes(32));
     const url = new URL(`${ISSUER}/authorize`);
     for (const [k, v] of Object.entries({ response_type: 'code', client_id: CLIENT_ID, redirect_uri: REDIRECT_URI,
@@ -107,6 +107,7 @@ function bridge(env = env0, kv = new MemoryKV()) {
     const cookie = page.headers.get('Set-Cookie').split(';')[0];
     const press = async who => send(new Request(url, { method: 'POST', headers: { 'Cf-Access-Jwt-Assertion': await accessJwt(who), Cookie: cookie,
       'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ handle, decision }) }));
+    if (leaveOpen) return { html, press };
     const approved = await press(approveAs);
     if (approveAs !== sub || decision !== 'approve') return { html, answer: approved, press };
     assert.equal(approved.status, 302);
@@ -135,7 +136,7 @@ function bridge(env = env0, kv = new MemoryKV()) {
   const mayWrite = async (holder, scope) => (await send(new Request(`${ISSUER}/mcp`, { method: 'POST', headers: { Authorization: `Bearer ${holder.at}`, 'x-fixture-write-scope': scope } }))).json();
   const revoke = holder => send(form({ token: holder.rt, token_type_hint: 'refresh_token', client_id: CLIENT_ID }));
   const grants = sub => kv.keys(`grant:${sub}:`).map(name => name.split(':').pop());
-  return { kv, connect, refresh, mcp, mayWrite, revoke, grants, helpers: () => helpers };
+  return { kv, connect, refresh, mcp, mayWrite, revoke, grants, helpers: () => helpers, authorizeWith(handler) { authorize = handler; } };
 }
 
 test('two independent holders for one subject both stay connected and refresh independently', async () => {
@@ -311,7 +312,7 @@ test('pruning runs only after the grant is created, and a pruning failure never 
   const headers = { 'Cf-Access-Jwt-Assertion': await accessJwt(A), 'Content-Type': 'application/x-www-form-urlencoded' };
   const post = oauth => handleDefaultRequest(new Request(`${ISSUER}/authorize`, { method: 'POST', headers,
     body: 'handle=opaque&decision=approve' }), { ...subjectEnv, OAUTH_PROVIDER: oauth }, { jwks, currentDate: new Date(clockMs) });
-  const approveConsent = async () => ({ request: { clientId: CLIENT_ID, redirectUri: REDIRECT_URI, scope: [READ_SCOPE], resource: RESOURCE, consentSubject: A },
+  const approveConsent = async () => ({ request: { clientId: CLIENT_ID, redirectUri: REDIRECT_URI, scope: [READ_SCOPE], shown: { subject: A, resource: RESOURCE } },
     headers: new Headers() });
   const old = { id: 'old', userId: A, clientId: CLIENT_ID, redirectUri: REDIRECT_URI, resource: RESOURCE, createdAt: 1, expiresAt: nowS() + 99 };
   const full = Array.from({ length: MAX_GRANTS_PER_CLIENT }, (_, i) => ({ ...old, id: 'g' + i, createdAt: 10 + i }));
@@ -348,8 +349,24 @@ test('TASK-152: only the account the permission page showed can approve it', asy
   const holder = await b.connect(A);
   assert.deepEqual(await b.mcp(holder), { status: 200, subject: A });
   assert.deepEqual(b.grants(B), []);
-  assert.ok(![...b.kv.map].some(([key, value]) => key.startsWith('grant:') && JSON.stringify(value).includes('consentSubject')),
+  assert.ok(![...b.kv.map].some(([key, value]) => key.startsWith('grant:') && JSON.stringify(value).includes('"shown"')),
     'the note about the page does not enter the grant');
+});
+
+test('TASK-152: a page left open during a rollback cannot be approved on the old Worker, which does not compare accounts', async () => {
+  for (const [shown, other] of [[A, B], [B, A], [A, A]]) {
+    const b = bridge(), { press } = await b.connect(shown, { decision: 'approve', leaveOpen: true });
+    // What every Worker before TASK-152 does at Approve: no comparison, only the check of the resource.
+    let reached = false;
+    b.authorizeWith(async (request, e) => {
+      const { request: approved } = await e.OAUTH_PROVIDER.approveConsent(request, String((await request.clone().formData()).get('handle')));
+      reached = true;
+      assert.deepEqual(approved.scope, [READ_SCOPE, PLAN_WRITE_SCOPE]);
+      return approved.resource === RESOURCE ? new Response('granted') : new Response('refused', { status: 400 });
+    });
+    const answer = await press(other);
+    assert.deepEqual([reached, answer.status], [true, 400]);
+  }
 });
 
 test('TASK-152: the permission page says the app stays connected for 14 days, also without offline_access', async () => {
