@@ -456,16 +456,6 @@ export function createLearningUi({
       + (editable ? `<button type="button" class="btn sm ghost" data-learning-unlink="${escape(item.id)}" data-learning-day="${escape(row.dayId)}">Unlink session</button>` : '')
       + '</div>';
   }
-  /** Does the item name a prepared session that is not on this device (yet)? */
-  const sessionMissing = item => isLearn(item) && !!item.learningSessionId && !readSession(item.learningSessionId);
-  /** The one place kept on this device (savePosition) belongs to another open task, and a start of `item` would take it: that task's name, or
-   *  '' when the task is not in the days near today and so cannot be named. */
-  function placeLost(item) {
-    const kept = isLearn(item) && !readSession(item.learningSessionId) ? position.get() : null;
-    if (!kept?.itemId || kept.itemId === item.id) return null;
-    const other = find(kept.itemId)?.item;
-    return other?.done ? null : other?.task || '';
-  }
   /** The Start button's name on a learning row, or null. */
   function startLabel(item) {
     if (!isLearn(item)) return null;
@@ -579,7 +569,7 @@ export function createLearningUi({
   }
 
   return {
-    finish, formHtml, takeActivity, sopAdded, chipHtml, badgeHtml, startLabel, sessionMissing, placeLost, startFocus, renderFocusPanel, clearSop,
+    finish, formHtml, takeActivity, sopAdded, chipHtml, badgeHtml, startLabel, startFocus, renderFocusPanel, clearSop,
     /** What a run of this task that began here at `startedAt` was: 'learning', 'ordinary', or null when that cannot be known. From what this
      *  device has stored, so also before the plan of the day is known. A task that was changed, moved or deleted since then may have been
      *  a learning one, and so may one that a session still names. */

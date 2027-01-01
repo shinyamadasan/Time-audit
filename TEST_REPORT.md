@@ -7823,9 +7823,3 @@ Worker `npm test`: 149 of 149. Three new cases with made-up data: the largest pl
 Codex review: 02b3584d APPROVED with three small corrections to words and one test fixture, made after it.
 Full, forward-fix and learning-only Worker compile (Wrangler dry run). `npm audit --omit=dev`: 0. Full `npm audit`: 5 (3 high, 2 moderate), all of the publishing tool `wrangler` and its parts, not updated (DECISIONS #97).
 Not checked: the deployed Worker, a real Claude connection.
-
-## Start link (TASK-151) · 2027-01-01 (Claude, the builder)
-tests/focus-link.spec.js, 40 cases: phone (360 px) and PC, app closed and open, sound blocked; nothing without a press on Start (Enter, Space, Escape, Not now, a press in the first half second); what changes while the question is open; Back, another link, sign-out, 15 minutes, reload; another dialog first; a long question at 200% text; second tab; unknown, done, deleted, tomorrow's and broken links; running timer, Away, break, other Focus, other device; sign-in first; slow, offline, full device; hidden tab; frame; learning with and without a prepared session; refused start.
-tests/focus-link-devices.spec.js, 4 cases on the database emulator: the same link in two tabs, Start pressed in both at once (one session, recorded once, with its task link); a timer on another device stays; a task finished on another device does not start.
-Related browser files (focus-my-day-controls, offline-opening-timer, stabilization-nav-focus, startup-truthful-signin, my-day-quick-focus and the two above) on 95f65758: 172 of 172 with five workers. Before that, 11 of them were red under the load of a unit run and a review at once.
-Not checked: a real phone, the installed Android app, a real second browser profile, the live database.

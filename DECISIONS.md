@@ -2916,30 +2916,3 @@ The largest call the contract allows is a plan change with 300 steps, each in an
 (3 high), `semver` (2 moderate with `wrangler`). `wrangler` carries its own copies of `undici`, `ws` and `semver`, so only a newer `wrangler` removes them. They do not go into the Worker.
 For publishing: no reason to wait, in the builder's view. The notices need a hostile server at the other end, or a use that the deploy does not make (an own certificate check passed as `tls`, a shared cache behind redirects, a WebSocket connection, a version range written by a stranger).
 The deploy talks to Cloudflare over HTTPS with the owner's login. What is left is a crash of the command, which the steps after each deploy would show. Do not run `wrangler dev` on untrusted input. Updating `wrangler` is a separate step with its own yes: it is the tool that publishes, so its steps would be checked again.
-
-## 98. A link opens one planned task in Focus after one press on Start (TASK-151, January 1, 2027)
-
-**Context.** The owner wants to go from the chat straight into the work: one press on a link, and Focus runs. Anyone can write such a link, and any page can open it.
-
-**Format.** `https://shinyamadasan.github.io/Time-audit/#start=<plan day id>/<item id>`, each part through `encodeURIComponent()`. The connector's plan tools return both: `target.id` and `itemId`.
-It stands behind `#`, so no server sees it, and it leaves the address at once. While it waits, only this tab keeps it (`sessionStorage`, for a reload), with the time of the press. Only ids, no title, name or token.
-
-**Decision: it asks for one press on Start, every time.** The first version started by itself and asked only where something would be lost or ended. The brief allowed that as long as a stranger's page could do no more than
-"a task from my own plan starts and I can stop it". Codex review 4 showed that it can do more: a start replaces a name that was typed in Focus and not started, on every other device and tab of the account, and no device can know in time what another one holds.
-My Day's own Focus buttons replace it in the same way, but there the owner presses. With one press on Start, every start is the owner's own again. The press also tells the browser that the person is there, so it may play sound.
-
-**What a stranger's page can do now.** Open the app with such a link, and, if it has the id of an open task in today's plan of the person who is signed in, show the question with that task's name on the owner's own screen. Nothing starts, ends or is saved without the press.
-- Such an id cannot be guessed in practice, but it is not a secret: when the owner shares the daily list, the partner's account receives the ids of today's tasks (`dailyTasks`, `planUpdate`).
-- It gets nothing back: the page that opened it cannot read the app, and the answer is the same line for an unknown, deleted or foreign task.
-- Not in a frame of another page, and not in a tab that nobody looks at. A press in the first half second does not count, so a second tap meant for another page is no answer; Enter and Space count only on a button the person went to.
-
-**The question** is a dialog in the page (the look of the long-timer question), not `window.confirm`, which some in-app browsers refuse without a word. It names what the start would end or replace on this screen: a timer, Away, a break, a name waiting in Focus, the place in another learning task that only this device keeps.
-After the press everything is looked at again; if the answer no longer fits, it asks anew. It goes away with Back, another link, another account, and after 15 minutes. A reload asks again. While another dialog of the app is open (its own questions, More, a form), the link waits for that one first.
-
-**It starts once per press.** So no list of used links is kept, and tabs need not talk to each other. When the task's Focus already runs, the link only shows it. A session that runs on another device is never touched.
-
-**It believes the server, not this device's memory.** It waits until plan and running session have arrived (`planStoresLoaded()`, the four accounting sources), at most 30 seconds while the person looks. A task that is still missing then gets 5 seconds more, and so does its prepared session. That it is still the same open task of the same day is asked once more right before the change is kept (`still`, through the `ready` of `stageAccountingChange`). Without a connection it starts nothing and says so; My Day still works offline.
-
-**Not changed:** how time is recorded, Focus lengths, saved data, rules, server. The start is the one of the Focus button (`enterFocusMode` / `LearningUI.startFocus` with `fromCard`).
-
-**Limits.** When another device's clock is behind, its Done can lose to this device's older change of the task (an existing merge rule); then the link still sees the task as open. The installed Android app does not open such links: the phone's browser does. Today's plan only.
