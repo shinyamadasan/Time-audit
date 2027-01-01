@@ -765,7 +765,13 @@ for (const day of ['the same day', 'Tomorrow']) test(`the clock of another devic
   await form.getByRole('button', { name: 'Save', exact: true }).evaluate(el => el.click()); await expect(form).toBeHidden();
   const words = { task: 'My words', description: 'From the phone', when: '13:00' };
   await expect.poll(() => page.evaluate(path => window.__fbTest.get(path)?.items?.find(item => item.id === 'the-task' && !item.deleted), cloud.replace(SUN, own))).toMatchObject(words);
-  expect((await calendarStore(page))[`cal1:${own}`].items.find(item => item.id === 'the-task')).toMatchObject(words);
+  const item = (await calendarStore(page))[`cal1:${own}`].items.find(item => item.id === 'the-task'); expect(item).toMatchObject(words);
+  if (day !== 'Tomorrow') return;
+  // A move wins by its own number. Its time stays the real one: the planning deadline reads it, and a Mark done after it must be later.
+  expect(item.updatedAt).toBeLessThanOrEqual(await page.evaluate(() => Date.now())); expect(item.relocationRevision.updatedAt).toBe(item.updatedAt);
+  await page.evaluate(day => { const target = window.PlanAuthority.targetById(day); window.PlanAuthority.updateItem({ sourceTarget: target, itemId: 'the-task', changes: { done: true, doneAt: Date.now() }, stamp: item => window.stampPlanItemMutation(item) }); }, `cal1:${MON}`);
+  await expect.poll(() => page.evaluate(path => window.__fbTest.get(path)?.items?.find(item => item.id === 'the-task')?.done, cloud.replace(SUN, MON))).toBe(true);
+  expect((await calendarStore(page))[`cal1:${MON}`].items.find(item => item.id === 'the-task').done).toBe(true);
 });
 
 test('the default 36h Daily View shows several factual Monday items through 3 AM, with no projection writes or duplicate persistence', async ({ page }) => {

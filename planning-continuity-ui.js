@@ -476,7 +476,7 @@ function submitTaskForm(form) {
   try {
     if (state.itemForm?.itemId) {
       activity = globalThis.LearningUI?.takeActivity(data, { itemId: state.itemForm.itemId, item: editing.item, target: resolved.target }) || null;
-      layer.updateItem({ sourceTarget: editing.sourceTarget, itemId: state.itemForm.itemId, destination: resolved.target, changes: { ...changes, ...activity?.fields }, stamp: stampStaleMutation });
+      layer.updateItem({ sourceTarget: editing.sourceTarget, itemId: state.itemForm.itemId, destination: resolved.target, changes: { ...changes, ...activity?.fields }, stamp: resolved.target.id === editing.sourceTarget.id ? stampStaleMutation : stamp }); // a move wins by its own number, and its time stays the real one
     } else {
       const item = { ...context.createItem(title, time, kind), ...(durationMinutes ? { durationMinutes } : {}), ...(description ? { description } : {}) };
       activity = globalThis.LearningUI?.takeActivity(data, { itemId: item.id, target: resolved.target }) || null;
