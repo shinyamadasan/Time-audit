@@ -444,8 +444,9 @@ env:
   # TASK-151 after review 4 (89f4bc75): focus-link.js, same token (never released). Was web e7e0cc84..., bundle d9d0b39a.... Rules unchanged.
   # TASK-151 after review 5 (ada9e917): focus-link.js, same token (never released). Was web b5717891..., bundle 1de2291e.... Rules unchanged.
   # TASK-154, TASK-155 (92846a7e): index.html, focus-mode.js, token 20270102-quiet-status. Was web e4c9efea..., bundle 0610ad37.... Rules unchanged.
-  RELEASE_WEB_TREE: d8efb6c6c786264248135d52ea65bedf0c61653c43df3a3153d667bc0239f3fd
-  RELEASE_BUNDLE_TREE: 7f37642262a996fed27657b0d570f6d3b8978487cf8be90d85be8695807e7ec4
+  # TASK-154, TASK-155 review 1 (73641fda): index.html, focus-mode.js, daily-routines-ui.js and mirrors. Was web d8efb6c6..., bundle 7f376422.... Rules unchanged.
+  RELEASE_WEB_TREE: 057edb88fc8dadc55c448e5c62514a13bfc70d251652bd57e14cad60ff29de3c
+  RELEASE_BUNDLE_TREE: 5fe25a80122c19c3fc687256cdd62d99d8d0220dfe8fee10e592622c92c4af61
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
