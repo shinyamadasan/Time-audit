@@ -359,7 +359,7 @@ test('My Day, real Tab presses with smooth scrolling: the Capture field stops cl
   await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
   await button(page, 'Hide · keep running').click();
   await expect(screen(page)).not.toHaveClass(/open/);
-  await drain(page);
+  await drain(page); await standing(page);
   const field = page.locator('#command-capture-text');
   for (let i = 0; i < 40 && !(await field.evaluate(el => el === document.activeElement)); i++) await page.keyboard.press('Tab');
   const under = () => at(page).then(place => place.under);

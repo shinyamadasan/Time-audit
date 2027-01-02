@@ -336,3 +336,23 @@ for (const [name, size] of [['PC', PC], ['phone', PHONE]]) test(`${name}: a rout
   await expect(page.locator('#toast')).toHaveText('The routine changed. Please use the refreshed Up Next action.'); expect(await ticked()).toBe(false);
   await page.evaluate(() => { HouseholdMyDay.refresh(); renderToday(); }); await button(hero(page), 'Done').click(); await expect.poll(ticked).toBe(true); // the fresh button works
 });
+
+// Review round 7.
+for (const [name, size] of [['PC', PC], ['phone', PHONE]]) {
+  test(`${name}: the routine button in the tracking tools works at once: Done ticks it, and Start starts it`, async ({ page }) => {
+    await openApp(page, size); await addRoutine(page, 'Stretch', 'manual');
+    const strip = page.locator('#today-action-primary'), id = await page.evaluate(() => todayGuidedAction().instanceId);
+    expect(await strip.getAttribute('data-routine')).toBe(id); await expect(strip).toHaveText('Done'); await strip.evaluate(el => el.click());
+    await expect.poll(() => page.evaluate(() => todayGuidedAction().instanceId)).not.toBe(id); await expect(page.locator('#toast')).not.toHaveText(/The routine changed/);
+    await addRoutine(page, 'Reading', 'focus'); await expect(strip).toHaveText(/Start/); await strip.evaluate(el => el.click());
+    await expect.poll(() => page.evaluate(() => focusModeOn || shownTimer().running)).toBe(true); await expect(page.locator('#toast')).not.toHaveText(/The routine changed/);
+  });
+  test(`${name}: with a workout before Sleep, both Focus buttons open Focus, and start neither`, async ({ page }) => {
+    await openApp(page, size); await addRoutine(page, 'Gym', 'workout', '18:00'); await addRoutine(page, 'Bedtime', 'manual');
+    for (const press of [() => page.locator('#household-planning').getByRole('button', { name: 'Focus', exact: true }).evaluate(el => el.click()), () => page.locator('button[onclick="focusTodayAction()"]').first().evaluate(el => el.click())]) {
+      await press(); await expect(page.locator('#focus-overlay')).toHaveClass(/open/); await expect(page.locator('#routine-day-dialog')).toBeHidden();
+      expect(await page.evaluate(() => [pomodoroPhase, document.getElementById('focus-task-input').value, shownTimer().running])).toEqual(['idle', '', false]); await page.evaluate(() => confirmExitFocus());
+      await expect(page.locator('#focus-overlay')).not.toHaveClass(/open/);
+    }
+  });
+}

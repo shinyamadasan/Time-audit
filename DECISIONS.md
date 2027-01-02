@@ -2985,6 +2985,7 @@ After the press everything is looked at again; if the answer no longer fits, it 
 - Review round 4. Once refused, a change counts as refused until it is settled, whatever a later try answers. Sleep comes after every routine that is left today, also one for later (`routineBeforeSleep`).
 - Review round 5. The 2 seconds start at the answer itself, also when the reading of the account after it is slow. A workout routine that is left comes before Sleep too, after the other routines: its import ticks it, so its button opens the routines ("Skip today" is there).
 - Review round 6. A button for a routine stands for the routine it shows. "Open routines" only ever opens the routines, and "Done" ticks only the routine on the button: a page left open over midnight says that the routine changed, and ticks nothing.
+- Review round 7. Focus always opens Focus. When a workout is first, it opens without a task, and starts neither the workout nor the Sleep after it.
 
 **Not quiet, at once as before:** everything `accountingOnlyUnsent` does not know as a plain wait: a conflict, a hold, no room, old entries, a record that cannot be read, a capture that only the page holds, a refused transport, and another account's or device's command.
 

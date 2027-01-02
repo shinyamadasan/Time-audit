@@ -10370,7 +10370,7 @@ function focusTodayAction() {
   if (document.getElementById('up-next').classList.contains('choose-work')) { enterFocusMode({ task: document.getElementById('hero-task-input').value.trim(), autoStart: true }); return; }
   const state = todayGuidedAction();
   if (state.action === 'startTodayRoutineAction()' && state.focusLinked) { globalThis.startTodayRoutineAction(state.instanceId); return; }
-  if (state.open) { openRoutineDayDialog(); return; }
+  if (state.open) { enterFocusMode(); return; } // a workout is first: Focus opens as asked, and starts neither the workout nor the Sleep after it
   if (state.task && state.planItemId && globalThis.LearningUI?.startFocus(state.planItemId)) return; // a learning item: same Focus, as long as its session
   if (state.task) { enterFocusMode({ task: state.task, planItemId: state.planItemId || null, autoStart: true }); return; }
   enterFocusMode();
@@ -10408,7 +10408,7 @@ function renderTodayActionStrip() {
     <button type="button" class="today-action-btn" id="today-action-primary" onclick="stopAndLog()">Stop</button>`;
   } else el.innerHTML = `<div class="today-action-main"><div class="today-action-kicker">${active ? 'Now' : 'Up next'}</div>
     ${nativeControls || free ? '' : `<div class="today-action-title" id="today-action-title">${esc(state.title.replace(/^Next: /, ''))}</div><div class="today-action-sub" id="today-action-sub">${esc(state.sub)}</div>`}</div>
-    ${nativeControls || free ? '' : `${remote && state.remoteStop ? '<span style="display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap"><button type="button" class="today-action-btn" id="today-action-stop" onclick="stopAndLog()">Stop</button>' : ''}<button type="button" class="today-action-btn" id="today-action-primary" data-routine="${esc(state.instanceId)}" onclick="${state.action === 'startTodayRoutineAction()' ? 'startTodayRoutineAction(this.dataset.routine)' : state.action}">${esc(active || state.open ? state.button : state.button === 'Done' ? 'Done' : 'Start')}</button>${remote && state.remoteStop ? '</span>' : ''}`}`;
+    ${nativeControls || free ? '' : `${remote && state.remoteStop ? '<span style="display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap"><button type="button" class="today-action-btn" id="today-action-stop" onclick="stopAndLog()">Stop</button>' : ''}<button type="button" class="today-action-btn" id="today-action-primary" data-routine="${esc(state.instanceId).replace(/"/g, '&quot;')}" onclick="${state.action === 'startTodayRoutineAction()' ? 'startTodayRoutineAction(this.dataset.routine)' : state.action}">${esc(active || state.open ? state.button : state.button === 'Done' ? 'Done' : 'Start')}</button>${remote && state.remoteStop ? '</span>' : ''}`}`;
   document.getElementById('execution-options').hidden = active;
   document.getElementById('choose-work').hidden = free;
   const alternatives = shell.querySelector('.execution-alternatives');
