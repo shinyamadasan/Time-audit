@@ -246,15 +246,12 @@ body:has(#view-today.active):has(#status-dock .pc-completion-toast) .toast { top
 #view-today #household-yesterday .pc-checking-row .pc-complete-date { color:var(--deep); }
 #view-today #household-yesterday :is(.pc-complete-date,.pc-completion-warning,.pc-completion-retry) { font-size:.8125rem; font-weight:400; line-height:1.4; }
 #view-today #household-yesterday :is(.pc-row,.pc-stale-feedback) .btn { flex:none; font-size:.875rem; padding-inline:8px; margin-left:auto; }
-.pc-row-end { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:0 4px; margin-left:auto; }
+.pc-row-end { display:flex; align-items:center; margin-left:auto; }
 #view-today #household-yesterday .pc-completed-mark { width:44px; height:44px; min-height:0; line-height:1; box-sizing:border-box; border:1px solid var(--learning); border-radius:50%; color:var(--learning); font-size:1.125rem; }
 #view-today #household-yesterday .pc-completed-undo { font-size:.875rem; }
 /* The menu and the Undo that takes its place are equally wide, so the name wraps the same before and after a tick. */
 #view-today #household-yesterday .pc-row > :is(.pc-complete-more,.pc-completed-undo) { flex:none; box-sizing:border-box; width:max(44px,2.75rem); padding-inline:0; margin-left:auto; }
-/* ▶ and the menu: in a row with only these two, the Undo that takes their place is as wide as both. */
-#view-today #household-yesterday .pc-row-end .pc-complete-more { flex:none; width:max(44px,2.75rem); }
-#view-today #household-yesterday .pc-row-plain > .pc-completed-undo { width:calc(max(44px,2.75rem) + 48px); }
-#view-today #household-yesterday :is(.pc-row-plain,.pc-row:not(:has(.pc-row-end))) .pc-complete-copy { flex-basis:5rem; }
+#view-today #household-yesterday .pc-row:not(:has(.pc-row-end)) .pc-complete-copy { flex-basis:5rem; }
 #view-today #household-yesterday .pc-notice { font-size:.8125rem; }
 #view-today #household-yesterday .pc-icon { min-height:44px; min-width:44px; font-size:.8125rem; }
 #view-today #household-yesterday .btn.pc-yesterday-older { font-size:.875rem; padding-inline:0; white-space:normal; text-align:left; }

@@ -6,7 +6,7 @@
 // learning-ui.js, which removes the SOP activity from an item that was given one in the task form, TASK-095.)
 // No timer, Focus or accounting involvement. Reads and writes the room-scoped repository only; learning-sync.js shares it
 // with the account's other devices and calls refreshFromSync() when one of them changed something.
-import { createSop, upsertSop, deleteSop, linkSop, unlinkSop, setStepChecked, sopRunView, validPlanItemId } from './sop-model.js';
+import { createSop, upsertSop, deleteSop, linkSop, unlinkSop, setStepChecked, sopRunView } from './sop-model.js';
 import { createSopRepository } from './sop-repository.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -17,22 +17,9 @@ export function runSummary(view) {
   return `SOP ${view.done}/${view.total} · ${view.complete ? 'All steps done' : `Next: ${view.nextStep.text}`}`;
 }
 
-/** TASK-156: a task that was moved to another day has an id with the day, a time zone and its old id in it (`carry:<day>:<id>`, `ocarry1|<day>|<id>`).
- *  The SOP store takes only letters, digits, `_`, `|` and `-`, 80 at most, and an older version of the app refuses the whole store when it finds
- *  another id. So the link is kept with bars, and a long id as its last 60 characters after a short sum of the whole. Every call to sop-model.js with
- *  a task's id goes through this; an id the store knows stays as it is. */
-export function sopItemKey(id) {
-  if (typeof id !== 'string' || validPlanItemId(id)) return id;
-  const key = id.replace(/[^A-Za-z0-9_|-]/g, '|');
-  if (key.length <= 80) return key;
-  let sum = 0x811c9dc5;
-  for (const char of id) sum = Math.imul(sum ^ char.codePointAt(0), 0x01000193) >>> 0;
-  return `long1|${sum.toString(36)}|${key.slice(-60)}`;
-}
-
 /** Pure: My Day plan tasks that can be offered for linking (not done, not already linked). */
 export function linkableTasks(tasks, state) {
-  return tasks.filter(task => !task.done && !state.links[sopItemKey(task.itemId)]);
+  return tasks.filter(task => !task.done && !state.links[task.itemId]);
 }
 
 const randomId = () => {
@@ -57,7 +44,7 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
 
   function badgeHtml(itemId) {
     const state = read();
-    const summary = state && runSummary(sopRunView(state, sopItemKey(itemId)));
+    const summary = state && runSummary(sopRunView(state, itemId));
     if (!summary) return '';
     return `<div class="sop-badge">${escape(summary)} <button type="button" class="btn sm ghost" data-sop-open="${escape(itemId)}">Open SOP</button></div>`;
   }
@@ -83,7 +70,7 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
     const state = read();
     if (!state) { el.innerHTML = `<details class="sop-panel" open><summary>Procedures (SOPs)</summary><p class="routine-error" role="alert">${escape(error)}</p></details>`; return; }
     let html = '';
-    const open = openItemId && sopRunView(state, sopItemKey(openItemId));
+    const open = openItemId && sopRunView(state, openItemId);
     if (open) {
       const task = tasks.find(t => t.itemId === openItemId);
       html += `<div class="sop-run" data-sop-run="${escape(openItemId)}"><strong>${escape(task?.title || 'Task')}</strong> · ${escape(open.title)} · ${open.done}/${open.total}`
@@ -120,7 +107,7 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
     if (summary && summary.parentElement?.classList.contains('sop-panel')) { panelOpen = !summary.parentElement.open; if (!panelOpen) openItemId = null; return; }
     if (target.closest('[data-sop-close]')) { openItemId = null; render(); return; }
     const unlink = target.closest('[data-sop-unlink]');
-    if (unlink && editable) { const id = unlink.dataset.sopUnlink; openItemId = null; change(s => unlinkSop(s, sopItemKey(id))); if (!error) globalThis.LearningUI?.clearSop(id, tasks.find(t => t.itemId === id)?.dayId); return; }
+    if (unlink && editable) { const id = unlink.dataset.sopUnlink; openItemId = null; change(s => unlinkSop(s, id)); if (!error) globalThis.LearningUI?.clearSop(id, tasks.find(t => t.itemId === id)?.dayId); return; }
     const del = target.closest('[data-sop-delete]');
     if (del && globalThis.confirm?.('Delete this SOP? Tasks linked to it are unlinked; the tasks themselves are kept.') !== false) {
       const id = del.dataset.sopDelete; change(s => deleteSop(s, id));
@@ -130,7 +117,7 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
     const box = event.target;
     if (!(box instanceof Element) || !box.matches('[data-sop-step]') || !openItemId || !root()?.contains(box)) return;
     const itemId = openItemId;
-    change(s => setStepChecked(s, sopItemKey(itemId), box.dataset.sopStep, box.checked));
+    change(s => setStepChecked(s, itemId, box.dataset.sopStep, box.checked));
   }
   function onSubmit(event) {
     const form = event.target;
@@ -147,7 +134,7 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
       const itemId = String(data.get('itemId') || ''), sopId = String(data.get('sopId') || '');
       if (!tasks.some(t => t.itemId === itemId)) { error = 'That task is no longer on this My Day.'; render(); return; }
       openItemId = itemId;
-      change(s => linkSop(s, sopItemKey(itemId), sopId));
+      change(s => linkSop(s, itemId, sopId));
     }
   }
 
@@ -159,7 +146,7 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
       if (!tasksLoaded) return null;
       const state = read();
       if (!state) return null;
-      const runs = tasks.map(t => sopRunView(state, sopItemKey(t.itemId))).filter(Boolean);
+      const runs = tasks.map(t => sopRunView(state, t.itemId)).filter(Boolean);
       return { tasks: { total: tasks.length, done: tasks.filter(t => t.done).length }, sop: { linked: runs.length, complete: runs.filter(r => r.complete).length } };
     },
     /** Called by index.html each time My Day's plan rows are rendered. */
@@ -180,11 +167,9 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
     open(itemId) { openItemId = itemId; render(); },
     // TASK-095 — the task form's activity chooser (learning-ui.js).
     list() { return (read()?.sops || []).map(({ id, title }) => ({ id, title })); },
-    linkedTitle(itemId) { const state = read(); return (state && sopRunView(state, sopItemKey(itemId))?.title) || null; },
-    /** The id of the SOP this item is linked to, or null. */
-    linkedSop(itemId) { const state = read(); return (state && sopRunView(state, sopItemKey(itemId))?.sopId) || null; },
+    linkedTitle(itemId) { const state = read(); return (state && sopRunView(state, itemId)?.title) || null; },
     /** Links an item the form just saved. False when nothing was saved. */
-    link(itemId, sopId) { change(s => linkSop(s, sopItemKey(itemId), sopId)); return !error; },
+    link(itemId, sopId) { change(s => linkSop(s, itemId, sopId)); return !error; },
     /** TASK-084 — another device changed the SOPs: show it, keeping a half-typed new SOP. */
     refreshFromSync() {
       refreshMyDay(); render();

@@ -676,11 +676,3 @@ for (const [width, scale] of [[320, 1], [360, 1], [390, 1], [768, 1], [1280, 1],
   expect(found).toEqual([]);
   if (scale === 1) expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
-
-test('a message that names a task goes with the account at once, with and without an Undo, also for a screen reader (TASK-156)', async ({ page }) => {
-  await openApp(page); const toast = page.locator('#toast');
-  for (const [say, to] of [["showToast('Started today’s “Call Mama”.')", 'account-b'], ["showToast('Moved to today and started: Call Mama', () => {})", 'account-a'], ["showActionToast('Call Mama is running', [{ label: 'Stop' }])", 'account-b']]) {
-    await page.evaluate(say => { eval(say); }, say); await expect(toast).toContainText('Call Mama'); await page.evaluate(to => __fbTest.signInAs(to), to);
-    await page.waitForFunction(to => globalThis.getChronaSenseRoomCode?.() === `uid_${to}`, to); expect(await toast.textContent()).not.toContain('Call Mama'); await expect(toast.getByRole('button')).toHaveCount(0); await expect(toast).not.toHaveClass(/show/);
-  }
-});

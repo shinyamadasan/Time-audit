@@ -440,8 +440,7 @@ for (const [a, b] of directions) test(`C1-4 tasks ${a}->${b}: create, update (ti
     seen = await within(Math.max(0, MIRROR_MS - (Date.now() - pressedAt)), () => planView(to), v => !!v?.some(candidate => candidate.id === item.id && candidate.done));
     note('task done mirrored', { ms: Date.now() - pressedAt, seen });
     expect((seen || []).filter(candidate => candidate.id === item.id).map(candidate => candidate.done), `${to.name} shows the task Done within 3 s`).toEqual([true]);
-    await expect.poll(async () => { await to.page.evaluate(() => { const done = document.getElementById('household-rest'); if (done) done.open = true; }); return pageText(to); }, // completed tasks are folded (TASK-156)
-      { timeout: MIRROR_MS, message: `${to.name} renders the renamed task` }).toContain(renamed);
+    await expect.poll(() => pageText(to), { timeout: MIRROR_MS, message: `${to.name} renders the renamed task` }).toContain(renamed);
 
     await reloadBoth(from, to);
     for (const device of [from, to]) {

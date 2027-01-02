@@ -263,6 +263,7 @@ test('QA regression: Start works for every own task, including ones the timeline
     refreshAuthoritativePlanSurfaces();
   });
   await expect.poll(() => page.evaluate(() => PlanAuthority.items(PlanAuthority.current()).length)).toBe(17);
+  await page.locator('#household-rest > summary').click();
   const rendered = await page.evaluate(() => [...document.querySelectorAll('#timeline-section [data-plan-item-id]')]
     .some(row => PlanAuthority.items(PlanAuthority.current()).find(i => i.id === row.dataset.planItemId)?.task === 'Bulk 12'));
   const row = page.locator('#household-mine li', {hasText: 'Bulk 12'});
@@ -289,6 +290,7 @@ test('QA regression: a Meal Prep sign-in resumes after reload, and keyboard focu
   await expect(foodCard(page)).toContainText('Lentil curry', {timeout: 15000});
   await expect(foodCard(page).getByRole('form', {name: 'Connect Meal Prep'})).toHaveCount(0);
 
+  await page.locator('#household-rest > summary').click();
   const markDone = page.getByRole('button', {name: 'Mark done: Water the plants'});
   await markDone.focus();
   await page.keyboard.press('Enter');

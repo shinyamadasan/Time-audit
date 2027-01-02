@@ -146,7 +146,7 @@ test('repository: an invalid change is refused and nothing is written', () => {
 });
 
 // ── My Day execution-task helpers (sop-ui.js, pure parts) ────────────────────
-import { runSummary, linkableTasks, sopItemKey } from './sop-ui.js';
+import { runSummary, linkableTasks } from './sop-ui.js';
 
 test('My Day run line: progress + next step, "All steps done" when complete, nothing when unlinked', () => {
   const { sop, state } = withSop();
@@ -162,18 +162,4 @@ test('only open, unlinked My Day tasks are offered for linking', () => {
   const s = linkSop(state, 'pLinked', sop.id, T);
   const tasks = [{ itemId: 'pLinked', done: false }, { itemId: 'pDone', done: true }, { itemId: 'pOpen', done: false }];
   assert.deepEqual(linkableTasks(tasks, s).map(t => t.itemId), ['pOpen']);
-});
-
-test('a moved task (an id with colons) has a key that every version of the store accepts (TASK-156)', () => {
-  const { sop, state } = withSop(), id = 'carry:2026-12-09:pTask1', key = sopItemKey(id);
-  assert.equal(validPlanItemId(id), false);
-  assert.ok(validPlanItemId(key));
-  const s = setStepChecked(linkSop(state, key, sop.id, T), key, sop.steps[0].id, true, T + 1);
-  assert.equal(sopRunView(s, key).done, 1);
-  assert.deepEqual(linkableTasks([{ itemId: id, done: false }], s), []);
-  const personal = 'ocarry1|odv1:r-1800:Asia/Manila:2026-12-09|pTask1', long = `ocarry1|odv1:r-1800:America/Argentina/ComodRivadavia:2026-12-09|${'x'.repeat(40)}`;
-  for (const moved of [personal, long]) assert.ok(validPlanItemId(sopItemKey(moved)), moved);
-  assert.notEqual(sopItemKey(long), sopItemKey(long.replace('12-09', '12-10')));
-  assert.equal(sopItemKey(sopItemKey(long)), sopItemKey(long));
-  assert.deepEqual(['pTask1', 'bdp1|cap_123-abc'].map(sopItemKey), ['pTask1', 'bdp1|cap_123-abc']);
 });

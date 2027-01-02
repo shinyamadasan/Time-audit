@@ -102,6 +102,7 @@ for (const [device, size] of [['PC', PC], ['phone', PHONE]]) {
     const first = await addItem(page, 'Write the report'), second = await addItem(page, 'Call the bank'), other = await addItem(page, 'Water the plants', 'task');
     const tools = page.locator('#household-secondary');
     for (const [id, text, place] of [[first, 'Write the report', hero(page)], [second, 'Call the bank', row(page, second)], [other, 'Water the plants', row(page, other)]]) {
+      if (id === other) await mine(page).locator('#household-rest > summary').click();
       await openTask(page, text);
       await expect(place.locator('#pc-task-form')).toBeVisible(); await expect(form(page)).toHaveCount(1);
       await expect(title(page)).toHaveValue(text); await expect(title(page)).toBeFocused(); await expect(title(page)).toBeInViewport();
@@ -124,7 +125,7 @@ for (const [device, size] of [['PC', PC], ['phone', PHONE]]) {
     await addItem(page, 'Write the report'); const second = await addItem(page, 'Call the bank');
     await button(row(page, second), 'Mark done: Call the bank').click();
     await expect.poll(async () => (await itemOf(page, second)).done).toBe(true);
-    await mine(page).locator('#household-rest > summary').click(); await button(mine(page), 'Reopen: Call the bank').click(); await expect.poll(async () => !!(await itemOf(page, second)).done).toBe(false);
+    await button(mine(page), 'Reopen: Call the bank').click(); await expect.poll(async () => !!(await itemOf(page, second)).done).toBe(false);
     await start(page, 'Call the bank');
     await expect(form(page)).toHaveCount(0);
     expect(await timer(page)).toMatchObject({ running: true, currentTaskPlanItemId: second });
@@ -276,8 +277,6 @@ test('a commitment changed on another device while it is edited keeps what was n
 
 test('nothing else replaces a form with typed text: Move & edit, Add commitment, a folded list; and leaving the page asks first', async ({ page }) => {
   await openApp(page); await addItem(page, 'Write the report'); const other = await addItem(page, 'Water the plants', 'task');
-  // TASK-156: only completed tasks are folded.
-  await page.evaluate(id => { const day = PlanAuthority.current(); PlanAuthority.saveItems(day, PlanAuthority.rawItems(day).map(item => item.id === id ? { ...item, done: true, updatedAt: item.updatedAt + 1 } : item)); refreshAuthoritativePlanSurfaces(); HouseholdMyDay.refresh(); }, other);
   const old = await page.evaluate(() => { const day = PlanAuthority.previous(PlanAuthority.current()), item = createPlanItem('Yesterday task', '', 'task'); PlanAuthority.saveItems(day, [...PlanAuthority.rawItems(day), item]); refreshAuthoritativePlanSurfaces(); HouseholdMyDay.refresh(); return { day: day.id, id: item.id }; });
   await mine(page).locator('#household-rest > summary').click(); await openTask(page, 'Water the plants'); await title(page).fill('Water all the plants');
   const stays = async () => { await expect(row(page, other).locator('#pc-task-form')).toBeVisible(); await expect(title(page)).toHaveValue('Water all the plants'); await expect(title(page)).toBeFocused(); await expect(page.locator('#toast')).toContainText('Save or cancel this one first.'); };

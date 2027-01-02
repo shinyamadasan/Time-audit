@@ -29,25 +29,20 @@
     PlanAuthority.assertDirectSchedulingTarget(source.target);
     return source;
   }
-  /** Why no task can be started now, in words; else null. */
-  function startRefusal() {
-    return launchPending ? 'A session is starting. Please wait.'
-      : getActiveTimerOwnerSnapshot() ? 'Another device is active. Use the existing takeover controls first.'
-      : focusModeOn || shownTimer().running || shownTimer().pause || shownTimer().away ? 'A session is already active. Use its current controls before starting another task.' : null;
-  }
-  /** Answers whether the session was started. */
   async function execute(row, focus) {
     try {
       const {item} = editableSource(row);
-      if (item.done && !launchPending) throw new Error('This task is already complete.');
-      const refusal = startRefusal(); if (refusal) throw new Error(refusal);
+      if (launchPending) throw new Error('A session is starting. Please wait.');
+      if (item.done) throw new Error('This task is already complete.');
+      if (getActiveTimerOwnerSnapshot()) throw new Error('Another device is active. Use the existing takeover controls first.');
+      if (focusModeOn || shownTimer().running || shownTimer().pause || shownTimer().away) throw new Error('A session is already active. Use its current controls before starting another task.');
       launchPending = true;
       try {
         // TASK-095: a learning item starts the same Focus, as long as its session. Null for every other item.
-        if (focus) return await (globalThis.LearningUI?.startFocus(item) || enterFocusMode({task:item.task,planItemId:item.id,autoStart:true})) !== false;
-        return await _startTimer(item.task,item.id) !== false;
+        if (focus) { if (!globalThis.LearningUI?.startFocus(item)) enterFocusMode({task:item.task,planItemId:item.id,autoStart:true}); }
+        else await _startTimer(item.task,item.id);
       } finally { launchPending = false; }
-    } catch (err) { showToast(err.message); return false; }
+    } catch (err) { showToast(err.message); }
   }
   function deletePlanned(row) {
     try {
@@ -327,7 +322,7 @@
       // need not be rendered on the timeline (which shows only part of a long day).
       return execute({dataset: {planDayId: dayId, planItemId: itemId, commandOwner: account}}, focus);
     }
-    globalThis.DailyCommandCenter = {refresh, refreshWork, startTask, startRefusal, unfinishedFromYesterday, addUnfinishedToToday};
+    globalThis.DailyCommandCenter = {refresh, refreshWork, startTask, unfinishedFromYesterday, addUnfinishedToToday};
     refresh();
   }
   initialize();

@@ -2990,22 +2990,3 @@ After the press everything is looked at again; if the answer no longer fits, it 
 **Not quiet, at once as before:** everything `accountingOnlyUnsent` does not know as a plain wait: a conflict, a hold, no room, old entries, a record that cannot be read, a capture that only the page holds, a refused transport, and another account's or device's command.
 
 **Unchanged:** what is saved, sent, counted, exported and undone. Unsent time is still in no total.
-
-## 101. Every undone task stands open and can be started; yesterday's are moved first (TASK-156, January 2, 2027)
-
-**Problem.** My Day showed "Do first" and up to three priorities; other tasks were folded away, and yesterday's undone tasks had no way to start them in one press. The owner: "what if i want to start a different task first?"
-
-**Decision** (the owner's "yes to both"; replaces the limit of three priorities of TASK-061, December 2, 2026).
-- All undone tasks of today are in the open list with their ▶. Only completed ones are folded.
-- ▶ on a row of "Not ticked on <weekday>" is the menu's own move to today, followed by the same start as on today's rows. What cannot start is asked first, so a refused start moves nothing.
-- Today has a task of the same name: that one starts and nothing is moved. Same means the whole name, capitals and spaces aside. "Dinner" and "Dinner with Ana" are two tasks. If today's is done already, nothing happens and a message says so.
-- Undo (10 seconds) takes back the move only. The timer keeps running, and its time is kept under the task's name; the message says to press Stop. Undo is refused when the task changed in the meantime.
-- Undo compares the whole task, not only its time of change. While a lesson of that task runs it waits for Stop, because the lesson finds its page by the task.
-- A moved SOP task is linked to its checklist again, for its new id. Ticks made yesterday stay with yesterday's. The menu's own move does not do this yet: an older gap, not part.
-- Review round 2. The key of that link is the id with `|` for every character the SOP store refuses, and shortened when it is longer than 80 (`sopItemKey` in sop-ui.js): the id of a moved task has colons, and in a Personal Day a time zone, and an app of an older version would refuse the whole store if it found one. A link made in the SOP panel goes along too. If it cannot be linked, the message says so.
-- Review round 3. Some tasks cannot be moved a second time: one that was moved before into a calendar or Personal Day plan, and some from Brain Dump (`plan-authority.js` takes no such id). That is older than this task, and a change there would change what is saved and sent to other devices. So ▶ says it in plain words and what to do: add it as a new task for today.
-- Undo compares with the task as it was moved, read before the start: an edit made while the start is on its way is never taken out.
-- The keyboard goes with the task, by its id, between "Do first", the list and the completed ones. When the task is nowhere, the focus goes to a name, never to ✓ or ▶ of another task. A message on the screen goes with the account.
-- A task ticked with the keyboard opens the fold of completed tasks and keeps the focus; a mouse or a finger leaves it closed.
-
-**Not part:** the older backlog ("... older"), which keeps its menu.

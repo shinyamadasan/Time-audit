@@ -6772,25 +6772,6 @@ stop and ask: saved tasks, sessions, SOP links or tracked time could be lost or 
 review: Codex, independent, nine rounds; round 9 APPROVED d7767d0a (app code 7b3a06d1).
 released 2027-01-01 (d7767d0a) on the owner's own yes ("yes, to all", Orchestrator chat); hosted run 53117037085 green, 16 of 16, attempt 2, before it; 125 of 125 live files match.
 
-### TASK-156 - Start any task from My Day
-status: review
-owner: claude (at the owner's request); independent review by Codex
-source: owner-direct (the owner's own messages read in the Orchestrator chat, thread 8544d97b-3751-4e3d-a478-b73763621991)
-priority: P1
-depends-on: TASK-154, TASK-155
-context: 2027-01-02, message 7c31376e-5ea6-402e-bc3e-0fbfe5138311: "also the task here is not clickable, say what if i want to start a different task first?"; then "yes to both" (31636f00-d027-4551-92f0-6ae60fd0bfaf) to: all of today's undone tasks open with ▶, and ▶ on yesterday's list that moves the task to today and starts it.
-files: household-my-day.js, planning-continuity-ui.js, planning-continuity.css, daily-command-center.js, index.html (showToast), www mirrors, tests
-
-goal: any undone task of today, or of the list "Not ticked on <weekday>", can be started with one press.
-acceptance:
-  - [x] all undone tasks of today stand open with ▶; only completed ones are folded ("Completed (n)")
-  - [x] ▶ on yesterday's task moves it to today and starts it, once, also on a double press; the move has an Undo; no tracked time is lost
-  - [x] today has a task of that name already: that one starts, no second one, yesterday's row stays; a done one starts nothing and says so
-  - [x] a move that fails starts nothing and says so; while something else runs the answer is the one of ▶ on today's rows, and nothing is moved
-  - [x] pressing a name starts nothing; the tick and the "..." menu are as before; the older backlog is not part
-constraints: existing move and start paths only. No change to sync, recovery, timer state, data format, rules or functions.
-stop and ask: it needs one of those, or one of the promises cannot be kept.
-
 ### TASK-154 - No reminder boxes while all is well
 status: review
 owner: claude (at the owner's request); independent review by Codex
