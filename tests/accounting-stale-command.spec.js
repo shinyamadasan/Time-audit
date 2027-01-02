@@ -426,7 +426,7 @@ test('a held Stop resolved with "Archive" settles as superseded through the fenc
   await expect(page.locator('#time-ack-status')).toBeHidden();
 });
 
-test('an own press in flight reads "Saving…" with no recovery actions, then clears when it lands', async ({ page }) => {
+test('an own press in flight shows no notice and no recovery actions for 10 seconds, then "Check now", and clears when it lands', async ({ page }) => {
   const uid = 'm2_saving', world = await emulator.fresh(rules);
   await open(page, world, uid); await pinned(page);
   let release; const gate = new Promise(resolve => { release = resolve; });
@@ -436,11 +436,12 @@ test('an own press in flight reads "Saving…" with no recovery actions, then cl
   await expect.poll(async () => (await live(page)).length).toBeGreaterThan(0);
   await page.evaluate(() => renderTimeAckStatus());
   const status = page.locator('#time-ack-status');
-  await expect(status).toBeVisible();
-  await expect(status).toHaveText('Saving…');
+  await expect(status).toBeHidden(); await expect(status).toHaveText('');
   await expect(status).toHaveAttribute('data-phase', 'saving');
   await expect(page.getByRole('button', { name: 'Keep server version' })).toHaveCount(0);
   await expect(status.getByRole('button', { name: 'Check now' })).toHaveCount(0);
+  await page.evaluate(at => { window.__setNow(at); renderTimeAckStatus(); }, T_TAP + 11_000);
+  await expect(status.getByRole('button', { name: 'Check now' })).toBeVisible();
   release();
   await page.waitForFunction(() => !accountingCoordinator().snapshot().queue.length && !accountingCoordinator().captures(roomCode).length, null, { timeout: 20000 });
   await page.evaluate(() => renderTimeAckStatus());

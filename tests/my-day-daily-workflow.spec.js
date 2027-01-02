@@ -270,11 +270,13 @@ test('offline: a provisional Start shows as running, and Mark done stops it', as
   // The connection drops: sync attempts fail, so a Start is provisional.
   await page.evaluate(() => localStorage.setItem('__e2e-net', JSON.stringify({ failWrites: true })));
   await page.locator('#household-mine').getByRole('button', { name: /^Start:/ }).first().click();
-  await expect(page.locator('#today-action-strip')).toContainText('Started offline — waiting to sync');
+  await expect(page.locator('#today-action-strip')).toContainText('Tracking now');
   await expect(page.locator('#today-action-primary')).toHaveText('Stop');
   // The fixed status dock (offline notice) never hides the page: scrolled to the end, the last
   // content of My Day sits above it, so no card's buttons are stuck underneath.
-  await expect(page.locator('#ordinary-provisional')).toBeVisible();
+  await page.evaluate(() => { window.__e2eShift(11_000); renderTimeAckStatus(); });
+  await expect(page.locator('#today-action-strip')).toContainText('Tracking now · not synced yet');
+  await expect(page.locator('#time-ack-status')).toBeVisible();
   const gap = await page.evaluate(async () => {
     window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'});
     await new Promise(r => setTimeout(r, 400));
@@ -289,7 +291,7 @@ test('offline: a provisional Start shows as running, and Mark done stops it', as
   if (await panel.isVisible()) await expect(panel).not.toContainText(/\d{4}-\d\d-\d\dT\d\d:\d\d/);
   await page.evaluate(() => window.__e2eShift(20 * 60000));
   await markDone(page, 'Pay the electricity bill');
-  await expect(page.locator('#today-action-strip')).not.toContainText('Started offline');
+  await expect(page.locator('#today-action-strip')).not.toContainText('Tracking now');
   await expect(work(page, 'tasks')).toHaveText('Tasks · 1/1 done');
   expect(await page.evaluate(() => { try { return !!ordinaryProvisionalState()?.frame?.running; } catch { return 'error'; } })).toBe(false);
 });

@@ -96,8 +96,8 @@ for (const uid of ['alice', 'bob']) {
       const status = page.locator('#time-ack-status');
       await expect(status).toBeVisible();
       await expect(status).toContainText('Accounting is unconfirmed');
-      await expect(page.locator('#ordinary-provisional')).toBeVisible();
-      await expect(page.locator('#ordinary-provisional')).toContainText('awaiting sync');
+      await expect(page.locator('#timer-status')).toHaveText('Not synced yet'); // TASK-154: in the running card, no second box
+      await expect(page.locator('#ordinary-provisional')).toBeHidden();
 
       // Today navigation: real actionability checks, including Playwright's hit-target test.
       await page.evaluate(() => showView('today'));

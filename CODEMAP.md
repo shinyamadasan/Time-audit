@@ -225,7 +225,7 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   coordinator wiring; gates (`accountingHasPending`, `accountingPendingStop`, `ordinaryCaptureAllowed`,
   `ordinaryCaptureSettles`, `ordinaryProvisionalState`, `timeAckBlocks`, `accountingCommandDependency`) ignore held
   commands; scheduled-log prepare returns `superseded` when the slot is covered in R.
-- **index.html, status (~4556–4760, before `renderTimeAckStatus`)**: `accountingSaving` ("Saving…"),
+- **index.html, status (~4556–4760, before `renderTimeAckStatus`)**: `accountingOnlyUnsent`, `accountingOnItsWay` (when the notice stays quiet, DECISIONS #100),
   `accountingKeepServerOffered`, `accountingCommandActivity` / `accountingCommandEntry` / `accountingCommandLabel`,
   `accountingReviewItems`, `renderAccountingReview` (`#accounting-review`, created after `#time-ack-status` in
   `#status-dock`), `accountingReviewButton`, `dismissAccountingNotice` (`ta3-accounting-dismissed:<owner>`),
@@ -549,8 +549,8 @@ Owner-approved contract appendix: `TASK_039_ACCOUNTING_CONTRACT.md` Focus author
 `retainUnconfirmedCompatibilityCaches` preserves exact raw Focus payloads (including malformed JSON
 and primitives) while allowing coherent hydration; `retainUnprovenFocusCache` protects their original
 key from `persistFocusSession`. `adoptFocusProducer` validates account, Focus schema and session anchors
-in addition to its existing device/causal/cancellation lease. `renderFocusRecoveryStatus` labels confirmed,
-provisional and retained-unproven recovery in `#focus-recovery-status`. Accounting status and provisional
+in addition to its existing device/causal/cancellation lease. `renderFocusRecoveryStatus` names an unsent
+Focus start and retained-unproven data in `#focus-recovery-status`; a running session says nothing (TASK-154). Accounting status and provisional
 facts stack in one opaque bounded container. `_startTimer` routes inactive starts and active switches;
 its unreachable pre-O1 detached-start tail is removed. Coordinator `readStored` marks temporary storage
 read exceptions; invalid data still blocks, while successful readback can recover native/Focus producers.
@@ -1751,7 +1751,7 @@ and derives evidence of "done" from actually-tracked entries rather than a self-
 Functions: `planTodayKey()`, `normalizePlanTask()`, `getPlanItems()`, `getPlanItemsRaw()`,
 `createPlanItem()`, `syncCommitmentFromPlan()`, `syncIntentionFromPlan()`, `inferPlanEnergy()`, `savePlanItems()`,
 `planTrackedMin()`, `fmtPlanMin()`, `isPlanTaskActive()`, `getPlanItemStatus()`,
-`getActivePlanItem()`, `getNextPlanItem()`, `renderMorningStartup()`, `setMorningPlan()`,
+`getActivePlanItem()`, `getNextPlanItem()`, `isSleepTask()` (TASK-155: never first while anything else is left), `renderMorningStartup()`, `setMorningPlan()`,
 `renderTodayPlan()`, `addPlanItem()`, `removePlanItem()`, `togglePlanDone()`,
 `startPlanItem()`, `startNextPlanItem()`
 Variables: `PLAN_MAX` (3), `MORNING_PLAN_PRESETS`, `plans` (state global)

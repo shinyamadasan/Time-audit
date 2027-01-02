@@ -2967,3 +2967,18 @@ After the press everything is looked at again; if the answer no longer fits, it 
 **Not covered by it:** switching on the learning tools (its own yes of 2027-01-01, and a sitting with the owner and the partner), and work nobody asked for.
 
 **Unchanged:** where a request may come from (#35, #95), review by an agent that did not build it, the release steps, the gate of the unattended runs, the stop conditions. No app code, tool or protection setting changed. These are instructions, not a technical lock.
+
+## 100. The screen speaks about sending only when something stays unsent (TASK-154, January 2, 2027)
+
+**Problem.** Every start showed "Saving…" and "Started offline — awaiting sync. Provisional only…", online too, and every Focus session "Confirmed Focus — restored from authoritative accounting." The owner: "professional apps dont have that."
+
+**Decision.**
+- A press of this device that only waits to be sent says nothing for 10 seconds (`accountingOnItsWay`). The same holds for what a page finds waiting when it opens, for its first 10 seconds.
+- After that the running card says "Tracking now · not synced yet". Without a connection that is all. Stopped time that no list shows is one line with its name and length; a planned task already says "Saved, not sent yet" in its row.
+- Online and still no answer after 10 seconds: the notice with "Check now", as before.
+- Focus: nothing while it runs. A start of Focus that stays unsent is named, because its screen still looks idle.
+- The app's own reading of the account can disagree for a moment while the page opens (about 130 ms, measured). It gets 2 seconds, on the clock that no one can set, before it counts as a conflict.
+
+**Not quiet, at once as before:** everything `accountingOnlyUnsent` does not know as a plain wait: a conflict, a hold, no room, old entries, a record that cannot be read, a capture that only the page holds, a refused transport, and another account's or device's command.
+
+**Unchanged:** what is saved, sent, counted, exported and undone. Unsent time is still in no total.

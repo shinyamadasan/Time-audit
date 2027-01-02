@@ -6772,8 +6772,44 @@ stop and ask: saved tasks, sessions, SOP links or tracked time could be lost or 
 review: Codex, independent, nine rounds; round 9 APPROVED d7767d0a (app code 7b3a06d1).
 released 2027-01-01 (d7767d0a) on the owner's own yes ("yes, to all", Orchestrator chat); hosted run 53117037085 green, 16 of 16, attempt 2, before it; 125 of 125 live files match.
 
-### TASK-153 - Write down the owner's standing approval for releases
+### TASK-154 - No reminder boxes while all is well
 status: review
+owner: claude (at the owner's request); independent review by Codex
+source: owner-direct (the owner's own messages read in the Orchestrator chat, thread 8544d97b-3751-4e3d-a478-b73763621991)
+priority: P1
+depends-on: TASK-153
+context: 2027-01-02, message 889d08fd-149a-4278-91ca-abcfadd7e67f, with two pictures: "the link is good, i just dont want this reminder to appear, and the provision reminder i also dont want that to appear. professional apps dont have that."
+files: index.html (status line, running card), focus-mode.js (renderFocusRecoveryStatus), www mirrors, tests
+
+goal: a normal start, stop, switch or Focus session shows no message about sending or saving.
+scope: what is shown, nothing else. What needs the person stays: paused, conflict, no room, old entries, unproven Focus data, failed storage or backup, "Check now", "Keep server version".
+acceptance:
+  - [x] no notice on PC and phone during start, switch, stop, Focus and its end, with a server that takes 2 seconds and over reloads
+  - [x] what stays unsent for 10 seconds: a few plain words in the running card; stopped time that no list shows: one line; no technical words
+  - [x] the messages that need the person still show; nothing changes in what is saved, sent, counted, exported or undone
+constraints: display only. No change to timer state, sync, recovery, rules, functions or data.
+stop and ask: it needs one of those, or a warning that protects time would be lost.
+
+### TASK-155 - Sleep is not "Do first"
+status: review
+owner: claude (at the owner's request); independent review by Codex
+source: owner-direct (same chat)
+priority: P1
+depends-on: TASK-154 (one release)
+context: 2027-01-02, message 994dafd3-1213-4195-97b4-0bc077ea7719: "its alwayss rediculous that the first task is sleep, when im in my computer, its very obvious that i already slept."
+files: index.html (isSleepTask, dueTimedPlanItem, getNextPlanItem, todayGuidedAction), www mirror, tests/quiet-status.spec.js
+
+goal: the next task is a real one; Sleep stays in the list and comes first only when nothing else is left.
+acceptance:
+  - [x] the same answer in My Day, the plan strip and "Start next"; a running Sleep still shows as running
+  - [x] only a whole name counts: Sleep, Sleeping, Sleep time, Night sleep, Go to sleep, Go to bed, Bedtime
+  - [x] Sleep is not marked done and no time is logged for it
+constraints: choice and display only. No change to saved data, sync, timer state, rules or functions.
+stop and ask: it needs more than that.
+
+### TASK-153 - Write down the owner's standing approval for releases
+status: done
+released: 2027-01-01, main 0bfc7b08 (documents only; main's check 53200613180 16 of 16)
 owner: claude (at the owner's request); independent review by Codex
 source: owner-direct (the owner's own messages read in the Orchestrator chat, thread 8544d97b-3751-4e3d-a478-b73763621991)
 priority: P2
@@ -6786,7 +6822,7 @@ goal: the project's own rules say which changes go live without another question
 acceptance:
   - [x] the text is no wider than the table the owner said yes to; the table stands in DECISIONS #99 word for word
   - [x] every place that says each release needs its own yes points to it
-  - [ ] Codex has checked the text
+  - [x] Codex has checked the text (APPROVED 0bfc7b08)
 constraints: documents only. No app code, tool, workflow or protection setting. The global instruction files are not touched.
 stop and ask: a case that the table does not settle.
 

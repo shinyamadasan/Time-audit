@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ChronaSense</title>
 <meta name="theme-color" content="#0b0b0c">
-<meta name="pdb-release" content="20270101-focus-link">
+<meta name="pdb-release" content="20270102-quiet-status">
 <script>
 // ══════════════════════════════════════════════════════
 // STARTUP TRUTH & PROFILE (TASK-063)
@@ -152,20 +152,20 @@
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0b0c'/><circle cx='50' cy='50' r='28' fill='none' stroke='%234cc7f0' stroke-width='6'/><text x='50' y='57' text-anchor='middle' font-size='24' fill='%234cc7f0' font-family='monospace' font-weight='bold'>T</text></svg>">
 <link rel="manifest" id="pwa-manifest">
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=20270101-focus-link">
+<link rel="stylesheet" href="style.css?v=20270102-quiet-status">
 <link rel="stylesheet" href="daily-routines.css?v=20260907">
 <link rel="stylesheet" href="plan-tomorrow.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="tomorrow-view.css?v=20260913-tomorrow-view-v1">
-<link rel="stylesheet" href="capability-career.css?v=20270101-focus-link">
-<link rel="stylesheet" href="partner-view.css?v=20270101-focus-link">
+<link rel="stylesheet" href="capability-career.css?v=20270102-quiet-status">
+<link rel="stylesheet" href="partner-view.css?v=20270102-quiet-status">
 <link rel="stylesheet" href="operational-plan.css?v=20260917-personal-day-boundary-live-wiring-v1">
-<link rel="stylesheet" href="planning-continuity.css?v=20270101-focus-link">
+<link rel="stylesheet" href="planning-continuity.css?v=20270102-quiet-status">
 <link rel="stylesheet" href="brain-dump.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="brain-dump-tray.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="learning-ui.css?v=20270101-focus-link">
-<link rel="stylesheet" href="household-my-day.css?v=20270101-focus-link">
-<link rel="stylesheet" href="tabs.css?v=20270101-focus-link">
+<link rel="stylesheet" href="learning-ui.css?v=20270102-quiet-status">
+<link rel="stylesheet" href="household-my-day.css?v=20270102-quiet-status">
+<link rel="stylesheet" href="tabs.css?v=20270102-quiet-status">
 <style>
 /* TASK-103: the long-timer prompt (a .daily-routine-dialog). rem sizes, so it follows the text size. */
 .long-timer-dialog{margin:auto;max-width:92vw;font-size:.9375rem;line-height:1.5;overflow-wrap:anywhere}
@@ -1956,7 +1956,7 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 
 <div id="status-dock" style="position:fixed;bottom:calc(124px + var(--safe-bottom));left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 32px));max-height:35vh;overflow:auto;display:flex;flex-direction:column;gap:8px;z-index:998">
 <div class="time-ack-status" id="time-ack-status" role="status" aria-live="polite" hidden style="position:static;transform:none;width:100%"></div>
-<aside id="ordinary-provisional" role="status" aria-live="polite" hidden style="box-sizing:border-box;white-space:pre-line;padding:12px;border:1px solid var(--border2);border-radius:10px;background:var(--bg2);color:var(--text)"></aside>
+<aside id="ordinary-provisional" role="status" aria-live="polite" hidden style="box-sizing:border-box;white-space:pre-line;font:13px/1.45 var(--ui);overflow-wrap:anywhere;padding:12px;border:1px solid var(--border2);border-radius:10px;background:var(--bg2);color:var(--text)"></aside>
 <aside class="time-ack-status" id="focus-recovery-status" role="status" aria-live="polite" hidden style="position:static;transform:none;width:100%"></aside>
 </div>
 <script>
@@ -2018,7 +2018,7 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>try { window.ChronaStartup && window.ChronaStartup.mark('firebase-sdk-ready'); } catch (e) { /* measurement only */ }</script>
-<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20270101-focus-link
+<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20270102-quiet-status
      themselves, but the modules they IMPORT are bare URLs, which browsers cache independently of index.html
      — so a device could run new sync code against an old repository, or an old live wiring against a new
      storage.js (permanent "Off", or a link error that stops PlanAuthority loading at all). This map makes
@@ -2037,50 +2037,50 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script type="importmap">
 {
   "imports": {
-    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20270101-focus-link",
-    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20270101-focus-link",
-    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20270101-focus-link",
-    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20270101-focus-link",
-    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20270101-focus-link",
-    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20270101-focus-link",
-    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20270101-focus-link",
-    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20270101-focus-link",
-    "./operational-plan-model.js": "./operational-plan-model.js?v=20270101-focus-link",
-    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20270101-focus-link",
-    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20270101-focus-link",
-    "./plan-authority.js": "./plan-authority.js?v=20270101-focus-link",
-    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20270101-focus-link",
-    "./commitments-model.js": "./commitments-model.js?v=20270101-focus-link",
-    "./commitments-repository.js": "./commitments-repository.js?v=20270101-focus-link",
-    "./commitments-sync.js": "./commitments-sync.js?v=20270101-focus-link",
-    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20270101-focus-link",
-    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20270101-focus-link",
-    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20270101-focus-link",
-    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20270101-focus-link",
-    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20270101-focus-link",
-    "./learning-session-model.js": "./learning-session-model.js?v=20270101-focus-link",
-    "./learning-session-repository.js": "./learning-session-repository.js?v=20270101-focus-link",
-    "./learning-sync-model.js": "./learning-sync-model.js?v=20270101-focus-link",
-    "./learning-sync.js": "./learning-sync.js?v=20270101-focus-link",
-    "./learning-outcome.js": "./learning-outcome.js?v=20270101-focus-link",
-    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20270101-focus-link",
-    "./capability-career-repository.js": "./capability-career-repository.js?v=20270101-focus-link",
-    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20270101-focus-link",
-    "./sop-model.js": "./sop-model.js?v=20270101-focus-link",
-    "./sop-repository.js": "./sop-repository.js?v=20270101-focus-link",
-    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20270101-focus-link",
-    "./planning-numbers.js": "./planning-numbers.js?v=20270101-focus-link",
-    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20270101-focus-link",
-    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20270101-focus-link",
-    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20270101-focus-link",
-    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20270101-focus-link",
-    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20270101-focus-link",
-    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20270101-focus-link",
-    "./plan-item-origin.js": "./plan-item-origin.js?v=20270101-focus-link",
-    "./task-completion-model.js": "./task-completion-model.js?v=20270101-focus-link",
-    "./task-completion-repository.js": "./task-completion-repository.js?v=20270101-focus-link",
-    "./task-completion-sync.js": "./task-completion-sync.js?v=20270101-focus-link",
-    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20270101-focus-link",
+    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20270102-quiet-status",
+    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20270102-quiet-status",
+    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20270102-quiet-status",
+    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20270102-quiet-status",
+    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20270102-quiet-status",
+    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20270102-quiet-status",
+    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20270102-quiet-status",
+    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20270102-quiet-status",
+    "./operational-plan-model.js": "./operational-plan-model.js?v=20270102-quiet-status",
+    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20270102-quiet-status",
+    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20270102-quiet-status",
+    "./plan-authority.js": "./plan-authority.js?v=20270102-quiet-status",
+    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20270102-quiet-status",
+    "./commitments-model.js": "./commitments-model.js?v=20270102-quiet-status",
+    "./commitments-repository.js": "./commitments-repository.js?v=20270102-quiet-status",
+    "./commitments-sync.js": "./commitments-sync.js?v=20270102-quiet-status",
+    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20270102-quiet-status",
+    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20270102-quiet-status",
+    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20270102-quiet-status",
+    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20270102-quiet-status",
+    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20270102-quiet-status",
+    "./learning-session-model.js": "./learning-session-model.js?v=20270102-quiet-status",
+    "./learning-session-repository.js": "./learning-session-repository.js?v=20270102-quiet-status",
+    "./learning-sync-model.js": "./learning-sync-model.js?v=20270102-quiet-status",
+    "./learning-sync.js": "./learning-sync.js?v=20270102-quiet-status",
+    "./learning-outcome.js": "./learning-outcome.js?v=20270102-quiet-status",
+    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20270102-quiet-status",
+    "./capability-career-repository.js": "./capability-career-repository.js?v=20270102-quiet-status",
+    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20270102-quiet-status",
+    "./sop-model.js": "./sop-model.js?v=20270102-quiet-status",
+    "./sop-repository.js": "./sop-repository.js?v=20270102-quiet-status",
+    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20270102-quiet-status",
+    "./planning-numbers.js": "./planning-numbers.js?v=20270102-quiet-status",
+    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20270102-quiet-status",
+    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20270102-quiet-status",
+    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20270102-quiet-status",
+    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20270102-quiet-status",
+    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20270102-quiet-status",
+    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20270102-quiet-status",
+    "./plan-item-origin.js": "./plan-item-origin.js?v=20270102-quiet-status",
+    "./task-completion-model.js": "./task-completion-model.js?v=20270102-quiet-status",
+    "./task-completion-repository.js": "./task-completion-repository.js?v=20270102-quiet-status",
+    "./task-completion-sync.js": "./task-completion-sync.js?v=20270102-quiet-status",
+    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20270102-quiet-status",
     "./brain-dump-model.js": "./brain-dump-model.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-repository.js": "./brain-dump-repository.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-promotion.js": "./brain-dump-promotion.js?v=20261224-task108-brain-dump-v1",
@@ -2089,47 +2089,47 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
   }
 }
 </script>
-<script src="storage.js?v=20270101-focus-link"></script>
+<script src="storage.js?v=20270102-quiet-status"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
-<script src="accounting-command.js?v=20270101-focus-link"></script>
-<script src="timer-command.js?v=20270101-focus-link"></script>
-<script src="accounting-capability.js?v=20270101-focus-link"></script>
+<script src="accounting-command.js?v=20270102-quiet-status"></script>
+<script src="timer-command.js?v=20270102-quiet-status"></script>
+<script src="accounting-capability.js?v=20270102-quiet-status"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
-<script src="insights.js?v=20270101-focus-link"></script>
-<script src="focus-wallet.js?v=20270101-focus-link"></script>
+<script src="insights.js?v=20270102-quiet-status"></script>
+<script src="focus-wallet.js?v=20270102-quiet-status"></script>
 <script type="module" src="attention-signals.js?v=20260905-minimal-distraction-signals"></script>
-<script type="module" src="daily-routines-ui.js?v=20270101-focus-link"></script>
-<script type="module" src="sop-ui.js?v=20270101-focus-link"></script>
-<script type="module" src="plan-tomorrow-ui.js?v=20270101-focus-link"></script>
+<script type="module" src="daily-routines-ui.js?v=20270102-quiet-status"></script>
+<script type="module" src="sop-ui.js?v=20270102-quiet-status"></script>
+<script type="module" src="plan-tomorrow-ui.js?v=20270102-quiet-status"></script>
 <script type="module" src="tomorrow-view-ui.js?v=20260913-tomorrow-timeline-preview-v1"></script>
 <script type="module" src="daily-view-window.js?v=20261002-configurable-daily-view-window-v1"></script>
-<script type="module" src="learning-plan-ui.js?v=20270101-focus-link"></script>
-<script type="module" src="learning-sync.js?v=20270101-focus-link"></script>
-<script type="module" src="capability-career-ui.js?v=20270101-focus-link"></script>
-<script type="module" src="life-feed-ui.js?v=20270101-focus-link"></script>
-<script type="module" src="cross-domain-intelligence-ui.js?v=20270101-focus-link"></script>
-<script type="module" src="life-character-sheet-ui.js?v=20270101-focus-link"></script>
+<script type="module" src="learning-plan-ui.js?v=20270102-quiet-status"></script>
+<script type="module" src="learning-sync.js?v=20270102-quiet-status"></script>
+<script type="module" src="capability-career-ui.js?v=20270102-quiet-status"></script>
+<script type="module" src="life-feed-ui.js?v=20270102-quiet-status"></script>
+<script type="module" src="cross-domain-intelligence-ui.js?v=20270102-quiet-status"></script>
+<script type="module" src="life-character-sheet-ui.js?v=20270102-quiet-status"></script>
 <script type="module" src="life-ledger-export-ui.js?v=20260830-life-ledger-export-transport"></script>
 <script type="module" src="life-ledger-sync-status-ui.js?v=20260903-life-ledger-background-sync-v1"></script>
 <script type="module" src="windows-hud-bridge.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="coarse-life-evidence-ui.js?v=20270101-focus-link"></script>
-<script type="module" src="coarse-life-evidence-sync.js?v=20270101-focus-link"></script>
-<script type="module" src="shared-accountability-model.js?v=20270101-focus-link"></script>
-<script type="module" src="partner-plan-update-model.js?v=20270101-focus-link"></script>
-<script type="module" src="partner-view-model.js?v=20270101-focus-link"></script>
-<script type="module" src="personal-day-boundary-live.js?v=20270101-focus-link"></script>
-<script type="module" src="personal-day-boundary-ui.js?v=20270101-focus-link"></script>
-<script type="module" src="plan-by-deadline-ui.js?v=20270101-focus-link"></script>
-<script type="module" src="calendar-plan-ui.js?v=20270101-focus-link"></script>
+<script type="module" src="coarse-life-evidence-ui.js?v=20270102-quiet-status"></script>
+<script type="module" src="coarse-life-evidence-sync.js?v=20270102-quiet-status"></script>
+<script type="module" src="shared-accountability-model.js?v=20270102-quiet-status"></script>
+<script type="module" src="partner-plan-update-model.js?v=20270102-quiet-status"></script>
+<script type="module" src="partner-view-model.js?v=20270102-quiet-status"></script>
+<script type="module" src="personal-day-boundary-live.js?v=20270102-quiet-status"></script>
+<script type="module" src="personal-day-boundary-ui.js?v=20270102-quiet-status"></script>
+<script type="module" src="plan-by-deadline-ui.js?v=20270102-quiet-status"></script>
+<script type="module" src="calendar-plan-ui.js?v=20270102-quiet-status"></script>
 <script>
 // Read-only Personal Day sync diagnostics for a real device: open the app with ?pdbdiag=1.
-if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20270101-focus-link'), 1500));
+if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20270102-quiet-status'), 1500));
 </script>
-<script type="module" src="operational-plan-ui.js?v=20270101-focus-link"></script>
-<script type="module" src="commitments-sync.js?v=20270101-focus-link"></script>
-<script type="module" src="planning-continuity-ui.js?v=20270101-focus-link"></script>
-<script type="module" src="learning-ui.js?v=20270101-focus-link"></script>
+<script type="module" src="operational-plan-ui.js?v=20270102-quiet-status"></script>
+<script type="module" src="commitments-sync.js?v=20270102-quiet-status"></script>
+<script type="module" src="planning-continuity-ui.js?v=20270102-quiet-status"></script>
+<script type="module" src="learning-ui.js?v=20270102-quiet-status"></script>
 <script type="module" src="brain-dump-sync.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="brain-dump-ui.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="intelligence-ui.js?v=20261008-intelligence-int001"></script>
@@ -2656,6 +2656,10 @@ function showUndoToast(msg, energy) {
 // Save/Stop/Undo/entry edit/delete are refused before they touch local state; the timer keeps
 // running; the operation survives reloads, reconciles automatically and is never discarded.
 let _shownTimer = null;       // shownTimer(), remembered while one drawing runs
+// TASK-154: how long a press may be on its way before the screen says so, and when to look again.
+const _pageOpenedAt = Date.now(), ACCOUNTING_QUIET_MS = 10000, ACCOUNTING_LOOK_MS = 2000;
+let _openingRead = null; // the app's own reading that disagrees while the page opens: {id, since}, on the clock that no one can set
+let _quietLook = null;
 let _timeAckOnline = null;     // {room, online} from the joined room's .info/connected
 let _timeAckBusy = false;      // this tab is running a lifecycle step
 let _timeAckRecheck = null;    // periodic reconcile while an Undo is unconfirmed
@@ -5212,7 +5216,7 @@ async function observeOrdinaryProvisional() {
   }
 }
 // Set with every drawing below: a Stop waits (so nothing runs for the person), and whether what waits is waiting for room.
-let _ordinaryStopShown = false, _ordinaryWaitsForRoom = false;
+let _ordinaryStopShown = false, _ordinaryWaitsForRoom = false, _ordinaryUnsent = false;
 function renderOrdinaryProvisional() {
   let view;
   _shownTimer = null; // a press was just kept, sent or settled
@@ -5225,9 +5229,10 @@ function renderOrdinaryProvisional() {
   _ordinaryStopShown = shownTimer().waits && !shownTimer().running;
   if (!view) {
     if (panel) { panel.hidden = true; panel.textContent = ''; }
+    _ordinaryUnsent = false;
     // TASK-065: once the provisional command settled (applied or archived), its status line no longer applies.
     const status = document.getElementById('timer-status');
-    if (status && /^(Tracking paused|Started offline|Running, saved|Saved on this device)/.test(status.textContent)) {
+    if (status && /^(Tracking paused|Not synced yet|Running, saved|Saved on this device)/.test(status.textContent)) {
       status.textContent = running ? `Pinging every ${Math.round(totalSecs / 60)} min` : 'Ready';
     }
     clearInterval(_ordinaryProvisionalTicker); _ordinaryProvisionalTicker = null; return false;
@@ -5239,12 +5244,22 @@ function renderOrdinaryProvisional() {
   if (question && view.conflict && overlay.style.display === 'flex') { question.waits = true; overlay.style.display = 'none'; }
   else if (question?.waits && !view.conflict) { question.waits = false; overlay.style.display = 'flex'; }
   const choice = view.choice; // TASK-135: only the person can end this wait
+  // TASK-154: a press on its way says nothing. One that stays unsent is a few plain words in the running card; the box is for what needs
+  // the person (paused, a choice, no room) and, as one line, for stopped time that no list shows yet.
+  const unsent = !accountingOnItsWay(), needed = paused || choice || _ordinaryWaitsForRoom;
+  if (_ordinaryUnsent !== unsent) { _ordinaryUnsent = unsent; setTimeout(renderTodayActionStrip, 0); }
   const words = choice ? `${active ? 'Running, saved' : 'Saved'} on this device — waiting for your choice about older time` : _ordinaryWaitsForRoom ? active ? 'Running, saved on this device — waiting for room' : 'Saved on this device — waiting for room'
-    : active && view.ended ? 'Running, saved on this device — awaiting sync' : active ? 'Started offline — awaiting sync' : 'Saved on this device — awaiting sync';
-  if (panel) {
+    : unsent ? 'Not synced yet' : active ? `Pinging every ${Math.round(view.frame.totalSecs / 60)} min` : 'Ready';
+  if (panel && !needed) {
+    // A planned task says "Saved, not sent yet" in its own row.
+    const kept = unsent ? view.pendingEntries.filter(entry => !entry.planItemId) : [];
+    const line = !kept.length ? '' : `Not synced yet: ${kept.slice(0, 3).map(entry => `${entry.activity} ${fmtDur(entry.blockIntervalMin)}`).join(', ')}${kept.length > 3 ? ` and ${kept.length - 3} more` : ''}. Saved on this device.`;
+    panel.hidden = !line; panel.dataset.phase = 'unsent';
+    if (panel.textContent !== line) panel.textContent = line;
+  } else if (panel) {
     panel.hidden = false; panel.dataset.phase = paused ? 'paused' : active ? 'running' : 'stopped';
     panel.textContent = (paused ? 'Tracking paused — original offline time retained.' : `${words}.`)
-      + '\nProvisional only. Excluded from confirmed totals, exports and Undo.'
+      + '\nNot in your totals, exports or Undo yet.'
       + (view.ended ? `\n${view.ended} ended · ${tzTime(view.command.endpoint)}`
         : `\n${({ start: 'Start', stop: 'Stop', resume: 'Resume' })[view.command.kind]} · ${view.command.task || 'Work block'} · ${tzTime(view.command.endpoint)}`)
       + view.pendingEntries.map(entry => `\n${entry.activity}: ${tzTime(entry.tsStart)} → ${tzTime(entry.ts)} · ${entry.blockIntervalMin} min pending`).join('');
@@ -5266,7 +5281,7 @@ function renderOrdinaryProvisional() {
   document.getElementById('activity-hero').classList.toggle('tracking', active);
   const seconds = Math.max(0, Math.floor((Date.now() - (view.frame.taskStartTime || Date.now())) / 1000));
   document.getElementById('hero-ring-secs').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-  document.getElementById('hero-elapsed').textContent = `${Math.floor(seconds / 60)}m · provisional`;
+  document.getElementById('hero-elapsed').textContent = `${Math.floor(seconds / 60)}m`;
   document.getElementById('switch-btn').style.display = 'none';
   document.getElementById('main-btn').textContent = active ? 'Stop' : 'Start';
   if (!_ordinaryProvisionalTicker) _ordinaryProvisionalTicker = setInterval(() => {
@@ -5792,17 +5807,28 @@ async function timeAckUserAction(kind, headId = undefined) {
   } finally { if (TimeAckCore.same(context, accountingIdentity())) renderTimeAckStatus(); }
 }
 
-// TASK-065 (M2) presentation. `Saving…` replaces the generic banner while every live command is this device's own and
-// was pressed moments ago (an in-flight press, not a stuck one).
-function accountingSaving() {
+// TASK-154 (before it TASK-065, M2): what waits is this device's own and nobody needs to settle it: no conflict, hold or refusal, only the
+// sending is left. The app's own reading of the account (`hydrate-accounting`) may disagree for a moment while the page opens.
+function accountingOnlyUnsent() {
   try {
     const me = accountingIdentity(), coordinator = _accountingCoordinator;
-    if (!me || !coordinator || !accountingAutoSettle()) return false;
+    if (!me || !coordinator || !accountingAutoSettle() || window._accountingLegacyLoadError || coordinator.failedCaptureCount(roomCode) || accountingTransportRefused()) return null;
     const live = [...coordinator.snapshot().queue.filter(operation => !accountingHeld(operation)), ...coordinator.captures(roomCode).map(item => item.captured)];
-    const now = Date.now();
-    return live.length > 0 && live.every(operation => operation.device === me.device && operation.uid === me.uid && !operation.resolution
-      && ['captured', 'sealed', 'pending', 'accepted'].includes(operation.phase) && Number.isFinite(operation.at) && now - operation.at < 10000);
-  } catch { return false; }
+    return live.length && live.every(operation => operation.device === me.device && operation.uid === me.uid && !operation.resolution && !operation.input.conflict
+      && Number.isFinite(operation.at) && !operation.input.name.startsWith('legacy-') && !accountingOldEntries(operation)
+      && (['captured', 'sealed', 'pending', 'accepted', 'provisional-observation'].includes(operation.phase) || operation.phase === 'unknown' && ACCOUNTING_TRANSIENT_REASONS.has(operation.reason)
+        || accountingOpeningRead(operation))) ? live : null;
+  } catch { return null; }
+}
+function accountingOpeningRead(operation) {
+  if (operation.phase !== 'conflict' || operation.input.name !== 'hydrate-accounting') return false;
+  if (_openingRead?.id !== operation.id) _openingRead = { id: operation.id, since: performance.now() };
+  return performance.now() - _openingRead.since < ACCOUNTING_LOOK_MS;
+}
+/** Nothing to say yet: pressed moments ago, or this page just opened and sends what it found. */
+function accountingOnItsWay() {
+  const opening = performance.now() < ACCOUNTING_QUIET_MS;
+  return !!accountingOnlyUnsent()?.every(operation => Math.abs(Date.now() - operation.at) < ACCOUNTING_QUIET_MS || opening && operation.at < _pageOpenedAt);
 }
 // "Keep server version" is withdrawn while the head is an ordinary timer command (Start/Stop/Resume, design §T1 acc. 6):
 // those settle automatically or are held for review. A held head is never cancelled from here either (it has Archive).
@@ -6381,8 +6407,9 @@ function renderTimeAckStatus(override = null) {
       : accountingTransportRefused() ? 'This version is waiting for its accounting safeguards. Your original time is retained on this device and nothing new is being sent.'
       : full ? accountingFullText(full)
       : !accountingHasPending() && phoneUsageHasRequest() ? 'Phone usage has a retained query. Its original range waits for recovery; other logging remains available. Use Check now to retry.'
-      : accountingSaving() ? 'Saving…'
+      : accountingOnItsWay() ? ''
       : accountingBackupFailed() ? ACCOUNTING_BACKUP_UNAVAILABLE_TEXT
+      : !accountingOnline() && accountingOnlyUnsent() ? '' // it is sent when the connection is back; the card says so
       : 'Accounting is unconfirmed. Your original pending operation is retained; saving and editing wait for confirmation.';
     const check = document.createElement('button');
     check.type = 'button'; check.className = 'btn sm ghost'; check.textContent = 'Check now';
@@ -6445,12 +6472,15 @@ function renderTimeAckStatus(override = null) {
       el.append(archive);
     } else if (!supersededStart && !pageHeld && !window._accountingLegacyLoadError && hasCommand && keepMode
       && !(keepMode === 'backed-up' && accountingBackupFailed())) {
-      if (keepMode === 'backed-up' && !safetyHeld && text.textContent !== 'Saving…') {
+      if (keepMode === 'backed-up' && !safetyHeld && text.textContent) {
         text.textContent = "A change on this device couldn't be matched with your other devices, so saving waits. Check now to retry, or keep the saved version (your change is backed up first).";
       }
       el.append(keep);
     }
-    if (text.textContent === 'Saving…') { el.dataset.phase = 'saving'; check.remove(); keep.remove(); }
+    if (!text.textContent) {
+      el.hidden = true; el.dataset.phase = 'saving'; el.textContent = '';
+      _quietLook ||= setTimeout(() => { _quietLook = null; renderTimeAckStatus(); }, ACCOUNTING_LOOK_MS);
+    }
     renderAccountingReview();
     return;
   }
@@ -10258,10 +10288,11 @@ function todayGuidedAction() {
   if (dueOneOff) return { title: `Next: ${dueOneOff.task}`, sub: `Planned for ${dueOneOff.when}.`, task: dueOneOff.task, planItemId: dueOneOff.id, button: 'Start next', action: 'startNextPlanItem()' };
   const routine = globalThis.getTodayRoutineAction?.('Now');
   if (routine) return { ...routine, action: 'startTodayRoutineAction()' };
-  const next = getNextPlanItem(target);
-  if (next) return { title: `Next: ${next.task}`, sub: 'Your next priority.', task: next.task, planItemId: next.id, button: 'Start next', action: 'startNextPlanItem()' };
+  const next = getNextPlanItem(target), planned = next && { title: `Next: ${next.task}`, sub: 'Your next priority.', task: next.task, planItemId: next.id, button: 'Start next', action: 'startNextPlanItem()' };
+  if (planned && !isSleepTask(next.task)) return planned;
   const anytime = globalThis.getTodayRoutineAction?.('Anytime');
   if (anytime) return { ...anytime, action: 'startTodayRoutineAction()' };
+  if (planned) return planned;
   return { title: 'What would you like to work on?', sub: 'Start something useful. Planning is optional; untracked time can stay unknown.', button: 'Name work', action: "document.getElementById('hero-task-input').focus()" };
 }
 
@@ -10278,7 +10309,7 @@ function focusTodayAction() {
 function waitingStartWords() {
   return shownTimer().choice ? 'Running · saved here, waiting for your choice' // online or not: only the person can end this wait
     : _ordinaryWaitsForRoom ? 'Running · saved here, waiting for room'
-    : shownTimer().ended ? 'Running · saved here, waiting to sync' : 'Started offline — waiting to sync';
+    : _ordinaryUnsent ? 'Tracking now · not synced yet' : 'Tracking now';
 }
 
 function renderTodayActionStrip() {
@@ -12582,7 +12613,7 @@ function workedOnPlanItems(items, target) {
 function dueTimedPlanItem(items, target) {
   const now = Date.now();
   const due = items.filter(item => {
-    if (item.done) return false;
+    if (item.done || isSleepTask(item.task)) return false;
     // Resolved inside the authoritative day, so 01:00 on an 18:00 personal day
     // is due after midnight — not "already past" at 08:00 the morning before.
     const instant = planItemInstant(target, item.when, item);
@@ -12627,7 +12658,13 @@ function getNextPlanItem(target) {
   if (active) return active;
   const notDone = items.filter(item => !item.done);
   const ranked = [...planDisplayOrder(unworkedPlanItems(notDone, target)), ...planDisplayOrder(workedOnPlanItems(notDone, target))];
-  return ranked[0] || null;
+  return ranked.find(item => !isSleepTask(item.task)) || ranked[0] || null;
+}
+
+/** TASK-155: a night's sleep in the plan is never what to start next, unless nothing else is left. The whole name has to match, so
+ *  "Read the sleep article" stays an ordinary task. */
+function isSleepTask(task) {
+  return /^(sleep|sleeping|sleep time|night sleep|go to sleep|go to bed|bedtime)$/.test(String(task || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim());
 }
 
 function renderTodayPlan() {
@@ -18135,7 +18172,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20270101-focus-link"></script>
+<script src="focus-mode.js?v=20270102-quiet-status"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">
@@ -18466,12 +18503,12 @@ initPhoneUsageTracking();
 </script>
 
 <script defer src="my-day-work-model.js?v=20261120-storage-recovery-v2"></script>
-<script defer src="daily-command-center.js?v=20270101-focus-link"></script>
+<script defer src="daily-command-center.js?v=20270102-quiet-status"></script>
 <script defer src="meal-ready-food.js?v=20261125-household-v1"></script>
-<script defer src="household-my-day-model.js?v=20270101-focus-link"></script>
+<script defer src="household-my-day-model.js?v=20270102-quiet-status"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20270101-focus-link"></script>
-<script defer src="focus-link.js?v=20270101-focus-link"></script>
+<script defer src="household-my-day.js?v=20270102-quiet-status"></script>
+<script defer src="focus-link.js?v=20270102-quiet-status"></script>
 </body>
 </html>

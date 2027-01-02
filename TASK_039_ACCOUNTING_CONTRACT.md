@@ -480,8 +480,9 @@ UNKNOWN/conflicts keep the original pending facts visible and recoverable. Local
 readback failure pauses the affected producer, preserves prior durable state and original in-page
 intent, and must not report successful capture or promise crash survival for unstored bytes.
 
-Offline UX after successful capture: Start runs a timer labelled "Started offline — awaiting sync";
-Stop freezes its original endpoint and shows "Saved on this device — awaiting sync". Reload restores
+Offline UX after successful capture (wording since TASK-154, DECISIONS #100): Start runs a timer that says
+"not synced yet" once it stays unsent for 10 seconds; Stop freezes its original endpoint and, once it stays unsent,
+the time is named as not synced and saved on this device. Reload restores
 that provisional state. Failure shows "Local save failed — tracking paused". Confirmed Undo is
 unchanged and unavailable for provisional effects; other shared/completion effects remain ACK-gated.
 

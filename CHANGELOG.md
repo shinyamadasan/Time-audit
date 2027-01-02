@@ -9050,3 +9050,9 @@ Left as it is, also in the released version: when the connection is lost between
 
 ## TASK-153 - 2027-01-01 - the owner's standing approval for releases (documents only)
 What the owner asked for may go live once the full check is green, Codex approved it, the Orchestrator chat looked at it and the old version can be put back; the owner is told afterwards. Red-zone work, permissions, server, database, saved data, the partner, money, posting, passwords or private data and real choices about the app still need the owner's yes first (DECISIONS #99, `CLAUDE.md` § Standing approval).
+
+## TASK-154 and TASK-155 - 2027-01-02 - no reminder boxes while all is well; Sleep is not "Do first"
+index.html, focus-mode.js: the boxes "Saving…", "Started offline… Provisional only…" and "Confirmed Focus…" are gone in the normal case. What stays unsent for 10 seconds is a few plain words in the running card, or one line for stopped time that no list shows (DECISIONS #100). Messages that need the person are as before; the paused box says "Not in your totals, exports or Undo yet."
+index.html: Sleep (whole name only) is never the next task while anything else is left, in "Do first", the plan strip and "Start next".
+Display and choice only: nothing changes in what is saved, sent, counted, exported or undone.
+Not changed, seen: the task name that Focus shows when none is typed (`intention`, saved and synced) still follows the first undone priority, which can be Sleep.

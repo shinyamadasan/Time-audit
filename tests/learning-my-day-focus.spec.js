@@ -241,7 +241,9 @@ for (const device of [PC, PHONE]) test.describe(device.name, () => {
     await openCard(page, id);
     await press(page, id, 'Start session');
     await expect(panel(page)).toBeVisible();
-    await expect(page.locator('#focus-recovery-status'), 'shown for as long as Focus runs').toBeVisible();
+    // TASK-154: a healthy run shows no notice any more; this one stands for a message that needs the person.
+    await page.evaluate(() => { globalThis.renderFocusRecoveryStatus = () => {}; const line = document.getElementById('focus-recovery-status'); line.textContent = 'Retained-unproven Focus data remains unchanged. It has not been activated.'; line.hidden = false; });
+    await expect(page.locator('#focus-recovery-status')).toBeVisible();
     const { covered, seen } = await coveredByBar(page);
     expect(covered).toEqual([]);
     expect(seen.join('|')).toMatch(/Next: Do.*Do25 min.*Verify10 min.*Teach5 min/);

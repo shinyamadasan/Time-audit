@@ -7829,3 +7829,9 @@ tests/focus-link.spec.js, 40 cases: phone (360 px) and PC, app closed and open, 
 tests/focus-link-devices.spec.js, 4 cases on the database emulator: the same link in two tabs, Start pressed in both at once (one session, recorded once, with its task link); a timer on another device stays; a task finished on another device does not start.
 Related browser files (focus-my-day-controls, offline-opening-timer, stabilization-nav-focus, startup-truthful-signin, my-day-quick-focus and the two above) on 95f65758: 172 of 172 with five workers. Before that, 11 of them were red under the load of a unit run and a review at once.
 Not checked: a real phone, the installed Android app, a real second browser profile, the live database.
+
+## No reminder boxes, Sleep not first (TASK-154, TASK-155) · 2027-01-02 (Claude, the builder)
+tests/quiet-status.spec.js, 12 cases, phone (360 px) and PC: every frame of start, switch, stop, Focus and its end is watched, with a server that takes 2 seconds and over reloads: no notice. Without a connection: "not synced yet" after 10 seconds, one line for stopped time that no list shows, sent once. No answer while online, paused: still shown. Sleep undone, running, last one; whole names only.
+Changed because they name the old words or the old box: accounting-focus-authority-v1, accounting-staged-effects, accounting-stale-command, accounting-status-passthrough, full-storage-screens, learning-my-day-focus, my-day-daily-workflow. Each still checks what it protected.
+tests/plan-linkage-up-next.spec.js: 8 cases fail, the same 8 as in the live version 0bfc7b08.
+Not checked: a real phone, a screen reader, the live account.

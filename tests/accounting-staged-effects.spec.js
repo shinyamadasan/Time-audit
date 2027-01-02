@@ -411,7 +411,8 @@ for (const uid of ['alice', 'bob']) {
         .toEqual({ running: false, entries: [], lastUndoAction: null, heartbeat: null });
       startReleased = true; releaseStart(); await expect.poll(() => stops).toBe(1);
       expect(await page.evaluate(() => ({ running, entries, lastUndoAction }))).toEqual({ running: true, entries: [], lastUndoAction: null });
-      await expect(page.locator('#timer-status')).toHaveText('Saved on this device — awaiting sync');
+      await expect(page.locator('#timer-status')).toHaveText('Ready'); // the late Start did not bring the stopped session back on the screen
+      await expect(page.locator('#activity-hero')).not.toHaveClass(/tracking/);
       releaseStop(); await page.unroute(pattern);
       expect(await page.evaluate(async () => [await window.__o1Start, await window.__o1Stop])).toEqual([true, true]);
       expect((await remote(world, uid)).entries).toEqual([expect.objectContaining({ tsStart: T0, ts: T0 + 10 * MIN, blockIntervalMin: 10 })]);
