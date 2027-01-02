@@ -808,8 +808,11 @@ for (const device of [PC, PHONE]) test(`${device.name}: a control the keyboard i
   console.log(`[TASK-098] ${device.name} Tab: page moved ${after.top - before.top} px`);
   expect(after.noticeTop, 'the notice grew').toBeLessThan(before.noticeTop);
   expect(after, 'the row the keyboard is on is clear of the notice').toMatchObject({ name: 'Do', under: 0 });
-  // Someone who scrolled on, away from that row, is not pulled back to it.
+  // Someone who scrolled on, away from that row, is not pulled back to it. TASK-154: a healthy run shows no notice any more; with this standing
+  // message the row is under the notice before it grows, as it was. (Without one the row is in plain view, and is rightly moved clear: above.)
   await savingLine(page, false);
+  await page.evaluate(() => { globalThis.renderFocusRecoveryStatus = () => {}; const line = document.getElementById('focus-recovery-status'); line.textContent = 'Retained-unproven Focus data remains unchanged. It has not been activated.'; line.hidden = false; });
+  await noticeSettled(page);
   await scrollFocus(page, 0);
   const place0 = await scrollFocus(page, 10);
   await savingLine(page, true);
