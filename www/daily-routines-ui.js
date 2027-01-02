@@ -294,14 +294,14 @@ function nextRoutine() {
   return globalThis.routineBeforeSleep?.() || routineAction('Anytime') || routineAction('Now');
 }
 globalThis.getTodayRoutineAction = routineAction;
-globalThis.startTodayRoutineAction = () => {
+/** `shown`: the instance that the pressed button named. A page that stayed open over midnight must not tick or start what is first now. */
+globalThis.startTodayRoutineAction = (shown) => {
   try {
     view = readView();
     const action = nextRoutine();
-    if (!action) throw new Error('The routine changed. Please use the refreshed Up Next action.');
-    if (action.open) { globalThis.openRoutineDayDialog?.(); return; }
+    if (!action || action.open || shown && shown !== action.instanceId) throw new Error('The routine changed. Please use the refreshed Up Next action.');
     performRoutineAction(action.focusLinked ? 'start' : 'done', action.routineId, action.instanceId);
     renderDailyRoutines();
-  } catch (err) { renderDailyRoutines(); message(err); }
+  } catch (err) { renderDailyRoutines(); message(err); if (shown) globalThis.showToast?.(err.message); } // the card of the routines can be closed
 };
 renderDailyRoutines();

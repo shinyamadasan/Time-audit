@@ -2,7 +2,8 @@
   showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, shownTimer, waitingStartWords,
   currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared, partnerPlanUpdateShared,
   partnerSharedReadState, _partnerSharedListener, settings, getDateInTZ,
-  runningPlanItemId, longTimerShownStart, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
+  runningPlanItemId, longTimerShownStart, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf,
+  openRoutineDayDialog */
 // Household execution home: one presentation over existing authorities:
 //   • My daily tasks  — ChronaSense PlanAuthority + the existing Start / Stop / Mark done handlers.
 //   • Partner's tasks — the partner's own `/shared` projection (reciprocal-partner rules), full list
@@ -382,7 +383,7 @@
     const elsewhere = !!remote;
     const next = pickNext(items, target, timerItem, focusItem);
     const guided = todayGuidedAction();
-    const routineAction = guided.action === 'startTodayRoutineAction()';
+    const routineAction = guided.action === 'startTodayRoutineAction()' || !!guided.open;
     const active = !byId('household-timer').hidden;
     const carry = byId('unfinished-carry'); if (carry) carry.hidden = !carry.textContent.trim();
     const left = items.filter(item => !item.done).length;
@@ -427,7 +428,7 @@
         take.setAttribute('aria-label','Open Time tracking to take over (Up next)'); row.append(take); hero.append(row);
       } else if (routineAction) {
         hero.append(node('p','Do first','household-next-label'),node('div',guided.task || guided.title,'household-next-title'),node('p',guided.sub,'household-note'),
-          action(guided.button || 'Start', () => byId('today-action-primary')?.click(),'primary'));
+          action(guided.button || 'Start', () => guided.open ? openRoutineDayDialog() : globalThis.startTodayRoutineAction(guided.instanceId),'primary'));
       } else if (!next) {
         hero.classList.remove('is-tracking');
         hero.append(node('p', items.length ? 'All done for today.' : 'Nothing planned for today yet.', 'household-next-empty'));

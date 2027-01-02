@@ -304,11 +304,12 @@ for (const [name, press] of Object.entries(PRESSES)) test(`${name}: a refusal is
   const after = await page.evaluate(() => window.__after); expect(after).toBeGreaterThan(1900); expect(after).toBeLessThan(2900);
 });
 
-for (const [name, size] of [['PC', PC], ['phone', PHONE]]) test(`${name}: a workout routine that is left comes before Sleep, planned or as a routine, and its button opens the routines; it is not ticked or started`, async ({ page }) => {
-  await openApp(page, size);
-  const add = async (title, source, time) => { const dialog = page.locator('#routine-day-dialog'), form = page.locator('#daily-routine-form'); await page.evaluate(() => openRoutineDayDialog()); await button(dialog, 'Manage routines').click(); await button(page, 'Add routine').click();
+const addRoutine = async (page, title, source, time) => { const dialog = page.locator('#routine-day-dialog'), form = page.locator('#daily-routine-form'); await page.evaluate(() => openRoutineDayDialog()); await button(dialog, 'Manage routines').click(); await button(page, 'Add routine').click();
     await form.locator('[name=title]').fill(title); await form.locator('[name=source]').selectOption(source); await form.locator('[name=mode]').selectOption(time ? 'exact' : 'anytime'); if (time) await form.locator('[name=time]').fill(time); await button(form, 'Save routine').click(); await expect(form).toBeHidden();
     await page.evaluate(() => { for (const open of document.querySelectorAll('dialog[open]')) open.close(); }); };
+for (const [name, size] of [['PC', PC], ['phone', PHONE]]) test(`${name}: a workout routine that is left comes before Sleep, planned or as a routine, and its button opens the routines; it is not ticked or started`, async ({ page }) => {
+  await openApp(page, size);
+  const add = (...args) => addRoutine(page, ...args);
   const next = () => page.evaluate(() => { const action = todayGuidedAction(); return [action.task, action.button]; });
   await add('Gym', 'workout', '18:00'); await addItem(page, 'Sleep'); expect(await next()).toEqual(['Gym', 'Open routines']);
   await page.evaluate(() => startNextPlanItem()); await expect(page.locator('#toast')).toHaveText('Gym. It is in your routines.'); expect(await page.evaluate(() => shownTimer().running)).toBe(false);
@@ -317,4 +318,21 @@ for (const [name, size] of [['PC', PC], ['phone', PHONE]]) test(`${name}: a work
   expect(await page.evaluate(() => [focusModeOn, shownTimer().running])).toEqual([false, false]);
   await add('Bedtime', 'manual'); expect(await next()).toEqual(['Gym', 'Open routines']); await add('Stretch', 'manual', '20:00'); expect(await next()).toEqual(['Stretch', 'Done']); // what can be done here comes first
   await addItem(page, 'Write the report'); expect(await next()).toEqual(['Write the report', 'Start next']); // a workout never comes before a planned task
+});
+
+// Review round 6.
+for (const [name, size] of [['PC', PC], ['phone', PHONE]]) test(`${name}: a routine button that stayed on the screen over midnight never ticks or starts what is first now`, async ({ page }) => {
+  await openApp(page, size); await addRoutine(page, 'Gym', 'workout', '18:00'); await addRoutine(page, 'Bedtime', 'manual');
+  const press = (root, label) => page.evaluate(([root, label]) => { const old = [...document.querySelectorAll(`${root} button`)].find(el => el.textContent.trim() === label); window.__old = old.cloneNode ? old : null; }, [root, label]);
+  const ticked = () => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('ta3-daily-routines')).some(key => Object.keys(JSON.parse(localStorage.getItem(key)).manual || {}).length > 0));
+  const over = () => page.evaluate(() => { window.__skew += 86_400_000; window.__routineOnly = getTodayRoutineAction; const real = getTodayRoutineAction; globalThis.getTodayRoutineAction = (group, workouts) => workouts ? null : real(group); }); // the workout is for that one day only
+  const dialog = page.locator('#routine-day-dialog');
+  // "Open routines" in the card and in the tracking tools: the same words, and only ever the dialog.
+  for (const root of ['#household-next', '#today-action-strip']) { expect(await page.evaluate(() => todayGuidedAction().button)).toBe('Open routines'); await press(root, 'Open routines'); await page.evaluate(() => { const real = todayGuidedAction; void real; window.__old.click(); }); await expect(dialog).toBeVisible(); await page.evaluate(() => document.getElementById('routine-day-dialog').close()); }
+  await press('#household-next', 'Open routines'); await over(); await page.evaluate(() => window.__old.click()); await expect(dialog).toBeVisible(); await page.evaluate(() => document.getElementById('routine-day-dialog').close());
+  expect(await ticked()).toBe(false); expect(await page.evaluate(() => [focusModeOn, shownTimer().running])).toEqual([false, false]);
+  // "Done" of yesterday's routine does not tick today's.
+  await page.evaluate(() => { HouseholdMyDay.refresh(); renderToday(); }); await expect(button(hero(page), 'Done')).toBeVisible(); await press('#household-next', 'Done'); await page.evaluate(() => { window.__skew += 86_400_000; window.__old.click(); });
+  await expect(page.locator('#toast')).toHaveText('The routine changed. Please use the refreshed Up Next action.'); expect(await ticked()).toBe(false);
+  await page.evaluate(() => { HouseholdMyDay.refresh(); renderToday(); }); await button(hero(page), 'Done').click(); await expect.poll(ticked).toBe(true); // the fresh button works
 });
