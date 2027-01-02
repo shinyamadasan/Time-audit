@@ -377,11 +377,11 @@ test('an account without a name shares the start of the email address, and the t
     await her.page.evaluate(() => { currentUser = {...currentUser, displayName: null}; publishPublicStats(); showView('settings'); });
     await until((view, shared) => shared.publisher.displayName === 'alyssa');
     expect((await received()).public.name).toBe('alyssa');
-    await expect(her.page.locator('#partner-sees-list li').last()).toHaveText('The start of your email address as your name, your avatar and time zone, and when your app last updated');
+    await expect(her.lines.last()).toHaveText('The start of your email address as your name, your avatar and time zone, and when your app last updated');
   } finally { await her.context.close(); }
 });
 
-test('My Day tells the partner the truth when the day is not shared, and nothing opens a page of the day', async ({browser}) => {
+test('My Day tells the partner the truth when the day is not shared, and View day shows the totals', async ({browser}) => {
   await setup({sharing: false});
   const her = await open(browser, 'alyssa', {sharing: false});
   await until((view, shared) => view.soFar?.deepMin === 75 && !holdsDay(shared)); // the first record can still say 0: her entries come a moment later
@@ -390,16 +390,12 @@ test('My Day tells the partner the truth when the day is not shared, and nothing
   try {
     const body = page.locator('#household-partner-body');
     await expect(body).toHaveText('Not shared. Alyssa (demo) isn’t sharing their tasks and activities, so this card can’t say what they planned or did. '
-      + 'They can share them in their own Settings › Partner.', {timeout: 30000});
+      + '“View day”, under “Timeline, tracking, planning and other tools” below, shows their deep work and waste time. They can share the rest in their own Settings › Partner.', {timeout: 30000});
     await shot(page.locator('#household-partner'), 'my-day-off-390');
     await page.locator('summary', {hasText: 'Timeline, tracking, planning and other tools'}).click(); // the way the message describes
-    await expect(page.locator('#partner-card').getByRole('button')).toHaveText([/^Nudge/]); // the only control of the partner's line
-    for (const [width, height] of [[390, 844], [1280, 900]]) { await page.setViewportSize({width, height}); await shot(page.locator('#accountability-details'), `partner-line-${width}`); }
-    const left = () => page.evaluate(() => ({page: !!document.getElementById('partner-view-screen'), calls: ['openPartnerView', 'isPartnerViewOpen', 'renderPartnerViewScreen'].filter(name => name in globalThis), words: /\bView day\b/.test(document.getElementById('view-today').textContent) || /Alyssa|[Pp]lanned|No current update/.test(document.getElementById('partner-card').textContent)}));
-    for (const step of ['open', 'after a reload']) {
-      expect(await left(), step).toEqual({page: false, calls: [], words: false});
-      if (step === 'open') { await page.reload(); await expect(body).toContainText('Not shared.', {timeout: 30000}); }
-    }
+    await page.getByRole('button', {name: 'View day', exact: true}).click();
+    for (const words of ['Not shared', 'Deep', '1h 15m', 'Waste']) await expect(page.locator('#partner-view-screen')).toContainText(words);
+    for (const words of DAY_WORDS) await expect(page.locator('#partner-view-screen')).not.toContainText(words);
   } finally { await context.close(); }
 });
 
@@ -421,8 +417,7 @@ test('readable and usable: every width, 200% text, contrast, keyboard and names'
     await expect(lines).toHaveCount(8);
     await expect(tick).toBeFocused();
     await expect(page.getByRole('checkbox', {name: 'Share my tasks, activities and planning numbers', exact: true})).toHaveAccessibleDescription('Saved. This list is up to date.');
-    await expect(page.getByRole('region', {name: `What ${longName} can see now`}).getByRole('list')).toHaveCount(2);
-    await expect(page.getByRole('list', {name: 'Also sent, but not shown in the app:'}).getByRole('listitem')).toHaveCount(4);
+    await expect(page.getByRole('region', {name: `What ${longName} can see now`}).getByRole('list')).toBeVisible();
     await expect(card.getByRole('status')).toHaveText('Saved. This list is up to date.');
     for (const state of ['on', 'claim', 'no-partner']) {
       if (state !== 'on') await page.evaluate(state => { localStorage.removeItem('ta3-partner-uid'); localStorage.setItem('ta3-pair-code', 'ABC123'); _pendingPairClaim = state === 'claim' ? 'cs-me' : null; renderPartnerSettings(); }, state);
@@ -883,9 +878,12 @@ test('an older version on her other device: the partner’s new app does not sho
   try {
     await oldSends();
     await until((view, shared) => holdsDay(shared) && !fullList(view));
-    const card = me.page.locator('#household-partner-body');
+    const card = me.page.locator('#household-partner-body'), screen = me.page.locator('#partner-view-screen');
     await expect(card).toContainText('Not shared.', {timeout: 30000});
-    const seen = await me.page.evaluate(() => ['household-partner', 'household-numbers', 'partner-card'].map(id => document.getElementById(id).textContent).join() + JSON.stringify([partnerShared, partnerViewShared, partnerPlanUpdateShared]));
+    await me.page.evaluate(() => openPartnerView());
+    await expect(screen).toContainText('Not shared');
+    await expect(screen).toContainText('1h 15m');
+    const seen = await me.page.evaluate(() => ['household-partner', 'household-numbers', 'partner-card', 'partner-view-screen'].map(id => document.getElementById(id).textContent).join() + JSON.stringify([partnerShared, partnerViewShared, partnerPlanUpdateShared]));
     for (const words of DAY_WORDS) expect(seen).not.toContain(words);
 
     // Both apps are open and nothing changes: no more writes.
@@ -930,7 +928,7 @@ test('the server refuses to replace an old record: it is tried once, and the car
   } finally { expect((await rules(real)).status).toBe(200); await her.context.close(); }
 });
 
-test('the partner reads "not shared", never "nothing done": My Day card, new and old record, every width and 200% text', async ({browser}) => {
+test('the partner reads "not shared", never "nothing done": page and My Day card, new and old record, every width and 200% text', async ({browser}) => {
   await setup({sharing: false});
   await env.rtdb.seed(`rooms/uid_${HER}/entries/e7`, entry('e7', 'Video site', '13:20', '13:55', {energy: 'waste'}));
   const her = await open(browser, 'alyssa', {sharing: false});
@@ -938,30 +936,41 @@ test('the partner reads "not shared", never "nothing done": My Day card, new and
   await until(view => view.soFar?.deepMin === 75 && view.soFar.wasteMin === 35);
   await her.context.close();
   const name = 'Maximiliana-Alexandrina-Konstantinopolitanskaya', clean = (await received()).shared;
-  const {context, page} = await open(browser, 'me', {sharing: false}), body = page.locator('#household-partner-body');
+  const {context, page} = await open(browser, 'me', {sharing: false}), body = page.locator('#household-partner-body'), screen = page.locator('#partner-view-screen');
   const zeros = /nothing|no time|no priorities|no upcoming|0 of|completed|hasn’t shared/i;
   try {
     for (const [form, record] of [['new record', clean], ['old record', oldForm()], ['long name', {...clean, publisher: {...clean.publisher, displayName: name}}], ['no totals', {...clean, partnerView: null}]]) {
       await env.rtdb.seed(`uid_${HER}/shared`, record);
       const who = form === 'long name' ? name : 'Alyssa (demo)';
-      await expect(body, form).toHaveText(`Not shared. ${who} isn’t sharing their tasks and activities, so this card can’t say what they planned or did. They can share them in their own Settings › Partner.`, {timeout: 30000});
+      await expect(body, form).toHaveText(`Not shared. ${who} isn’t sharing their tasks and activities, so this card can’t say what they planned or did. “View day”, under “Timeline, tracking, planning and other tools” below, shows their deep work and waste time. They can share the rest in their own Settings › Partner.`, {timeout: 30000});
       await expect(page.locator('#household-numbers-partner'), form).toContainText(`${who} isn’t sharing planning numbers.`);
-      expect(await body.textContent(), form).not.toMatch(zeros);
-      if (form === 'old record' || form === 'no totals') continue;
+      await page.evaluate(() => openPartnerView());
+      await expect(screen.getByRole('heading', {name: 'Not shared'}), form).toBeVisible();
+      await expect(screen, form).toContainText(`${who} isn’t sharing their activities, times and priorities. This page can’t say what they planned or did.`);
+      if (form === 'no totals') await expect(screen).not.toContainText('Deep'); // not known is not 0
+      else { await expect(screen, form).toContainText('1h 15m'); await expect(screen, form).toContainText('35m'); }
+      expect(await body.textContent() + await screen.textContent(), form).not.toMatch(zeros);
+      if (form === 'old record' || form === 'no totals') { await page.evaluate(() => closePartnerView()); continue; }
       for (const width of [320, 360, 390, 1280]) for (const text of [100, 200]) {
         await page.setViewportSize({width, height: 844});
         await page.evaluate(text => { document.documentElement.style.fontSize = `${text}%`; }, text);
-        const box = page.locator('#household-partner');
-        const found = await box.evaluate(el => ({out: [...el.querySelectorAll('*')].filter(node => node.getClientRects().length && (node.getBoundingClientRect().right > innerWidth + 1 || node.getBoundingClientRect().left < -1)).map(node => node.className || node.tagName), wide: el.scrollWidth - el.clientWidth}));
-        expect(found, `${form}, ${width} px, ${text}%`).toEqual({out: [], wide: 0});
-        if (form === 'new record') await shot(box, `partner-card-off-${width}${text === 200 ? '-text200' : ''}`);
+        for (const [place, box] of [['page', screen], ['card', page.locator('#household-partner')]]) {
+          if (place === 'card') await page.evaluate(() => closePartnerView());
+          else await expect(box.locator('.pv-not-shared h2')).toHaveCSS('font-size', `${16 * text / 100}px`); // it grows with the text
+          const found = await box.evaluate(el => ({out: [...el.querySelectorAll('*')].filter(node => node.getClientRects().length && (node.getBoundingClientRect().right > innerWidth + 1 || node.getBoundingClientRect().left < -1)).map(node => node.className || node.tagName), wide: el.scrollWidth - el.clientWidth}));
+          expect(found, `${form}, ${place}, ${width} px, ${text}%`).toEqual({out: [], wide: 0});
+          if (form === 'new record') await shot(box, `partner-${place}-off-${width}${text === 200 ? '-text200' : ''}`);
+        }
+        await page.evaluate(() => openPartnerView());
       }
-      await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+      await page.evaluate(() => { closePartnerView(); document.documentElement.style.fontSize = ''; });
       await page.setViewportSize(PHONE);
     }
     // A record of yesterday: her last update is old, and that is all it says.
     await env.rtdb.seed(`uid_${HER}/shared`, {...clean, publisher: {...clean.publisher, dateKey: YESTERDAY, updatedAt: NOW - DAY}, today: {dateKey: YESTERDAY}});
     await expect(body).toContainText('no current-day shared update');
+    await page.evaluate(() => openPartnerView());
+    await expect(screen).toContainText('No current update');
   } finally { await context.close(); }
 });
 

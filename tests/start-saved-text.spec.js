@@ -170,7 +170,7 @@ for (const [kind, text] of Object.entries({
     await expect(mine.locator('h3')).toHaveText('You');
     await expect(mine).not.toContainText('pwn');
     expect(await page.locator('#household-partner-body .household-item-title').allTextContents()).toEqual(expect.arrayContaining([text]));
-    expect(await page.locator('#household-partner-title').textContent()).toContain(text);
+    expect(await page.locator('#partner-card .partner-stats').textContent()).toContain(text);
 
     for (const name of ['braindump', 'week', 'reflect', 'life', 'learning', 'career', 'settings', 'today']) {
       await page.evaluate(name => document.getElementById(`nav-${name}`).click(), name);
@@ -182,7 +182,8 @@ for (const [kind, text] of Object.entries({
     for (const [what, open] of Object.entries({
       month: () => { showView('week'); selectWeekDay('month'); }, today: () => selectWeekDay('2026-12-24'), yesterday: () => selectWeekDay('2026-12-23'),
       'day before on My Day': () => { showView('today'); setViewDate('2026-12-23'); }, 'reflections list': () => openReflectionsHistory(),
-      'data doctor': () => { showView('settings'); runDataDoctor(); }, 'activity names': () => renderActivityCleanup(), devices: () => updateSyncUI(),
+      'day of the partner': () => { showView('today'); openPartnerView(); },
+      'data doctor': () => { closePartnerView(); showView('settings'); runDataDoctor(); }, 'activity names': () => renderActivityCleanup(), devices: () => updateSyncUI(),
     })) {
       await page.evaluate(`(${open})()`);
       await page.waitForTimeout(150);

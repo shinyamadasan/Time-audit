@@ -288,7 +288,7 @@ test('the viewer reads a past day: after sharing is turned off, or sign-out, the
   } finally { await her.context.close(); await viewer.context.close(); }
 });
 
-test('no other surface reads the previous list: own list, counts and partner line', async ({browser}) => {
+test('no other surface reads the previous list: own list, counts, partner line and partner day', async ({browser}) => {
   await setup({items: null});
   const viewer = await openViewer(browser, {now: MIDNIGHT + HOUR});
   const her = await openHer(browser, {now: MIDNIGHT + HOUR});
@@ -308,6 +308,9 @@ test('no other surface reads the previous list: own list, counts and partner lin
     await expect(page.locator('#household-numbers-partner')).toHaveCount(1);
     // Her numbers column (TASK-107) does change when her update arrives; it holds numbers only, never a task.
     for (const title of TITLES) await expect(page.locator('#household-numbers-partner')).not.toContainText(title);
+    await page.evaluate(() => openPartnerView());
+    await expect(page.locator('#partner-view-screen')).toContainText('Alyssa');
+    for (const title of TITLES) await expect(page.locator('#partner-view-screen')).not.toContainText(title);
   } finally { await her.context.close(); await viewer.context.close(); }
 });
 

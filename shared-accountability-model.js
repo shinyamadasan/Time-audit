@@ -58,6 +58,19 @@ export function isSharedTodayFresh(nowMs, publisherTimezone, sharedTodayDateKey)
   }
 }
 
+/** Calm, coarse freshness copy — never second-by-second, never presence/"last seen". */
+export function formatFreshness(nowMs, updatedAt) {
+  if (!Number.isFinite(updatedAt)) return '';
+  const diffMs = Math.max(0, nowMs - updatedAt);
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 15) return 'Updated recently';
+  if (mins < 60) return `Updated ${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `Updated ${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return `Updated ${days}d ago`;
+}
+
 /**
  * Builds the exact `/shared` payload — allowlist-constructed field by field, never by
  * spreading an existing internal object. Anything not explicitly read here cannot leak.
@@ -159,6 +172,6 @@ export function validateSharedPayload(value) {
 
 const api = {
   deriveTodayItemStatus, deriveTomorrowPrepStatus, dateKeyInTimezone, isSharedTodayFresh,
-  buildSharedPayload, sharedPayloadWithoutDay, sharedPayloadSignature, validateSharedPayload
+  formatFreshness, buildSharedPayload, sharedPayloadWithoutDay, sharedPayloadSignature, validateSharedPayload
 };
 globalThis.SharedAccountabilityModel = api;

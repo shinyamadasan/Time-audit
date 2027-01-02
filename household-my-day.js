@@ -54,7 +54,7 @@
     const grid = node('div',null,'household-grid'); root.append(grid);
     // TASK-116: the first column holds what the morning needs: priorities with "+ Add", yesterday's open tasks, the tools.
     const column = node('div',null,'household-column'); grid.append(column);
-    for (const [id,title] of [['mine','My tasks'],['partner','Partner’s shared tasks']]) {
+    for (const [id,title] of [['mine','My priorities'],['partner','Partner’s shared tasks']]) {
       const card = node('section',null,'command-tile household-card'); card.id = `household-${id}`;
       const heading = node('h2',title); heading.id = `${card.id}-title`; card.setAttribute('aria-labelledby',heading.id);
       if (id === 'mine') {
@@ -520,7 +520,7 @@
       unavailable:`${name}’s shared day is unavailable. Partner sharing has to be connected on both sides in Settings › Partner.`,
       'not-published':`${name} hasn’t shared a day yet.`,
       stale:`${name} has no current-day shared update. The previous list is not shown as today’s work.`,
-      'not-shared':`Not shared. ${name} isn’t sharing their tasks and activities, so this card can’t say what they planned or did. They can share them in their own Settings › Partner.`,
+      'not-shared':`Not shared. ${name} isn’t sharing their tasks and activities, so this card can’t say what they planned or did. “View day”, under “Timeline, tracking, planning and other tools” below, shows their deep work and waste time. They can share the rest in their own Settings › Partner.`,
       error:'The shared list could not be read safely. Nothing is shown rather than a partial list.'
     };
     if (view.state === 'ready' || previous) {

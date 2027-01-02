@@ -6772,25 +6772,6 @@ stop and ask: saved tasks, sessions, SOP links or tracked time could be lost or 
 review: Codex, independent, nine rounds; round 9 APPROVED d7767d0a (app code 7b3a06d1).
 released 2027-01-01 (d7767d0a) on the owner's own yes ("yes, to all", Orchestrator chat); hosted run 53117037085 green, 16 of 16, attempt 2, before it; 125 of 125 live files match.
 
-### TASK-159 - No page of the partner's day
-status: review
-owner: claude (at the owner's request); independent review by Codex
-source: owner-direct (the owner's own messages read in the Orchestrator chat, thread 8544d97b-3751-4e3d-a478-b73763621991)
-priority: P2
-depends-on: TASK-158
-context: 2027-01-02, message a5884e64-60af-4f17-a6af-421a34fba576 about the button "View day", and a2820e98-07a7-4d83-a931-8e87347a8433: "yes, remove it, ...".
-files: index.html, household-my-day.js and .css, partner-view.css, storage.js, focus-mode.js, learning-finish-ui.js, shared-accountability-model.js, style.css, www mirrors, tests
-
-goal: the button "View day" and the page it opens are gone, on PC and phone.
-acceptance:
-  - [x] nothing can open the page: no button, no element, no function; also after a reload
-  - [x] the partner's line on My Day holds the planning streak and Nudge (20 hours between two, as before), not "name - Not planned"
-  - [x] no text sends anyone to "View day"; Settings says which data is sent and no longer shown
-  - [x] the partner's card at the top is otherwise the same; what is sent, the sharing switch, Functions and rules are the same
-  - [x] what the page's tests protected about the sent record is still tested, on the record itself
-constraints: display only. What is sent or stored for the partner does not change.
-stop and ask: it needs such a change.
-
 ### TASK-158 - A tick shows at once
 status: review
 owner: claude (at the owner's request); independent review by Codex

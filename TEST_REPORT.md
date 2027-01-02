@@ -7866,8 +7866,3 @@ After the pictures: my-day-morning 58 of 58 (the name stays in its place, new), 
 Closed too early (5 new cases): five quick ticks on a server of 2 s then a reload, at once and while the lists are read; an unsent Undo; done elsewhere, another account, a second open window; a tick of today while its timer stops. Own find: a closing page's requests fail, so it took its own note away; the note now stays until the refusal was shown for a second.
 After the first review: one new case for each finding (10 cases, one holds two). Storage really filled up; midnight during a slow stop; refused then saved; OK with a second window that holds a note; eight names at 320 px and 200% text; the server
 not reachable for 20 s, then reachable; other day and other account; two windows; the count; the list "Completed"; the button. faster-tick 8 of 8, my-day-morning 70 of 70. Unit steps 117: 3347 passed, 1 skipped.
-
-## No page of the partner's day (TASK-159) · 2027-01-02 (Claude, the builder)
-partner-view.spec.js now reads the record the partner's app holds (statuses, totals, timeline kinds, time zone, dedupe, cap, clean-up at unlink and sign-out). Removed with the page: its 4 phone-layout cases, its "no controls" case and its case above Focus.
-partner-view, personal-day-boundary, wife-shared-accountability, today-persistent-sections, partner-sharing-text: pass.
-Wider run: 249 of 253. Three failures were tests that still read the removed line or did not wait for the next redraw: adapted. The fourth (real Tab presses, Focus controls) passed 8 of 8 when repeated, here and on the version before. Then start-saved-text, partner-view, status-passthrough and quiet-status: 53 of 53. Unit steps 117: 3345 passed, 1 skipped.

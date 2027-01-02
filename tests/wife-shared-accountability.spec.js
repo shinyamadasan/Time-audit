@@ -304,7 +304,7 @@ test.describe('Wife/Shared Accountability V1', () => {
     await closeWhenAnswered(ctxA, ctxB);
   });
 
-  test('the partner receives Not started, Logged and Done, and the tomorrow status; their line on My Day has no control but Nudge', async ({ browser }) => {
+  test('partner card shows read-only Planned/Worked on/Done and Tomorrow prep status; no editing controls', async ({ browser }) => {
     const shared = makeSharedDb();
     const ctxA = await browser.newContext();
     const ctxB = await browser.newContext();
@@ -341,21 +341,26 @@ test.describe('Wife/Shared Accountability V1', () => {
     });
     await settle(alice); await settle(bob);
 
-    await bob.waitForFunction(() => partnerShared?.tomorrow?.prepStatus === 'open-day');
+    await bob.waitForFunction(() => document.getElementById('partner-card')?.textContent.includes('Open day'));
     const cardText = await bob.evaluate(() => document.getElementById('partner-card').textContent);
-    const cardHtml = await bob.evaluate(() => document.getElementById('partner-card').innerHTML);
-    const got = await bob.evaluate(() => partnerViewShared.today.priorities.map(({ title, statusLabel }) => [title, statusLabel]));
-
-    expect(got).toEqual([['Planned only', 'Not started'], ['In progress task', 'Logged'], ['Finished task', 'Done']]);
-    expect(cardText).not.toMatch(/ALICE|Open day|Planned only|In progress task|Finished task/);
     await openMyDayTools(bob);
-    await expect(bob.locator('#partner-card').getByRole('button')).toHaveText([/Nudge/]);
+    await bob.getByRole('button', { name: 'View day', exact: true }).click();
+    const cardHtml = await bob.evaluate(() => document.getElementById('partner-view-screen').innerHTML);
+    const detailText = await bob.evaluate(() => document.getElementById('partner-view-screen').textContent);
+
+    expect(cardText).toContain('Open day'); // tomorrow prep status
+    expect(detailText).toContain('Planned only');
+    expect(detailText).toContain('In progress task');
+    expect(detailText).toContain('Finished task');
+    expect(detailText).toContain('Planned');
+    expect(detailText).toContain('Logged');
+    expect(detailText).toContain('Done');
 
     // Read-only: no partner-task control markup (checkbox/edit/delete/start affordances).
     expect(cardHtml).not.toMatch(/onclick="[^"]*(toggle|remove|edit|start)PlanItem/i);
 
     // No surveillance/scoring vocabulary anywhere in the rendered card.
-    const lower = `${cardText} ${JSON.stringify(got)}`.toLowerCase();
+    const lower = `${cardText} ${detailText}`.toLowerCase();
     for (const bad of ['score', 'ahead', 'behind', 'winning', 'productivity', '%']) {
       expect(lower.includes(bad)).toBe(false);
     }
@@ -381,7 +386,10 @@ test.describe('Wife/Shared Accountability V1', () => {
       items: [{ id: 'p1', task: 'Some priority', done: false, when: '', updatedAt: Date.now() }]
     });
     await settle(alice); await settle(bob);
-    await bob.waitForFunction(() => partnerViewShared?.today?.priorities?.[0]?.title === 'Some priority');
+    await bob.waitForFunction(() => document.getElementById('partner-card')?.textContent.includes('Not planned'));
+    await openMyDayTools(bob);
+    await bob.getByRole('button', { name: 'View day', exact: true }).click();
+    await bob.waitForFunction(() => document.getElementById('partner-view-screen').textContent.includes('Some priority'));
 
     // Alice disconnects.
     await alice.evaluate(() => removePair());
@@ -424,10 +432,9 @@ test.describe('Wife/Shared Accountability V1', () => {
     });
     await settle(alice); await settle(bob);
 
-    await bob.waitForFunction(() => partnerShared?.publisher?.dateKey === '2020-01-01'); // it arrived
-    const bobText = await bob.evaluate(() => { renderPartnerCard(); return document.getElementById('view-today').textContent; });
+    const bobText = await bob.evaluate(() => document.getElementById('partner-card').textContent);
     expect(bobText).not.toContain('Old stale priority');
-    expect(await bob.evaluate(() => document.getElementById('partner-card').textContent)).not.toContain('Planned');
+    expect(bobText).toContain('No current update');
 
     await closeWhenAnswered(ctxA, ctxB);
   });
@@ -467,11 +474,10 @@ test.describe('Wife/Shared Accountability V1', () => {
     // No uncaught exception reached the page from the render pass.
     expect(bobErrors).toEqual([]);
 
-    await bob.waitForFunction(() => partnerShared?.publisher?.timezone === 'Not/AZone'); // it arrived
-    const bobText = await bob.evaluate(() => { renderPartnerCard(); return document.getElementById('view-today').textContent; });
+    const bobText = await bob.evaluate(() => document.getElementById('partner-card').textContent);
     expect(bobText).not.toContain('Recognizable current-looking priority'); // never shown as Today
-    expect(await bob.evaluate(() => SharedAccountabilityModel.isSharedTodayFresh(Date.now(), partnerShared.publisher.timezone, partnerShared.today.dateKey))).toBe(false); // fails CLOSED, not open
-    expect(await bob.evaluate(() => document.getElementById('partner-card').style.display)).not.toBe('none'); // partner is still linked — card stays visible, doesn't just vanish
+    expect(bobText).toContain('No current update'); // fails CLOSED, not open
+    expect(await bob.evaluate(() => document.getElementById('partner-card').style.display)).not.toBe('none'); // partner is still linked — card stays visible with the calm placeholder, doesn't just vanish
 
     await closeWhenAnswered(ctxA, ctxB);
   });
