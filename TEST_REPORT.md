@@ -7880,6 +7880,11 @@ Not checked: a real phone, a screen reader, the live account, the real partner's
 ### Added after ecf10be5, tests and this record only: same name, time on one
 Two cases in tests/partner-sharing-text.spec.js: two tasks with the same name, time logged on the first or on the second only. The partner gets both, only that one is "Logged". Pass on the unchanged app code. Counter-check: with the link to the task ignored in `planTrackedMinFor()` both cases fail.
 
+### Hosted run 53293420250 (ecf10be5): four red cases in tests/settings-sync.spec.js
+"sharing OFF, then a task changes and the assistant's refresh runs" (4 cases) waited for a record after a changed task, with sharing OFF. Before TASK-160 such a change wrote the record again, with the same content and a new time. Now the record with OFF holds nothing of
+a task, so a changed task alone sends nothing. The app is as meant; the builder had not run this file before the push. The cases now also log time on the new task, which still moves "last shared update", so a record is really sent while the day holds a new task, a tick and time.
+What they check is the same: that record holds no list, the partner never gets the list back, and the last step shows that the check can fail. 4 of 4.
+
 ### The unit cases that TASK-160 removed, and where the rest is tested
 Compared: 23fc8cee -> ecf10be5, all *.test.js. 44 cases gone, 16 new. By reading; the unit suite passes (3,318, 1 skipped).
 PV = partner-view-model.test.js, SA = shared-accountability-model.test.js, PN = planning-numbers.test.js, MD = household-my-day-model.test.js.
