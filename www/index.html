@@ -6288,6 +6288,8 @@ function renderAccountingReview() {
   try { items = accountingReviewItems(); } catch { items = []; }
   // Keep keyboard focus on the same action across a re-render (review should-fix).
   const focused = el.contains(document.activeElement) ? document.activeElement.dataset.reviewKey || null : null;
+  // And a first press: "Confirm log" must not turn back into "Log this time" under the finger. Only while the line still says the same.
+  const asked = new Map([...el.querySelectorAll('[data-asked]')].map(btn => [btn.dataset.reviewKey, btn.parentNode.firstChild.textContent]));
   el.textContent = '';
   el.hidden = !items.length;
   if (!items.length) { el.removeAttribute('data-phase'); return; }
@@ -6329,6 +6331,7 @@ function renderAccountingReview() {
     else row.append(accountingReviewButton('Dismiss', null, () => dismissAccountingNotice(item.id), `dismiss:${item.id}`));
     el.append(row);
   }
+  for (const btn of el.querySelectorAll('button')) if (asked.get(btn.dataset.reviewKey) === btn.parentNode.firstChild.textContent) btn.ask?.();
   if (focused) el.querySelector(`[data-review-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 function accountingReviewButton(label, confirmLabel, action, key) {
@@ -6337,9 +6340,10 @@ function accountingReviewButton(label, confirmLabel, action, key) {
   btn.style.pointerEvents = 'auto'; // the status dock passes taps through except on its own buttons
   btn.style.minHeight = '44px';     // the workspace's touch-target minimum
   let armed = !confirmLabel;
+  if (confirmLabel) btn.ask = () => { armed = true; btn.textContent = confirmLabel; btn.dataset.asked = ''; };
   btn.onclick = async () => {
-    if (!armed) { armed = true; btn.textContent = confirmLabel; return; }
-    btn.disabled = true;
+    if (!armed) { btn.ask(); return; }
+    delete btn.dataset.asked; btn.disabled = true;
     try { await action(); } finally { renderTimeAckStatus(); }
   };
   return btn;

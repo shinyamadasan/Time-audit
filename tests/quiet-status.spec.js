@@ -280,3 +280,16 @@ test('a routine for later today comes before Sleep, also while something else ru
   await page.evaluate(() => startOrSwitchTask('Walk the dog')); await settled(page); await page.evaluate(() => startNextPlanItem()); expect(await page.evaluate(() => shownTimer().task)).toBe('Walk the dog'); await page.evaluate(() => stopAndLog()); await settled(page);
   await page.evaluate(() => { window.__routines = { Later: 'Skin care' }; }); expect(await next()).toBe('Skin care'); await page.evaluate(() => { window.__routines = {}; }); expect(await next()).toBe('Sleep');
 });
+test('a redraw of the list to review does not take back "Confirm log" between two presses; another line under the same name asks again', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => { window.__logged = 0; window.__why = 'the other device was first';
+    window.accountingReviewItems = () => [{ id: 'k1', kind: 'held', held: true, loggable: true, label: 'Stop', activity: 'Laundry', why: window.__why, span: [Date.now() - 600_000, Date.now() - 300_000], gaps: [] }];
+    window.logAccountingKept = async () => { window.__logged++; }; renderAccountingReview(); });
+  const list = page.locator('#accounting-review'), redraw = () => page.evaluate(() => renderTimeAckStatus());
+  await button(list, 'Log this time').click(); await redraw(); await redraw();
+  await expect(button(list, 'Archive')).toHaveCount(1); // only what was pressed
+  await button(list, 'Confirm log').click(); await expect.poll(() => page.evaluate(() => window.__logged)).toBe(1);
+  await expect(button(list, 'Log this time')).toHaveCount(1); // used: it asks again
+  await button(list, 'Log this time').click(); await page.evaluate(() => { window.__why = 'the server refused it'; }); await redraw();
+  await expect(button(list, 'Log this time')).toHaveCount(1); expect(await page.evaluate(() => window.__logged)).toBe(1);
+});
