@@ -193,7 +193,7 @@ for (const artifact of artifacts) {
         expect(await page.evaluate(() => accountingTransportState())).toBe('unverified');
         expect(await retainedAccountingResult(page, 'stop')).toBe(true);
         expect(await page.evaluate(() => ({ running, entries, lastUndoAction }))).toEqual({ running: false, entries: [], lastUndoAction: null });
-        await expect(page.locator('#ordinary-provisional')).toContainText('Offline release');
+        await expect(page.locator('#ordinary-provisional')).toContainText('Offline release', { timeout: 15_000 });
         expect((await remote(world, uid)).entries).toEqual([]);
 
         await page.unroute(roomPattern(uid)); await page.unroute(`http://127.0.0.1:${emulator.port}/rooms/uid_${uid}/**`);

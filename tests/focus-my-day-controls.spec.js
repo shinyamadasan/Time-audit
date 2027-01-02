@@ -212,7 +212,8 @@ async function expectControls(page, state, names) {
   // A line of the app's own can arrive in the very moment of measuring; the screen makes room before that frame is drawn. So look once more.
   if (seen.hidden.length) { await settled(page); seen = await controls(page); }
   // TASK-154: with nothing to say there is no notice.
-  if (['work', 'Break'].includes(state)) expect(seen.notice, `${state}: no notice`).toBe(0);
+  const stands = await page.evaluate(() => !document.getElementById('focus-recovery-status').hidden);
+  if (['work', 'Break'].includes(state) && !stands) expect(seen.notice, `${state}: no notice`).toBe(0);
   else expect(seen.notice, `${state}: the notice is on the screen`).toBeGreaterThan(0);
   expect(seen.hidden, state).toEqual([]);
   expect(await screen(page).evaluate(el => el.scrollTop), `${state}: not scrolled`).toBe(0);
@@ -274,7 +275,7 @@ for (const [width, height] of [[360, 740], [360, 560], [1280, 900], [640, 450]])
   await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
   for (const phase of ['work', 'break']) {
     if (phase === 'break') await toBreak(page);
-    await quiet(page); await doubleText(page);
+    await quiet(page); await standing(page); await doubleText(page);
     expect(await page.locator('#focus-hide-btn').evaluate(el => getComputedStyle(el).fontSize)).toBe('24px');
     await expectControls(page, phase, phase === 'break' ? BREAK : WORK);
     if (phase === 'break') expect(await page.evaluate(() => document.getElementById('focus-hide-btn').getBoundingClientRect().top - document.getElementById('focus-start-btn').getBoundingClientRect().bottom), 'one below the other').toBeGreaterThan(0);
@@ -389,7 +390,7 @@ for (const device of [PC, PHONE]) for (const motion of ['no-preference', 'reduce
   await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
   await button(page, 'Hide · keep running').click();
   await expect(screen(page)).not.toHaveClass(/open/);
-  await drain(page);
+  await drain(page); await standing(page);
   const field = page.locator('#command-capture-text');
   await field.evaluate(el => el.closest('details')?.setAttribute('open', ''));
   await lateMove(page);
@@ -739,7 +740,7 @@ for (const [width, height] of [[568, 320], [740, 360]]) for (const kind of ['reg
   let hideAt;
   for (const saving of [false, true]) {
     await savingLine(page, saving);
-    if (!saving) await quiet(page);
+    if (!saving) { await quiet(page); await standing(page); }
     await expectControls(page, saving ? 'Break, saving' : 'Break', BREAK);
     const at = await boxes(page);
     await shot(page, `clock-${width}x${height}-${kind}${saving ? '-saving' : ''}`);
@@ -757,7 +758,7 @@ for (const [width, height] of [[360, 640], [1280, 900], [568, 320]]) test(`${wid
     if (phase === 'break') await toBreak(page);
     for (const saving of [false, true]) {
       await savingLine(page, saving);
-      if (!saving) await quiet(page);
+      if (!saving) { await quiet(page); await standing(page); }
       await page.evaluate(() => { // the notice's own buttons (Check now, Try again) stand in its lines
         if (!document.getElementById('test-action')) [...document.querySelectorAll('#status-dock > *')].find(line => line.getClientRects().length && line.id !== 'test-saving').append(Object.assign(document.createElement('button'), { id: 'test-action', textContent: 'Check now' }));
         showToast('Accounting retained: inspection-unconfirmed');

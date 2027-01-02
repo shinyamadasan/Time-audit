@@ -84,6 +84,7 @@ for (const [name, size] of [['PC', PC], ['phone', PHONE]]) {
     expect(await page.evaluate(() => accountingHasPending())).toBe(true); // it really is on its way
     await expect(card(page)).toContainText('Tracking now'); await shot(page, `${name}-start`);
     await expect(page.locator('#hero-elapsed')).toHaveText('0m'); await expect(page.locator('#timer-status')).toHaveText('Pinging every 30 min');
+    expect(await shown(page)).toEqual([]); // a reload starts a new list
     await page.reload(); await expect(card(page)).toContainText('Write the report'); await settled(page); await ready(page);
     expect(await shown(page)).toEqual([]);
     await advance(page, 600); await page.evaluate(() => startOrSwitchTask('Call the bank')); await settled(page); await expect(card(page)).toContainText('Call the bank');
@@ -106,9 +107,10 @@ for (const [name, size] of [['PC', PC], ['phone', PHONE]]) {
     await advance(page, 11); await expect(card(page)).toContainText('Tracking now · not synced yet'); await expect(page.locator('#timer-status')).toHaveText('Not synced yet');
     await page.evaluate(() => renderTimeAckStatus()); expect(await shown(page)).toEqual([]); await shot(page, `${name}-unsent`);
     await advance(page, 1200); await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden();
-    await advance(page, 11); await expect(hero(page)).toContainText('Saved, not sent yet'); expect(await shown(page)).toEqual([]); // its own row says it
-    await page.evaluate(() => startOrSwitchTask('Walk the dog')); await advance(page, 900); await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden(); // no list shows this one
-    await expect(dock(page)).toHaveText('Not synced yet: Walk the dog 15m. Saved on this device.'); await shot(page, `${name}-unsent-stopped`);
+    await advance(page, 11); await expect(hero(page)).toContainText('Saved, not sent yet');
+    await expect(dock(page)).toHaveText('Not synced yet: Write the report 20m. Saved on this device.');
+    await page.evaluate(() => startOrSwitchTask('Walk the dog')); await advance(page, 900); await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden();
+    await expect(dock(page)).toHaveText('Not synced yet: Write the report 20m, Walk the dog 15m. Saved on this device.'); await shot(page, `${name}-unsent-stopped`);
     await expect(page.locator('body')).not.toContainText(jargon, { useInnerText: true });
     await back(page); await expect(dock(page)).not.toContainText(/./, { useInnerText: true });
     expect(await page.evaluate(() => entries.map(entry => [entry.activity, entry.blockIntervalMin]))).toEqual([['Walk the dog', 15], ['Write the report', 20]]);
@@ -193,10 +195,34 @@ test('a notice that has nothing to say does not redraw itself for ever', async (
   await page.evaluate(() => renderTimeAckStatus()); expect(await page.evaluate(() => _quietLook)).toBe(null);
 });
 
-test('with a routine, My Day and "Start next" name the same thing, and a routine for sleep is not first either', async ({ page }) => {
+test('a routine for sleep is not first either; "Start next" starts a planned task and never ticks a routine', async ({ page }) => {
   await openApp(page); await addItem(page, 'Sleep');
-  await page.evaluate(() => { window.__routines = { Anytime: 'Stretch' }; window.__started = 0; globalThis.getTodayRoutineAction = group => window.__routines[group] ? { task: window.__routines[group], title: window.__routines[group], button: 'Done', sub: '' } : null; globalThis.startTodayRoutineAction = () => { window.__started++; }; });
-  expect(await page.evaluate(() => todayGuidedAction().task)).toBe('Stretch'); await page.evaluate(() => startNextPlanItem()); expect(await page.evaluate(() => [window.__started, shownTimer().running])).toEqual([1, false]);
-  await page.evaluate(() => { window.__routines = { Now: 'Sleep' }; }); await addItem(page, 'Write the report', { when: '13:30' });
+  await page.evaluate(() => { window.__routines = { Anytime: 'Stretch' }; window.__ticked = 0; globalThis.getTodayRoutineAction = group => window.__routines[group] ? { task: window.__routines[group], title: window.__routines[group], button: 'Done', sub: '' } : null; globalThis.startTodayRoutineAction = () => { window.__ticked++; }; });
+  expect(await page.evaluate(() => todayGuidedAction().task)).toBe('Stretch'); await page.evaluate(() => startNextPlanItem()); await settled(page); expect(await page.evaluate(() => [window.__ticked, shownTimer().task])).toEqual([0, 'Sleep']);
+  await page.evaluate(() => stopAndLog()); await settled(page); await page.evaluate(() => { window.__routines = { Now: 'Sleep' }; }); await addItem(page, 'Write the report', { when: '13:30' });
   expect(await page.evaluate(() => todayGuidedAction().task)).toBe('Write the report'); await page.evaluate(() => startNextPlanItem()); await settled(page); await expect(card(page)).toContainText('Write the report');
+});
+
+// Review round 2.
+test('unsent time of a task whose row is folded away is named, also after a reload', async ({ page }) => {
+  await openApp(page); await addItem(page, 'Write the report'); const id = await addItem(page, 'Water the plants', { kind: 'task' }); await cut(page);
+  await page.evaluate(id => DailyCommandCenter.startTask(PlanAuthority.current().id, id, accountLocalKey('command-center'), false), id); await advance(page, 900); await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden();
+  await advance(page, 11); await expect(dock(page)).toHaveText('Not synced yet: Water the plants 15m. Saved on this device.');
+});
+
+test('phone use that is stored and not sent, and a routine step that failed, are not silent without a connection; a manual log is named beside a phone question', async ({ page }) => {
+  await openApp(page);
+  const live = (name, extra = {}) => page.evaluate(([name, extra]) => { const me = accountingIdentity(); return accountingUnsentIsShown([{ id: 'x', uid: me.uid, device: me.device, phase: 'captured', at: Date.now(), input: { name, ...extra } }], false); }, [name, extra]);
+  expect([await live('native-usage'), await live('retro-log', { records: [{ store: 'entries', after: { id: 'a' } }] }), await live('hydrate-accounting')]).toEqual([false, false, true]);
+  await cut(page); await page.evaluate(() => { void stageAccountingChange('retro-log', draft => { const ts = Date.now(), entry = { id: ts, ts, tsStart: ts - 1_200_000, blockIntervalMin: 20, date: toDateKey(new Date(ts)), activity: 'Lunch', energy: 'neutral', onPlan: true, retro: true }; entry.category = getBucket(entry); draft.entries.unshift(entry); }); });
+  await page.waitForFunction(() => accountingHasPending()); await page.evaluate(() => { const real = phoneUsageHasRequest; phoneUsageHasRequest = () => window.__phone || real(); window.__phone = true; renderTimeAckStatus(); });
+  await advance(page, 11); await expect(dock(page)).toContainText('Phone usage has a retained query.'); await page.evaluate(() => renderTimeAckStatus()); await expect(dock(page)).toContainText('Not synced yet. Your changes are saved on this device'); await expect(button(dock(page), 'Check now')).toBeVisible();
+  await page.evaluate(() => { window.__phone = false; accountingEffectsWait = () => true; renderTimeAckStatus(); }); await expect(button(dock(page), 'Check now')).toBeVisible();
+});
+
+for (const end of ['Away', 'Break']) test(`the end of ${end} without a connection is one line that names the time, not two`, async ({ page }) => {
+  await openApp(page); await page.evaluate(() => _startTimer('Walk the dog')); await settled(page); await advance(page, 600);
+  await page.evaluate(end => end === 'Away' ? startAway('Lunch') : startBreak(10), end); await settled(page); await cut(page); await advance(page, 300);
+  await page.evaluate(end => { void (end === 'Away' ? toggleAway() : endBreak()); }, end); await page.waitForFunction(() => accountingHasPending()); await advance(page, 11); await page.evaluate(() => renderTimeAckStatus());
+  await expect(dock(page)).toContainText('Not synced yet: '); await expect(dock(page)).not.toContainText('Your changes are saved');
 });

@@ -5252,9 +5252,8 @@ function renderOrdinaryProvisional() {
   const words = choice ? `${active ? 'Running, saved' : 'Saved'} on this device — waiting for your choice about older time` : _ordinaryWaitsForRoom ? active ? 'Running, saved on this device — waiting for room' : 'Saved on this device — waiting for room'
     : unsent ? 'Not synced yet' : active ? `Pinging every ${Math.round(view.frame.totalSecs / 60)} min` : 'Ready';
   if (panel && !needed) {
-    // A planned task that is left says "Saved, not sent yet" in its own row; a completed one only says "Done".
-    const rows = unsent && view.pendingEntries.some(entry => entry.planItemId) ? planItemsFor(currentPlanTarget()).filter(item => !item.done).map(item => item.id) : [];
-    const kept = unsent ? view.pendingEntries.filter(entry => !rows.includes(entry.planItemId)) : [];
+    // Every one is named here, also when a row says "Saved, not sent yet": the row can be folded away or already say "Done".
+    const kept = unsent ? view.pendingEntries : [];
     const line = !kept.length ? '' : `Not synced yet: ${kept.slice(0, 3).map(entry => `${entry.activity} ${fmtDur(entry.blockIntervalMin)}`).join(', ')}${kept.length > 3 ? ` and ${kept.length - 3} more` : ''}. Saved on this device.`;
     panel.hidden = !line; panel.dataset.phase = 'unsent';
     if (panel.textContent !== line) panel.textContent = line;
@@ -5834,11 +5833,20 @@ function accountingOnItsWay() {
   live?.forEach(operation => { if (!_waitingSince.has(operation.id)) _waitingSince.set(operation.id, now); });
   return !!live?.every(operation => now - _waitingSince.get(operation.id) < ACCOUNTING_QUIET_MS);
 }
-/** Without a connection: is all that waits said already, by the running card, its row or the line for stopped time? Else the notice says it. */
-function accountingUnsentIsShown(live, view, inFocus) {
-  return live.every(operation => operation.input.ordinary ? !!view : ['hydrate-accounting', 'native-usage'].includes(operation.input.name)
-    || operation.phase === 'provisional-observation' || WAITING_CHECKS.has(operation.input.name)
-    || inFocus && operation.input.name.startsWith('focus-'));
+/** Without a connection: is all that waits said already, by the running card, the line for stopped time or Focus? Else the notice says it.
+ *  The app's own reading of the account and a check-in are no time of the person. */
+function accountingUnsentIsShown(live, inFocus) {
+  const view = ordinaryProvisionalState(), named = new Set((view?.pendingEntries || []).map(entry => String(entry.id)));
+  return live.every(({ input, phase }) => {
+    if (input.ordinary) return !!view;
+    if (input.name === 'hydrate-accounting' || phase === 'provisional-observation' || WAITING_CHECKS.has(input.name) || inFocus && input.name.startsWith('focus-')) return true;
+    const own = [...(input.records || []).filter(record => record.store === 'entries').map(record => record.after), input.observation?.facts?.entry].filter(Boolean);
+    return own.length > 0 && own.every(entry => named.has(String(entry.id)));
+  });
+}
+/** Something that follows from confirmed time is not done yet (a routine of Focus): "Check now" tries again. */
+function accountingEffectsWait() {
+  try { return !!_accountingCoordinator?.snapshot().effects?.length; } catch { return true; }
 }
 // "Keep server version" is withdrawn while the head is an ordinary timer command (Start/Stop/Resume, design §T1 acc. 6):
 // those settle automatically or are held for review. A held head is never cancelled from here either (it has Archive).
@@ -6390,7 +6398,7 @@ async function logAccountingKept(item) {
 }
 
 function renderTimeAckStatus(override = null) {
-  const inCard = renderOrdinaryProvisional();
+  renderOrdinaryProvisional();
   const inFocus = typeof renderFocusRecoveryStatus === 'function' && renderFocusRecoveryStatus();
   const el = document.getElementById('time-ack-status');
   if (!el) return;
@@ -6422,8 +6430,8 @@ function renderTimeAckStatus(override = null) {
       : !accountingHasPending() && phone ? PHONE_USAGE_TEXT
       : (onItsWay = accountingOnItsWay()) ? phoneShown ? PHONE_USAGE_TEXT : '' // what was asked for already does not go away for a new press
       : accountingBackupFailed() ? ACCOUNTING_BACKUP_UNAVAILABLE_TEXT
-      : !accountingOnline() && (unsent = accountingOnlyUnsent()) ? phone ? PHONE_USAGE_TEXT
-        : accountingUnsentIsShown(unsent, inCard, inFocus) ? '' : 'Not synced yet. Your changes are saved on this device and sync when the connection is back.'
+      : !accountingOnline() && !accountingEffectsWait() && (unsent = accountingOnlyUnsent())
+        ? [phone ? PHONE_USAGE_TEXT : '', accountingUnsentIsShown(unsent, inFocus) ? '' : 'Not synced yet. Your changes are saved on this device and sync when the connection is back.'].filter(Boolean).join(' ')
       : 'Accounting is unconfirmed. Your original pending operation is retained; saving and editing wait for confirmation.';
     const check = document.createElement('button');
     check.type = 'button'; check.className = 'btn sm ghost'; check.textContent = 'Check now';
@@ -6446,7 +6454,7 @@ function renderTimeAckStatus(override = null) {
       if (!armed) { armed = true; keep.textContent = 'Confirm keep server'; return; }
       keep.disabled = true; timeAckUserAction('keep-server', keepHead);
     };
-    _phoneNoticeShown = text.textContent === PHONE_USAGE_TEXT;
+    _phoneNoticeShown = text.textContent.startsWith(PHONE_USAGE_TEXT);
     el.append(text, check);
     if (unsent && !phone) check.remove(); // nothing to check without a connection
     // The list of what waits can fill a small phone: beside the full-device message it opens on request.
@@ -12934,7 +12942,6 @@ async function startNextPlanItem() {
   const next = getNextPlanItem(currentPlanTarget());
   if (!next) { showToast('Plan is already clear'); return; }
   if (isPlanTaskActive(next.task)) { showToast('Already working this plan item'); return; }
-  if (isSleepTask(next.task) && todayGuidedAction().action === 'startTodayRoutineAction()') { globalThis.startTodayRoutineAction(); return; } // as My Day shows it
   await startPlanItem(next.id);
 }
 

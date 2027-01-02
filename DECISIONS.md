@@ -2974,13 +2974,13 @@ After the press everything is looked at again; if the answer no longer fits, it 
 
 **Decision.**
 - A press of this device that only waits to be sent says nothing for 10 seconds (`accountingOnItsWay`). The same holds for what a page finds waiting when it opens, for its first 10 seconds.
-- After that the running card says "Tracking now · not synced yet". Without a connection that is all. Stopped time that no list shows is one line with its name and length; a planned task already says "Saved, not sent yet" in its row.
+- After that the running card says "Tracking now · not synced yet". Without a connection that is all. Stopped time is one line with its name and length, also when a row says "Saved, not sent yet": that row can be folded away or already say "Done" (review rounds 1 and 2).
 - Online and still no answer after 10 seconds: the notice with "Check now", as before.
 - Focus: nothing while it runs. A start of Focus that stays unsent is named, because its screen still looks idle.
 - The app's own reading of the account can disagree for a moment while the page opens (about 130 ms, measured). It gets 2 seconds, on the clock that no one can set, before it counts as a conflict.
 
-- Review round 1. The 10 seconds are counted from when this page first saw the change, on the clock that no one can set. Without a connection the notice is silent only for what the screen says elsewhere (`accountingUnsentIsShown`); anything else that waits, such as time logged by hand, is one line, "Not synced yet. Your changes are saved on this device and sync when the connection is back." Time of a task that is done already is named too, because its row only says "Done". A phone-usage question keeps its "Check now" when something new is pressed.
-- A routine for sleep comes after other routines and planned tasks, like Sleep in the plan (TASK-155), and "Start next" starts what My Day shows.
+- Review round 1. The 10 seconds are counted from when this page first saw the change, on the clock that no one can set. Without a connection the notice is silent only for what the screen says elsewhere (`accountingUnsentIsShown`); anything else that waits, such as time logged by hand, is one line, "Not synced yet. Your changes are saved on this device and sync when the connection is back." Stored phone use is such a change too. An unfinished step that follows from confirmed time (a routine of Focus) keeps "Check now". A phone-usage question keeps its "Check now" when something new is pressed.
+- A routine for sleep comes after other routines and planned tasks, like Sleep in the plan (TASK-155) in what My Day shows first. "Start next" starts a planned task and never ticks a routine.
 
 **Not quiet, at once as before:** everything `accountingOnlyUnsent` does not know as a plain wait: a conflict, a hold, no room, old entries, a record that cannot be read, a capture that only the page holds, a refused transport, and another account's or device's command.
 
