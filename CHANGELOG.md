@@ -9091,8 +9091,3 @@ index.html: no "View day", no `#partner-view-screen`, none of its functions; the
 household-my-day.js: the "Not shared" text no longer points to that page. storage.js, focus-mode.js, learning-finish-ui.js: calls and selectors for it are gone. partner-view.css holds only the Settings part.
 What is sent and stored for the partner is unchanged.
 Two texts, asked for by the Orchestrator chat to finish TASK-156 and TASK-154: the heading "My priorities" is "My tasks", because all tasks stand there; "Accounting is unconfirmed..." is "Not confirmed yet. Your change is kept on this device. Saving and editing wait until it is confirmed." The same box, rule and "Check now".
-## TASK-157 - 2027-01-02 - a schedule never logs over something else that was planned
-index.html: `templateSlotPlannedOtherwise(tpl, range)`, asked in `autoLogDueTemplates()` before a due block is made; true = another task with a time overlaps it, null = the plan is not known for sure yet; the block is made only on false.
-Nothing changes in existing entries, the write step, sync, data format, rules or functions. The owner's yes: 2027-01-02, for after TASK-159.
-tests/smoke.spec.js opens the app as a file, where the plan never loads: a test that plans nothing says so itself. tests/cross-device-acceptance.spec.js (C1-2) also waits until the first device has nothing left to send.
-Removed: 12 generated files of an old test (`review-artifacts/`), committed by mistake with TASK-154.

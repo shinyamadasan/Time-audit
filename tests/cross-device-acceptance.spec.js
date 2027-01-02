@@ -357,7 +357,7 @@ for (const [a, b] of directions) test(`C1-2 takeover ${a}->${b}: Start on ${a}, 
     const state = await within(SETTLE_MS, async () => ({ from: await view(from), to: await view(to), timer: await serverTimer(devices.world),
       server: await serverEntries(devices.world), stops: (await stopOps()).filter(op => !stopsBefore.includes(op.id)) }),
     s => !s.from.running && !s.to.running && !s.timer?.running && s.server.filter(entry => entry.activity === task).length === 1
-      && !s.to.queue.length && !s.from.queue.length && s.stops.length > 0); // the other device may still be reading the new state
+      && !s.to.queue.length && s.stops.length > 0);
     note('after Take over + Stop', state);
     // "Stop accepted", observed: this click created exactly one Stop operation on `to`, it was applied, and that very
     // operation is what stopped the server timer and wrote the one server entry.

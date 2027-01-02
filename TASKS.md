@@ -6792,7 +6792,6 @@ constraints: display only. What is sent or stored for the partner does not chang
 stop and ask: it needs such a change.
 
 ### TASK-158 - A tick shows at once
-### TASK-157 - A recurring schedule never logs over something else that was planned
 status: review
 owner: claude (at the owner's request); independent review by Codex
 source: owner-direct (the owner's own message read in the Orchestrator chat, thread 8544d97b-3751-4e3d-a478-b73763621991)
@@ -6812,19 +6811,6 @@ acceptance:
   - [x] a tick that was shown is never lost silently by closing or reloading, a full storage or midnight: it is kept, or the person is told once which task to tick again
 constraints: app side only. No change to Functions, rules, data format, sync rules, timer state or recovery.
 stop and ask: it needs one of those.
-context: 2027-01-02, message a2820e98-07a7-4d83-a931-8e87347a8433: "...i didnt work yesterday, so maybe that is from my template, the template should not work automatically now also if i planned during that time."
-files: index.html (templateSlotPlannedOtherwise, autoLogDueTemplates), www mirror, tests
-
-goal: a due block of a recurring schedule is not logged by itself when another task was planned, with a time, inside it.
-acceptance:
-  - [x] any overlap counts, also a short one; done or not counts; a deleted or moved-away task does not
-  - [x] the shift itself in the plan (same activity) does not keep it out; with nothing else planned it is logged as before
-  - [x] a shift across midnight looks at the plans of both days
-  - [x] the plan is not loaded for sure: wait, never guess; asked again every minute
-  - [x] kept out = no entry, no message, no box; logging by hand still works; a second device decides the same
-constraints: no change to existing entries, rules, functions, data format or the write step (DECISIONS #51); a task without a time (such as "NO WORK") is not interpreted.
-stop and ask: a block that one device has prepared but not sent yet is not looked at again. That would need a change at the write step: the owner decides.
-release: NOT before the owner's own yes.
 
 ### TASK-156 - Start any task from My Day
 status: review

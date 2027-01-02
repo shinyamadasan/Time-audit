@@ -3044,15 +3044,3 @@ The owner does not use "View day". The button, its page and the line "name - Not
 - **To stop the timeline** (not done): leave `today.timeline` out of the record in `buildPartnerViewProjectionForPublish()` and its line out of `PARTNER_SEES`. Each update replaces the whole
   record, so the old timeline goes with the next one. `firebase.rules.json` and the Functions stay. The totals, tomorrow and the top 3 can go the same way; an app version that still has the page would show them as empty.
 - `formatFreshness()` had no other reader and is removed.
-## 102. A schedule is a guess; a plan for that time is not (TASK-157, January 2, 2027)
-
-A recurring schedule logs a block by itself once it is over. On a day when the person had planned something else for that time, it logged work that
-never happened. From now on a due block is logged only if no other task with a time overlaps it.
-
-- Any overlap counts, also five minutes: the schedule then no longer knows how the time was spent, and a missing block can be logged by hand, while
-  a false one has to be noticed first. The same activity in the plan is the shift itself and keeps nothing out.
-- Done or not makes no difference: planned is enough. A task without a length counts at its start. One without a time says nothing about a time.
-- The plan is not loaded for sure: the block waits and is asked again every minute. Nothing is guessed.
-- It is checked where a block is made (`autoLogDueTemplates`), on every device. Not at the write step (#51): a block that one device prepared and could
-  not send yet is not looked at again, also when a plan for that time is made in the meantime. That gap is small and closing it is red-zone work.
-- If the task is deleted or moved away later on the same day, the block is logged then, like any block that is due.

@@ -98,7 +98,7 @@ env:
   # TASK-140: 965 -> 1058 (76 cases in tests/two-tabs-same-instant.spec.js, 17 in tests/stop-while-pc-switches.spec.js; WIDER_COUNT unchanged; playwright --list).
   # Small fixes release: the integrated release 967 + TASK-140 93 = 1060 (playwright --list).
   # Its review fixes: 1060 + 6 + 8 = 1074 (tests/stop-while-pc-switches.spec.js, tests/two-tabs-same-instant.spec.js; playwright --list).
-  MANDATORY_COUNT: 1082
+  MANDATORY_COUNT: 1074
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -458,9 +458,8 @@ env:
   # TASK-156 (e1bf947a): index.html, daily-command-center.js, household-my-day.js and .css, learning-ui.js, planning-continuity-ui.js and .css, sop-ui.js, storage.js, root and www/. Was web d78427d1..., bundle 386ac768.... Rules unchanged.
   # TASK-158 (936b7d84): index.html, household-my-day.js, task-completion-sync.js, planning-continuity-ui.js and .css, root and www/. Was web ddc7d11c..., bundle 927af50f.... Rules unchanged.
   # TASK-159 (f724e5c2): index.html, focus-mode.js, household-my-day.js and .css, learning-finish-ui.js, partner-view.css, planning-continuity-ui.js, shared-accountability-model.js, storage.js, style.css, root and www/. Was web 4fa32d3d..., bundle c7ff218d.... Rules unchanged.
-  # TASK-157 (664e5a7d): index.html and the files of TASK-157, root and www/. Was web 36cbca32..., bundle 1eb8b547.... Rules unchanged.
-  RELEASE_WEB_TREE: c65bbec1e588f26b17c429a63277a8d810e84d530ba1f79e9e9d9cb4e1242ca3
-  RELEASE_BUNDLE_TREE: d73d73f78d4e3b75f00f4f3039f39fcd0dfded196c84d89589d96275290b282f
+  RELEASE_WEB_TREE: 36cbca321a233bfc1d310b8abf74f4675f62de9db86638637a785e5cb76d5f46
+  RELEASE_BUNDLE_TREE: 1eb8b547ae42009c506f1e2af0c439a1c68d07d4789778652b1049c06d348717
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

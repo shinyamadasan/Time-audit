@@ -149,12 +149,6 @@ async function openApp(page, { entries = [], deviceEntries = null, focusRedempti
     settings: baseSettings(settings),
     nowTs
   });
-  // TASK-157: a due schedule waits until the plan is known. These tests open the app as a file, where module scripts (and with them the
-  // plan) never load, so a test that plans nothing says so itself. The real rule runs over http in c1-scheduled-autolog-coverage.spec.js.
-  if (!Object.keys(plans).length) await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
-    if (typeof window.templateSlotPlannedOtherwise !== 'function') throw new Error('templateSlotPlannedOtherwise is gone: update this stand-in');
-    window.templateSlotPlannedOtherwise = () => false;
-  }));
   await page.goto(APP_URL);
   await page.waitForFunction(() => typeof window.quickRetroLog === 'function' && !!document.getElementById('timeline-blocks'));
   await expect(page.locator('#today-date')).not.toHaveText('');
