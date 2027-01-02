@@ -124,6 +124,7 @@ function harness() {
   // TASK-069: the producer's confirmed-hydration gate and confirmed-coverage check (exercised in the browser spec).
   context.scheduledAutoLogReady = () => context.autoLogReady !== false;
   context.scheduledSlotConfirmedCovered = () => context.autoLogCovered === true;
+  context.templateSlotPlannedOtherwise = () => context.autoLogPlanned ?? false; // TASK-157, exercised in the browser spec
   for (const name of ['autoTemplateEntryId', 'templateSkippedOnDate', 'templateCoverageDuration', 'templateSlotCovered', 'autoLogDueTemplates', 'applyAutoTemplateEntries', 'accountingClockEntryEnd', 'accountingClockFloor', 'accountingClockBehindAt', 'showAccountingClockBehind', 'endBreak', 'quickRetroLog',
     // TASK-071: the quick-retro window and the running-session cut it now shares with Same as last.
     'sameAsLastWindow', 'refuseEmptyRetroWindow', 'runningSessionWindow', 'planRunningSessionWindow', 'longTimerShowFrom',

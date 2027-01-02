@@ -349,6 +349,7 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   - `prepareAccountingObservation` (`scheduled-log`): coverage check regardless of `accountingAutoSettle()`; `wait`
     `scheduled-coverage-unavailable` without `TimerCommand`.
   - Day Templates: `autoLogDueTemplates` runs the confirmed-coverage check, then the gate (non-`captureOnly`);
+  - TASK-157 (DECISIONS #102): `templateSlotPlannedOtherwise()` is asked there first: another task with a time inside the block keeps it out; null = plan not loaded, wait.
     `applyAutoTemplateEntries` toasts only blocks present in `entries`.
   - Tests: `tests/c1-scheduled-autolog-coverage.spec.js` (mandatory; phone and PC roles, two-device cases, and the
     deterministic forced-race cases of rework 1);

@@ -98,7 +98,7 @@ env:
   # TASK-140: 965 -> 1058 (76 cases in tests/two-tabs-same-instant.spec.js, 17 in tests/stop-while-pc-switches.spec.js; WIDER_COUNT unchanged; playwright --list).
   # Small fixes release: the integrated release 967 + TASK-140 93 = 1060 (playwright --list).
   # Its review fixes: 1060 + 6 + 8 = 1074 (tests/stop-while-pc-switches.spec.js, tests/two-tabs-same-instant.spec.js; playwright --list).
-  MANDATORY_COUNT: 1074
+  MANDATORY_COUNT: 1082
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
