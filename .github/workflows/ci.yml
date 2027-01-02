@@ -459,8 +459,9 @@ env:
   # TASK-158 (936b7d84): index.html, household-my-day.js, task-completion-sync.js, planning-continuity-ui.js and .css, root and www/. Was web ddc7d11c..., bundle 927af50f.... Rules unchanged.
   # TASK-159 (f724e5c2): index.html, focus-mode.js, household-my-day.js and .css, learning-finish-ui.js, partner-view.css, planning-continuity-ui.js, shared-accountability-model.js, storage.js, style.css, root and www/. Was web 4fa32d3d..., bundle c7ff218d.... Rules unchanged.
   # TASK-157 (664e5a7d): index.html and the files of TASK-157, root and www/. Was web 36cbca32..., bundle 1eb8b547.... Rules unchanged.
-  RELEASE_WEB_TREE: c65bbec1e588f26b17c429a63277a8d810e84d530ba1f79e9e9d9cb4e1242ca3
-  RELEASE_BUNDLE_TREE: d73d73f78d4e3b75f00f4f3039f39fcd0dfded196c84d89589d96275290b282f
+  # TASK-160 (4d35622a): index.html, storage.js, partner-view-model.js, shared-accountability-model.js, household-my-day.js, household-my-day-model.js, partner-view.css, root and www/. Was web c65bbec1..., bundle d73d73f7.... Rules unchanged.
+  RELEASE_WEB_TREE: 7b6a7df3fa691453726a780087fd048c581a8e6a25c705fc6c4d9b262148c4af
+  RELEASE_BUNDLE_TREE: f54c556a04110e76515b385962ba49ee5e71c8f0fbe8a0a96fde5b318dd07b53
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
