@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ChronaSense</title>
 <meta name="theme-color" content="#0b0b0c">
-<meta name="pdb-release" content="20270102-start-any-task">
+<meta name="pdb-release" content="20270102-faster-tick">
 <script>
 // ══════════════════════════════════════════════════════
 // STARTUP TRUTH & PROFILE (TASK-063)
@@ -152,20 +152,20 @@
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0b0c'/><circle cx='50' cy='50' r='28' fill='none' stroke='%234cc7f0' stroke-width='6'/><text x='50' y='57' text-anchor='middle' font-size='24' fill='%234cc7f0' font-family='monospace' font-weight='bold'>T</text></svg>">
 <link rel="manifest" id="pwa-manifest">
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=20270102-start-any-task">
+<link rel="stylesheet" href="style.css?v=20270102-faster-tick">
 <link rel="stylesheet" href="daily-routines.css?v=20260907">
 <link rel="stylesheet" href="plan-tomorrow.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="tomorrow-view.css?v=20260913-tomorrow-view-v1">
-<link rel="stylesheet" href="capability-career.css?v=20270102-start-any-task">
-<link rel="stylesheet" href="partner-view.css?v=20270102-start-any-task">
+<link rel="stylesheet" href="capability-career.css?v=20270102-faster-tick">
+<link rel="stylesheet" href="partner-view.css?v=20270102-faster-tick">
 <link rel="stylesheet" href="operational-plan.css?v=20260917-personal-day-boundary-live-wiring-v1">
-<link rel="stylesheet" href="planning-continuity.css?v=20270102-start-any-task">
+<link rel="stylesheet" href="planning-continuity.css?v=20270102-faster-tick">
 <link rel="stylesheet" href="brain-dump.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="brain-dump-tray.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="learning-ui.css?v=20270102-start-any-task">
-<link rel="stylesheet" href="household-my-day.css?v=20270102-start-any-task">
-<link rel="stylesheet" href="tabs.css?v=20270102-start-any-task">
+<link rel="stylesheet" href="learning-ui.css?v=20270102-faster-tick">
+<link rel="stylesheet" href="household-my-day.css?v=20270102-faster-tick">
+<link rel="stylesheet" href="tabs.css?v=20270102-faster-tick">
 <style>
 /* TASK-103: the long-timer prompt (a .daily-routine-dialog). rem sizes, so it follows the text size. */
 .long-timer-dialog{margin:auto;max-width:92vw;font-size:.9375rem;line-height:1.5;overflow-wrap:anywhere}
@@ -2018,7 +2018,7 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>try { window.ChronaStartup && window.ChronaStartup.mark('firebase-sdk-ready'); } catch (e) { /* measurement only */ }</script>
-<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20270102-start-any-task
+<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20270102-faster-tick
      themselves, but the modules they IMPORT are bare URLs, which browsers cache independently of index.html
      — so a device could run new sync code against an old repository, or an old live wiring against a new
      storage.js (permanent "Off", or a link error that stops PlanAuthority loading at all). This map makes
@@ -2037,50 +2037,50 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script type="importmap">
 {
   "imports": {
-    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20270102-start-any-task",
-    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20270102-start-any-task",
-    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20270102-start-any-task",
-    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20270102-start-any-task",
-    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20270102-start-any-task",
-    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20270102-start-any-task",
-    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20270102-start-any-task",
-    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20270102-start-any-task",
-    "./operational-plan-model.js": "./operational-plan-model.js?v=20270102-start-any-task",
-    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20270102-start-any-task",
-    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20270102-start-any-task",
-    "./plan-authority.js": "./plan-authority.js?v=20270102-start-any-task",
-    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20270102-start-any-task",
-    "./commitments-model.js": "./commitments-model.js?v=20270102-start-any-task",
-    "./commitments-repository.js": "./commitments-repository.js?v=20270102-start-any-task",
-    "./commitments-sync.js": "./commitments-sync.js?v=20270102-start-any-task",
-    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20270102-start-any-task",
-    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20270102-start-any-task",
-    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20270102-start-any-task",
-    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20270102-start-any-task",
-    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20270102-start-any-task",
-    "./learning-session-model.js": "./learning-session-model.js?v=20270102-start-any-task",
-    "./learning-session-repository.js": "./learning-session-repository.js?v=20270102-start-any-task",
-    "./learning-sync-model.js": "./learning-sync-model.js?v=20270102-start-any-task",
-    "./learning-sync.js": "./learning-sync.js?v=20270102-start-any-task",
-    "./learning-outcome.js": "./learning-outcome.js?v=20270102-start-any-task",
-    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20270102-start-any-task",
-    "./capability-career-repository.js": "./capability-career-repository.js?v=20270102-start-any-task",
-    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20270102-start-any-task",
-    "./sop-model.js": "./sop-model.js?v=20270102-start-any-task",
-    "./sop-repository.js": "./sop-repository.js?v=20270102-start-any-task",
-    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20270102-start-any-task",
-    "./planning-numbers.js": "./planning-numbers.js?v=20270102-start-any-task",
-    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20270102-start-any-task",
-    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20270102-start-any-task",
-    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20270102-start-any-task",
-    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20270102-start-any-task",
-    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20270102-start-any-task",
-    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20270102-start-any-task",
-    "./plan-item-origin.js": "./plan-item-origin.js?v=20270102-start-any-task",
-    "./task-completion-model.js": "./task-completion-model.js?v=20270102-start-any-task",
-    "./task-completion-repository.js": "./task-completion-repository.js?v=20270102-start-any-task",
-    "./task-completion-sync.js": "./task-completion-sync.js?v=20270102-start-any-task",
-    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20270102-start-any-task",
+    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20270102-faster-tick",
+    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20270102-faster-tick",
+    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20270102-faster-tick",
+    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20270102-faster-tick",
+    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20270102-faster-tick",
+    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20270102-faster-tick",
+    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20270102-faster-tick",
+    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20270102-faster-tick",
+    "./operational-plan-model.js": "./operational-plan-model.js?v=20270102-faster-tick",
+    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20270102-faster-tick",
+    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20270102-faster-tick",
+    "./plan-authority.js": "./plan-authority.js?v=20270102-faster-tick",
+    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20270102-faster-tick",
+    "./commitments-model.js": "./commitments-model.js?v=20270102-faster-tick",
+    "./commitments-repository.js": "./commitments-repository.js?v=20270102-faster-tick",
+    "./commitments-sync.js": "./commitments-sync.js?v=20270102-faster-tick",
+    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20270102-faster-tick",
+    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20270102-faster-tick",
+    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20270102-faster-tick",
+    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20270102-faster-tick",
+    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20270102-faster-tick",
+    "./learning-session-model.js": "./learning-session-model.js?v=20270102-faster-tick",
+    "./learning-session-repository.js": "./learning-session-repository.js?v=20270102-faster-tick",
+    "./learning-sync-model.js": "./learning-sync-model.js?v=20270102-faster-tick",
+    "./learning-sync.js": "./learning-sync.js?v=20270102-faster-tick",
+    "./learning-outcome.js": "./learning-outcome.js?v=20270102-faster-tick",
+    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20270102-faster-tick",
+    "./capability-career-repository.js": "./capability-career-repository.js?v=20270102-faster-tick",
+    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20270102-faster-tick",
+    "./sop-model.js": "./sop-model.js?v=20270102-faster-tick",
+    "./sop-repository.js": "./sop-repository.js?v=20270102-faster-tick",
+    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20270102-faster-tick",
+    "./planning-numbers.js": "./planning-numbers.js?v=20270102-faster-tick",
+    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20270102-faster-tick",
+    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20270102-faster-tick",
+    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20270102-faster-tick",
+    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20270102-faster-tick",
+    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20270102-faster-tick",
+    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20270102-faster-tick",
+    "./plan-item-origin.js": "./plan-item-origin.js?v=20270102-faster-tick",
+    "./task-completion-model.js": "./task-completion-model.js?v=20270102-faster-tick",
+    "./task-completion-repository.js": "./task-completion-repository.js?v=20270102-faster-tick",
+    "./task-completion-sync.js": "./task-completion-sync.js?v=20270102-faster-tick",
+    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20270102-faster-tick",
     "./brain-dump-model.js": "./brain-dump-model.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-repository.js": "./brain-dump-repository.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-promotion.js": "./brain-dump-promotion.js?v=20261224-task108-brain-dump-v1",
@@ -2089,47 +2089,47 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
   }
 }
 </script>
-<script src="storage.js?v=20270102-start-any-task"></script>
+<script src="storage.js?v=20270102-faster-tick"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
-<script src="accounting-command.js?v=20270102-start-any-task"></script>
-<script src="timer-command.js?v=20270102-start-any-task"></script>
-<script src="accounting-capability.js?v=20270102-start-any-task"></script>
+<script src="accounting-command.js?v=20270102-faster-tick"></script>
+<script src="timer-command.js?v=20270102-faster-tick"></script>
+<script src="accounting-capability.js?v=20270102-faster-tick"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
-<script src="insights.js?v=20270102-start-any-task"></script>
-<script src="focus-wallet.js?v=20270102-start-any-task"></script>
+<script src="insights.js?v=20270102-faster-tick"></script>
+<script src="focus-wallet.js?v=20270102-faster-tick"></script>
 <script type="module" src="attention-signals.js?v=20260905-minimal-distraction-signals"></script>
-<script type="module" src="daily-routines-ui.js?v=20270102-start-any-task"></script>
-<script type="module" src="sop-ui.js?v=20270102-start-any-task"></script>
-<script type="module" src="plan-tomorrow-ui.js?v=20270102-start-any-task"></script>
+<script type="module" src="daily-routines-ui.js?v=20270102-faster-tick"></script>
+<script type="module" src="sop-ui.js?v=20270102-faster-tick"></script>
+<script type="module" src="plan-tomorrow-ui.js?v=20270102-faster-tick"></script>
 <script type="module" src="tomorrow-view-ui.js?v=20260913-tomorrow-timeline-preview-v1"></script>
 <script type="module" src="daily-view-window.js?v=20261002-configurable-daily-view-window-v1"></script>
-<script type="module" src="learning-plan-ui.js?v=20270102-start-any-task"></script>
-<script type="module" src="learning-sync.js?v=20270102-start-any-task"></script>
-<script type="module" src="capability-career-ui.js?v=20270102-start-any-task"></script>
-<script type="module" src="life-feed-ui.js?v=20270102-start-any-task"></script>
-<script type="module" src="cross-domain-intelligence-ui.js?v=20270102-start-any-task"></script>
-<script type="module" src="life-character-sheet-ui.js?v=20270102-start-any-task"></script>
+<script type="module" src="learning-plan-ui.js?v=20270102-faster-tick"></script>
+<script type="module" src="learning-sync.js?v=20270102-faster-tick"></script>
+<script type="module" src="capability-career-ui.js?v=20270102-faster-tick"></script>
+<script type="module" src="life-feed-ui.js?v=20270102-faster-tick"></script>
+<script type="module" src="cross-domain-intelligence-ui.js?v=20270102-faster-tick"></script>
+<script type="module" src="life-character-sheet-ui.js?v=20270102-faster-tick"></script>
 <script type="module" src="life-ledger-export-ui.js?v=20260830-life-ledger-export-transport"></script>
 <script type="module" src="life-ledger-sync-status-ui.js?v=20260903-life-ledger-background-sync-v1"></script>
 <script type="module" src="windows-hud-bridge.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="coarse-life-evidence-ui.js?v=20270102-start-any-task"></script>
-<script type="module" src="coarse-life-evidence-sync.js?v=20270102-start-any-task"></script>
-<script type="module" src="shared-accountability-model.js?v=20270102-start-any-task"></script>
-<script type="module" src="partner-plan-update-model.js?v=20270102-start-any-task"></script>
-<script type="module" src="partner-view-model.js?v=20270102-start-any-task"></script>
-<script type="module" src="personal-day-boundary-live.js?v=20270102-start-any-task"></script>
-<script type="module" src="personal-day-boundary-ui.js?v=20270102-start-any-task"></script>
-<script type="module" src="plan-by-deadline-ui.js?v=20270102-start-any-task"></script>
-<script type="module" src="calendar-plan-ui.js?v=20270102-start-any-task"></script>
+<script type="module" src="coarse-life-evidence-ui.js?v=20270102-faster-tick"></script>
+<script type="module" src="coarse-life-evidence-sync.js?v=20270102-faster-tick"></script>
+<script type="module" src="shared-accountability-model.js?v=20270102-faster-tick"></script>
+<script type="module" src="partner-plan-update-model.js?v=20270102-faster-tick"></script>
+<script type="module" src="partner-view-model.js?v=20270102-faster-tick"></script>
+<script type="module" src="personal-day-boundary-live.js?v=20270102-faster-tick"></script>
+<script type="module" src="personal-day-boundary-ui.js?v=20270102-faster-tick"></script>
+<script type="module" src="plan-by-deadline-ui.js?v=20270102-faster-tick"></script>
+<script type="module" src="calendar-plan-ui.js?v=20270102-faster-tick"></script>
 <script>
 // Read-only Personal Day sync diagnostics for a real device: open the app with ?pdbdiag=1.
-if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20270102-start-any-task'), 1500));
+if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20270102-faster-tick'), 1500));
 </script>
-<script type="module" src="operational-plan-ui.js?v=20270102-start-any-task"></script>
-<script type="module" src="commitments-sync.js?v=20270102-start-any-task"></script>
-<script type="module" src="planning-continuity-ui.js?v=20270102-start-any-task"></script>
-<script type="module" src="learning-ui.js?v=20270102-start-any-task"></script>
+<script type="module" src="operational-plan-ui.js?v=20270102-faster-tick"></script>
+<script type="module" src="commitments-sync.js?v=20270102-faster-tick"></script>
+<script type="module" src="planning-continuity-ui.js?v=20270102-faster-tick"></script>
+<script type="module" src="learning-ui.js?v=20270102-faster-tick"></script>
 <script type="module" src="brain-dump-sync.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="brain-dump-ui.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="intelligence-ui.js?v=20261008-intelligence-int001"></script>
@@ -9660,6 +9660,7 @@ function plannedTimelineDate(instantMs, timezone) {
  *  editable (retitling/rescheduling a technically-past source day stays refused). */
 function renderPlannedTimelineRow(row, editable, { completable = editable, toggleFn = 'toggleTimelinePlanDone' } = {}) {
   const title = timelineRowEscape(row.title);
+  row = withShownTick(row, row.dayId, row.itemId);
   if (row.sourceType === 'commitment') {
     const end = Number.isFinite(row.endMs) ? `–${localTime(row.endMs)}` : '';
     return `<div class="tl-row tl-commitment-row" data-commitment-id="${timelineRowEscape(row.commitmentId)}">
@@ -9681,7 +9682,7 @@ function renderPlannedTimelineRow(row, editable, { completable = editable, toggl
   const carryInLabel = row.carryIn ? `Continues from ${civilWeekday(startDate)} · ` : '';
   return `<div class="tl-row tl-plan-row${row.done ? ' done' : ''}${row.carryIn ? ' tl-carry-in' : ''}" data-plan-item-id="${timelineRowEscape(row.itemId)}" data-plan-day-id="${timelineRowEscape(row.dayId)}">
     <div class="tl-time">${timelineRowEscape(startLabel)}</div><div class="tl-bar-col tl-bar-plan"></div>
-    <button class="tl-plan-check" onclick="${toggleFn}('${timelineRowEscape(row.dayId)}','${timelineRowEscape(row.itemId)}')" aria-label="${row.done ? 'Mark not done' : 'Mark done'}: ${title}" ${completable ? '' : 'disabled'}>${row.done ? '✓' : ''}</button>
+    <button class="tl-plan-check" onclick="${toggleFn}('${timelineRowEscape(row.dayId)}','${timelineRowEscape(row.itemId)}')" aria-label="${row.done ? 'Mark not done' : 'Mark done'}: ${title}" ${completable ? '' : 'disabled'}${row.tickWaits ? ' aria-disabled="true"' : ''}>${row.done ? '✓' : ''}</button>
     <div class="tl-content"><div class="tl-activity">${star}${title}</div><div class="tl-meta">${timelineRowEscape(carryInLabel)}Planned ${row.planKind === 'priority' ? 'priority' : 'task'} · ${timelineRowEscape(startLabel)}${endLabel ? `–${timelineRowEscape(endLabel)}` : ''}${durationLabel}${timelineRowEscape(nextDateLabel)}${timelineRowEscape(ownerLabel)} · Planned time only</div>${sopBadgeHtml(row)}${learningBadgeHtml(row, editable)}</div>
     ${editable ? `<button class="tl-icon-action" onclick="PlanningContinuityUI.editTask('${timelineRowEscape(row.dayId)}','${timelineRowEscape(row.itemId)}')" aria-label="Edit planned task ${title}">✎</button>` : ''}
   </div>`;
@@ -9707,9 +9708,10 @@ function renderAnytimeLane(rows, editable) {
   const shown = timelineAnytimeExpanded ? rows : rows.slice(0, 4);
   const rowHtml = shown.map(row => {
     const title = timelineRowEscape(row.title);
+    row = withShownTick(row, row.dayId, row.itemId);
     if (row.sourceType === 'commitment') return `<div class="anytime-row" data-commitment-id="${timelineRowEscape(row.commitmentId)}"><span class="anytime-marker" aria-hidden="true">◆</span><div class="anytime-title">${title}</div><span class="anytime-type">Commitment · date only</span>${editable ? `<button class="tl-icon-action" onclick="PlanningContinuityUI.editCommitment('${timelineRowEscape(row.commitmentId)}')" aria-label="Edit commitment ${title}">✎</button>` : ''}</div>`;
     const star = row.planKind === 'priority' ? '<span class="anytime-star" aria-label="Top Priority">★</span>' : '';
-    return `<div class="anytime-row${row.done ? ' done' : ''}" data-plan-item-id="${timelineRowEscape(row.itemId)}" data-plan-day-id="${timelineRowEscape(row.dayId)}"><button class="tl-plan-check" onclick="toggleTimelinePlanDone('${timelineRowEscape(row.dayId)}','${timelineRowEscape(row.itemId)}')" aria-label="${row.done ? 'Mark not done' : 'Mark done'}: ${title}" ${editable ? '' : 'disabled'}>${row.done ? '✓' : ''}</button>${star}<div class="anytime-title">${title}</div>${sopBadgeHtml(row)}${learningBadgeHtml(row, editable)}${editable ? `<button class="tl-icon-action" onclick="PlanningContinuityUI.editTask('${timelineRowEscape(row.dayId)}','${timelineRowEscape(row.itemId)}')" aria-label="Edit planned task ${title}">✎</button>` : ''}</div>`;
+    return `<div class="anytime-row${row.done ? ' done' : ''}" data-plan-item-id="${timelineRowEscape(row.itemId)}" data-plan-day-id="${timelineRowEscape(row.dayId)}"><button class="tl-plan-check" onclick="toggleTimelinePlanDone('${timelineRowEscape(row.dayId)}','${timelineRowEscape(row.itemId)}')" aria-label="${row.done ? 'Mark not done' : 'Mark done'}: ${title}" ${editable ? '' : 'disabled'}${row.tickWaits ? ' aria-disabled="true"' : ''}>${row.done ? '✓' : ''}</button>${star}<div class="anytime-title">${title}</div>${sopBadgeHtml(row)}${learningBadgeHtml(row, editable)}${editable ? `<button class="tl-icon-action" onclick="PlanningContinuityUI.editTask('${timelineRowEscape(row.dayId)}','${timelineRowEscape(row.itemId)}')" aria-label="Edit planned task ${title}">✎</button>` : ''}</div>`;
   }).join('');
   const more = rows.length > 4 ? `<button class="pc-more" onclick="toggleTimelineAnytime()">${timelineAnytimeExpanded ? 'Show less' : `Show ${rows.length - 4} more`}</button>` : '';
   root.hidden = false;
@@ -9746,15 +9748,43 @@ async function stopTimerForCompletedPlanItem(itemId) {
   return false;
 }
 
+/** TASK-158: a tick shows at the press, also while the timer of that task is still being stopped. Only the screen knows it: the plan, and so every
+ *  count, export and the partner, gets the tick when the timer really stopped. Else the tick goes back, with the message of stopTimerForCompletedPlanItem(). */
+const _tickedItems = new Map(); // one per account, day and task → may it be shown? Not when it could not be noted on this device
+const planTickKey = (dayId, itemId) => JSON.stringify([accountLocalKey('command-center'), dayId, String(itemId)]);
+function planTickWaits(dayId, itemId) { return _tickedItems.has(planTickKey(dayId, itemId)); }
+/** `tickWaits`: nothing can be pressed there until it is known whether the timer stopped. */
+function withShownTick(item, dayId, id = item?.id) { return item && !item.done && _tickedItems.get(planTickKey(dayId, id)) ? { ...item, done: true, tickWaits: true } : item; }
+async function tickWhileTimerStops(itemId, target, done) {
+  const key = planTickKey(target.id, itemId), account = accountLocalKey('command-center'), title = planRawItemsFor(target).find(i => i.id === itemId)?.task || '';
+  const draw = () => { _todayRenderKey = '__FORCE__'; renderToday(); globalThis.HouseholdMyDay?.refresh(); };
+  const kept = globalThis.noteTick?.({ itemId, dayId: target.id, title }); // told at the next start if the app closes before the tick is kept
+  const same = () => accountLocalKey('command-center') === account;
+  let stopped = false, saved = false;
+  _tickedItems.set(key, !!kept);
+  try {
+    draw();
+    stopped = await stopTimerForCompletedPlanItem(itemId);
+    if (stopped && same()) {
+      done();
+      saved = !!planRawItemsFor(target).find(i => i.id === itemId)?.done; // refused when the day ended meanwhile, or another day is on the screen
+      if (!saved) globalThis.tellTickRefused?.({ dayId: target.id, itemId, title, text: `Not saved. ${isTimelineTargetEditable(target) ? 'Tick it again.' : 'The day ended before the tick was saved. Tick it again in the list of that day.'} Your time is saved.` });
+    }
+  } finally {
+    kept?.(!same() ? 'open' : saved ? '' : 'refused');
+    _tickedItems.delete(key); draw();
+  }
+}
+
 function toggleTimelinePlanDone(dayId, itemId, timerHandled = false) {
   if (!globalThis.PlanAuthority) return;
   const target = globalThis.PlanAuthority.targetById(dayId);
   if (!target || !isTimelineTargetEditable(target)) return;
   const item = globalThis.PlanAuthority.items(target).find(candidate => candidate.id === itemId);
-  if (!item) return;
+  if (!item || (timerHandled ? item.done : planTickWaits(dayId, itemId))) return; // TASK-158: pressed twice, or ticked elsewhere meanwhile
   // Synchronous unless a timer must be stopped first (callers and tests read the result at once).
   if (!timerHandled && !item.done && timerRunsForPlanItem(itemId)) {
-    return stopTimerForCompletedPlanItem(itemId).then(ok => { if (ok) toggleTimelinePlanDone(dayId, itemId, true); });
+    return tickWhileTimerStops(itemId, target, () => toggleTimelinePlanDone(dayId, itemId, true));
   }
   const done = !item.done;
   globalThis.PlanAuthority.updateItem({ sourceTarget: target, itemId, changes: { done, doneAt: done ? Date.now() : null }, stamp: stampPlanItemMutation });
@@ -12811,7 +12841,7 @@ function renderTodayPlan() {
     const when    = scheduleLabel ? `<span class="plan-when">${esc(scheduleLabel)} →</span> ` : '';
     const check   = readOnly
       ? `<span class="plan-check ro">${it.done ? '✓' : ''}</span>`
-      : `<button class="plan-check" onclick="togglePlanDone('${it.id}')" title="Mark done">${it.done ? '✓' : ''}</button>`;
+      : `<button class="plan-check" onclick="togglePlanDone('${it.id}')" title="Mark done"${withShownTick(it, currentPlanTarget()?.id).tickWaits ? ' aria-disabled="true">✓' : '>'}</button>`;
     const actions = readOnly ? '' : `
         <button class="plan-start" onclick="startPlanItem('${it.id}')" title="${active ? 'Already tracking' : 'Start this'}" ${active ? 'disabled' : ''}>${active ? '●' : '▸'}</button>
         <button class="plan-kind" onclick="setPlanItemKind('${it.id}', '${planItemKindOf(it) === 'task' ? 'priority' : 'task'}')">${planItemKindOf(it) === 'task' ? 'Make priority' : 'Make task'}</button>
@@ -12963,9 +12993,9 @@ function setPlanItemKind(id, kind) {
 function togglePlanDone(id, timerHandled = false) {
   if (!isViewingToday()) return;
   const target = currentPlanTarget();
-  if (!target) return;
+  if (!target || (timerHandled ? planRawItemsFor(target).find(i => i.id === id)?.done : planTickWaits(target.id, id))) return; // TASK-158, as above
   if (!timerHandled && planRawItemsFor(target).find(i => i.id === id)?.done === false && timerRunsForPlanItem(id)) {
-    return stopTimerForCompletedPlanItem(id).then(ok => { if (ok) togglePlanDone(id, true); });
+    return tickWhileTimerStops(id, target, () => togglePlanDone(id, true));
   }
   const raw = planRawItemsFor(target).map(i => {
     if (i.id !== id) return i;
@@ -18265,7 +18295,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20270102-start-any-task"></script>
+<script src="focus-mode.js?v=20270102-faster-tick"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">
@@ -18596,12 +18626,12 @@ initPhoneUsageTracking();
 </script>
 
 <script defer src="my-day-work-model.js?v=20261120-storage-recovery-v2"></script>
-<script defer src="daily-command-center.js?v=20270102-start-any-task"></script>
+<script defer src="daily-command-center.js?v=20270102-faster-tick"></script>
 <script defer src="meal-ready-food.js?v=20261125-household-v1"></script>
-<script defer src="household-my-day-model.js?v=20270102-start-any-task"></script>
+<script defer src="household-my-day-model.js?v=20270102-faster-tick"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20270102-start-any-task"></script>
-<script defer src="focus-link.js?v=20270102-start-any-task"></script>
+<script defer src="household-my-day.js?v=20270102-faster-tick"></script>
+<script defer src="focus-link.js?v=20270102-faster-tick"></script>
 </body>
 </html>

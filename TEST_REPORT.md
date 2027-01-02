@@ -7853,3 +7853,16 @@ Review round 1 (2027-01-02): start-any-task 15 cases, 7 new ones for the finding
 Review round 2 (2027-01-02): start-any-task 19 cases, run twice: an edit while the start is on its way, a real SOP checklist (task form and SOP panel, ticks, keys), keyboard between two tasks of one name and from "Do first", Done beside a running timer. my-day-morning: a message goes with the account (1 new). sop-linked-execution: 1 new unit case. The "two taps" case checks its message again.
 Review round 3 (2027-01-02): start-any-task 20 of 20; unit: keys for ids with a time zone and for long ids pass the store's own check; `functions/shared` matches the root files again. New case: a task that the app cannot move again gives the plain message, nothing is moved or started, and the same task added for today starts.
 Not checked: a real phone, a screen reader, the live account.
+
+## A tick shows at once (TASK-158) · 2027-01-02 (Claude, the builder)
+Measured in the same test before (live version 0bfc7b08) and after, 6 runs each, 400 ms for each answer of the server. Median / slowest:
+tick shown 1,173 / 1,299 ms -> 7 / 9 ms; tick confirmed 1,173 / 1,299 -> 656 / 834 ms; Undo shown 1,265 / 1,313 -> 8.5 / 10 ms; Undo confirmed 1,265 / 1,313 -> 715 / 871 ms.
+Today, its timer running, 700 ms for each answer, 3 runs: shown 887 / 934 -> 32 / 48 ms. Today without a timer was 29 to 34 ms and is the same.
+tests/faster-tick.spec.js (4) and tests/my-day-morning.spec.js (5 new): five quick ticks on a server of 2 s, double press, refusal, no answer, account change, reload in the middle, no connection, a timer that cannot be stopped, cancel, receipt before the second reading.
+Adapted: tests/task-completion.spec.js (two cases: the row shows the tick while it is saved).
+Not checked: a real phone, a screen reader, the live account and its real answer times.
+Wide run: 175 of 176; the one failure was that row (my-day-morning "moves no other row", 390 px, 200%). Fixed: my-day-morning and faster-tick 62 of 62, and every row measured open and ticked at 320, 360, 390, 430, 768 and 1280 px and at 200%: none grows. Unit steps 117: 3346 passed, 1 skipped.
+After the pictures: my-day-morning 58 of 58 (the name stays in its place, new), task-completion and faster-tick 23 of 23 ("Saving…" only after 10 seconds, adapted).
+Closed too early (5 new cases): five quick ticks on a server of 2 s then a reload, at once and while the lists are read; an unsent Undo; done elsewhere, another account, a second open window; a tick of today while its timer stops. Own find: a closing page's requests fail, so it took its own note away; the note now stays until the refusal was shown for a second.
+After the first review: one new case for each finding (10 cases, one holds two). Storage really filled up; midnight during a slow stop; refused then saved; OK with a second window that holds a note; eight names at 320 px and 200% text; the server
+not reachable for 20 s, then reachable; other day and other account; two windows; the count; the list "Completed"; the button. faster-tick 8 of 8, my-day-morning 70 of 70. Unit steps 117: 3347 passed, 1 skipped.

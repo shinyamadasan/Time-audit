@@ -656,23 +656,26 @@ function completionPlannedDate(entry) {
   return entry.target.dateKey || localDateKey(entry.target.startMs, entry.target.timezone || accountTimezone());
 }
 /** `extra` (TASK-116, the My Day card): one more fact beside the date, and one more button before the menu. */
-function completionRowHtml(entry, { fact = null, button = '', start = false } = {}) {
+function completionRowHtml(entry, { fact = null, button = '', start = false, undoing = false } = {}) {
   const { item, sourceDayId } = entry, view = completions()?.view(entry);
+  // TASK-158: the tick shows at the press. Undo comes with the server's receipt; a refusal brings the open row back.
+  const ticked = !undoing && completions()?.ticking?.(entry);
+  if (ticked) return completedRowHtml({ entry, receipt: { date: ticked }, inCard: fact !== null, ticked: true });
   let pending = null;
   try { pending = completions()?.pending(entry); } catch { /* receipt storage failure is surfaced on action */ }
-  const busy = completions()?.busy(entry), conflict = view?.state === 'needs-review';
+  const busy = completions()?.busy(entry), conflict = !undoing && view?.state === 'needs-review';
   const data = `data-id="${escape(item.id)}" data-day="${escape(sourceDayId)}"`;
   const planned = completionPlannedDate(entry);
   const date = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${planned}T12:00:00Z`));
   // In the card the line under the name says it, in words that fit one line, and is the button: a line more would move the rows below.
-  const checking = fact !== null && pending && !busy;
+  const checking = fact !== null && pending && !busy && !undoing;
   return `<div class="pc-row pc-stale-row pc-completion-row${checking ? ' pc-checking-row' : ''}${start && !button ? ' pc-row-plain' : ''}" data-pc-stale="${escape(item.id)}" data-pc-day="${escape(sourceDayId)}"${busy ? ' aria-busy="true"' : ''}>
-    <label class="pc-complete-target"><input type="checkbox" data-pc-action="complete-today" ${data} aria-label="Complete today: ${escape(item.task)}"${busy || pending || conflict ? ' disabled' : ''}></label>
+    <label class="pc-complete-target"><input type="checkbox" data-pc-action="complete-today" ${data} aria-label="Complete today: ${escape(item.task)}"${busy || undoing || pending || conflict ? ' disabled' : ''}></label>
     <div class="pc-complete-copy"><button type="button" class="pc-complete-title" data-pc-action="${checking ? 'retry-completion' : 'reveal-stale-title'}" ${data}${checking ? '' : ' aria-expanded="false"'}><span class="pc-complete-task">${escape(item.task)}</span>
-    <span class="pc-complete-date">${checking ? 'Check again' : fact === null ? `Planned ${escape(date)}${busy ? ' · Saving…' : ''}` : busy ? 'Saving…' : fact}</span></button>
-    ${pending && !busy && !checking ? `<button type="button" class="pc-completion-retry" data-pc-action="retry-completion" ${data}>Still checking · Retry</button>` : ''}
+    <span class="pc-complete-date">${checking ? 'Check again' : fact === null ? `Planned ${escape(date)}${busy ? ' · Saving…' : ''}` : busy && !undoing ? 'Saving…' : fact}</span></button>
+    ${pending && !busy && !checking && !undoing ? `<button type="button" class="pc-completion-retry" data-pc-action="retry-completion" ${data}>Still checking · Retry</button>` : ''}
     ${conflict ? '<span class="pc-completion-warning">Changed or ambiguous · refresh before resolving</span>' : ''}</div>${button || start ? `<span class="pc-row-end">${button}` : ''}
-    ${start ? `<button type="button" class="household-icon household-play" data-pc-action="start-today" ${data} title="Start today" aria-label="Start today: ${escape(item.task)}"${busy || pending || conflict ? ' disabled' : ''}><span class="household-glyph" aria-hidden="true">▶</span></button>` : ''}<button type="button" class="pc-complete-more" data-pc-action="completion-menu" ${data} aria-haspopup="menu" aria-expanded="false" aria-label="More actions: ${escape(item.task)}">···</button>${button || start ? '</span>' : ''}
+    ${start ? `<button type="button" class="household-icon household-play" data-pc-action="start-today" ${data} title="Start today" aria-label="Start today: ${escape(item.task)}"${busy || undoing || pending || conflict ? ' disabled' : ''}><span class="household-glyph" aria-hidden="true">▶</span></button>` : ''}<button type="button" class="pc-complete-more" data-pc-action="completion-menu" ${data} aria-haspopup="menu" aria-expanded="false" aria-label="More actions: ${escape(item.task)}">···</button>${button || start ? '</span>' : ''}
   </div>`;
 }
 function closeCompletionPopover(restore = false) {
@@ -756,15 +759,51 @@ function openCompletionBacklog() {
   dialog.addEventListener('cancel', event => { event.preventDefault(); if (completionPopover) closeCompletionPopover(true); else closeCompletionBacklog(); });
   document.body.append(dialog); completionDialog = dialog; dialog.showModal(); renderCompletionBacklog(); dialog.querySelector('input').focus();
 }
+// TASK-158: the row shows the tick at the press, so "Saving…" comes only when the server takes longer than 10 seconds.
+const SAVING_QUIET_MS = 10_000;
+let savingSince = null, savingLook = null;
+function savingIsLong(saving) {
+  if (!saving) { savingSince = null; clearTimeout(savingLook); savingLook = null; return false; }
+  savingSince ??= performance.now();
+  if (performance.now() - savingSince >= SAVING_QUIET_MS) return true;
+  savingLook ||= setTimeout(() => { savingLook = null; render(); }, SAVING_QUIET_MS - (performance.now() - savingSince) + 20);
+  return false;
+}
+/** What an earlier press said does not stand beside a new one; a refusal goes only with a new press of its own task. */
+function dropCompletionNotice(pressed = null) {
+  clearTimeout(completionNoticeTimer); state.completionNotice = ''; state.completionReceipt = null; state.completionReason = '';
+  if (pressed) refusals = refusals.filter(refusal => refusal.key !== pressed);
+}
+// TASK-158: refused ticks and Undos, one per task. They stand beside a newer message, so that "saved" for one task never hides that another was refused.
+const REFUSAL_S = 8, tickKey = (dayId, itemId) => `${dayId}\u0000${itemId}`;
+let refusals = [], refusalClock = null;
+function showRefusal(dayId, itemId, title, text, reason = '') {
+  const key = tickKey(dayId, itemId);
+  refusals = [...refusals.filter(refusal => refusal.key !== key), { key, title, text, reason, left: REFUSAL_S }];
+  refusalClock ||= setInterval(() => { // only seconds in which the person can see it count
+    if (document.hidden || document.querySelector('.pc-completion-toast:hover,.pc-completion-toast:focus-within')) return;
+    const before = refusals.length; refusals = refusals.filter(refusal => --refusal.left > 0);
+    if (!refusals.length) { clearInterval(refusalClock); refusalClock = null; }
+    if (refusals.length !== before) render();
+  }, 1000);
+  render();
+}
+/** For a tick of today (index.html) that could not be saved although its timer stopped. */
+globalThis.tellTickRefused = ({ dayId, itemId, title, text }) => showRefusal(dayId, itemId, title, text, 'NOT_KEPT');
 function completionNoticeHtml() {
   let pending = [];
   try { pending = completions()?.pendingAll() || []; } catch { /* action reports storage refusal */ }
-  const saving = completions()?.saving();
+  const saving = !!completions()?.saving(), long = savingIsLong(saving);
   pending = pending.filter(request => !completions()?.active(request));
-  if (saving && !pending.length) return '<div class="pc-completion-toast" role="status"><span>Saving…</span></div>';
-  if (!state.completionNotice && !pending.length) return '';
-  return `<div class="pc-completion-toast" role="status"${state.completionReason ? ` data-reason="${escape(state.completionReason)}"` : ''}><span>${escape(saving ? 'Saving… · A previous change is still being checked.' : state.completionNotice || 'A completion change is still being checked.')}</span>
-    ${state.completionReceipt ? '<button type="button" data-pc-action="undo-completion">Undo</button>' : pending.length ? '<button type="button" data-pc-action="recover-completion">Check status</button>' : ''}</div>`;
+  if (long && !pending.length && !state.completionNotice) return '<div class="pc-completion-toast" role="status"><span>Saving…</span></div>';
+  if (!state.completionNotice && !pending.length && !refusals.length) return '';
+  const lost = ['CLOSED', 'UNSURE'].includes(state.completionReason), reason = state.completionReason || (refusals.length === 1 ? refusals[0].reason : '');
+  const named = refusals.length + (state.completionNotice || pending.length ? 1 : 0) > 1; // alone it is clear which task it is about
+  const refused = [...new Set(refusals.map(({ text }) => text))].map(text => // one line per reason
+    `<span>${escape(named || refusals[0].reason === 'NOT_KEPT' ? `${refusals.filter(refusal => refusal.text === text).map(({ title }) => title).join(', ')}: ${text}` : text)}</span>`).join('');
+  if (refused && !state.completionNotice && !pending.length) return `<div class="pc-completion-toast" role="status"${reason ? ` data-reason="${escape(reason)}"` : ''}>${refused}</div>`;
+  return `<div class="pc-completion-toast" role="status"${reason ? ` data-reason="${escape(reason)}"` : ''}>${refused}<span>${escape(saving ? 'Saving… · A previous change is still being checked.' : state.completionNotice ? state.completionNotice + (lost && pending.length ? ' Other changes are still being checked.' : '') : 'A completion change is still being checked.')}</span>
+    ${state.completionReceipt ? '<button type="button" data-pc-action="undo-completion">Undo</button>' : pending.length ? '<button type="button" data-pc-action="recover-completion">Check status</button>' : ''}${lost ? '<button type="button" data-pc-action="close-lost">OK</button>' : ''}</div>`;
 }
 /** Why a tick or an Undo was refused, in plain words. The code goes into data-reason on the message, for support. */
 function refusalText(reason, undo = false) {
@@ -785,36 +824,136 @@ function showCompletionNotice(text, receipt = null, persistent = false, reason =
   if (!persistent) completionNoticeTimer = setTimeout(expire, 8000);
   render();
 }
+// TASK-158: a press is shown before it is kept as a request (the server is asked first, or a timer must stop first). Until then this small note
+// keeps it on the device, one key per press, per account. It is removed when the press is kept, refused with a message, or taken back. A note whose
+// page is gone was never sent: the person is told once, in plain words. Nothing is ever ticked, sent or counted from a note.
+const TICK_NOTE = 'ta3-tick-', LOST_SEEN_S = 3, LOST_WAIT_MS = 20_000;
+let lostLook = 0;
+function tickNotes() {
+  const end = globalThis.accountLocalKey?.(''), notes = [];
+  if (!end) return notes;
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(TICK_NOTE) || !key.endsWith(end)) continue;
+      try { notes.push({ key, ...JSON.parse(localStorage.getItem(key)) }); } catch { localStorage.removeItem(key); }
+    }
+  } catch { /* no storage: nothing was noted */ }
+  return notes.sort((a, b) => a.at - b.at);
+}
+const dropNotes = notes => { for (const { key } of notes) try { localStorage.removeItem(key); } catch { /* looked at again next time */ } };
+/** Notes a press: { itemId, dayId, title, undo }. null: it could not be noted (storage full, no account), so the press must not be shown before it is kept.
+ *  Else what to call at its outcome: nothing = kept or done; 'refused' = its message is shown now (a closing page refuses too, because its connection ends, and
+ *  nobody sees that: so the note goes only after a second in which the page could be seen); 'open' = not known, as when the account changed. */
+function noteTick(note) {
+  const key = globalThis.accountLocalKey?.(TICK_NOTE + globalThis.crypto.randomUUID());
+  if (!key) return null;
+  dropNotes(tickNotes().filter(old => old.itemId === note.itemId && old.dayId === note.dayId)); // pressed again: said
+  try { localStorage.setItem(key, JSON.stringify({ ...note, at: Date.now() })); } catch { return null; }
+  let free; const over = new Promise(resolve => { free = resolve; });
+  void globalThis.navigator?.locks?.request(key, () => over).catch(() => {}); // held while this page lives and the press is on its way
+  const seen = () => { if (document.hidden) { setTimeout(seen, 1000); return; } free(); dropNotes([{ key }]); };
+  return outcome => {
+    if (outcome === 'refused') { setTimeout(seen, 1000); return; }
+    free(); if (!outcome) dropNotes([{ key }]);
+  };
+}
+globalThis.noteTick = noteTick; // also for a tick of today whose timer must stop first (index.html)
+async function notesOfClosedPages() {
+  let held = null;
+  try { const all = await navigator.locks.query(); held = new Set([...all.held, ...all.pending].map(lock => lock.name)); } catch { /* no locks here: by age */ }
+  return tickNotes().filter(note => held ? !held.has(note.key) : Math.abs(Date.now() - note.at) > 60_000);
+}
+/** Is there nothing to tell? The request was kept (then "Check status" has it), or the task already is as the person wanted. */
+function noteIsSettled(note, known) {
+  try {
+    const layer = authority(), target = layer.targetById(note.dayId), entry = completionEntry(note.itemId, note.dayId);
+    if (entry && completions().pending(entry)) return true;
+    const state = entry && completions().view(entry)?.state;
+    if (note.undo) return entry ? state === 'unfinished' : known;
+    return state === 'completed' || !!(target && layer.items(target).find(item => item.id === note.itemId)?.done);
+  } catch { return false; }
+}
+function lostText(notes) {
+  const say = (list, start, one, more) => list.length ? `${start}: ${list.map(({ title }) => title).join(', ')}. ${list.length === 1 ? one : more}` : '';
+  return [say(notes.filter(note => !note.undo), 'Not saved before the app closed', 'Tick it again.', 'Tick them again.'),
+    say(notes.filter(note => note.undo), 'Undo not saved before the app closed', 'Press Undo again.', 'Press Undo again for each.')].filter(Boolean).join(' ');
+}
+const unsureText = notes => `Not known yet if ${notes.length === 1 ? 'this change was' : 'these changes were'} saved: ${notes.map(({ title }) => title).join(', ')}. The app looks again when it is connected.`;
+/** In one window at a time: two windows never tell the same. */
+const inOneWindow = (name, work) => globalThis.navigator?.locks ? navigator.locks.request(name, { ifAvailable: true }, lock => lock ? work() : null) : work();
+/** Once per start and account; goes on only while there are notes. "Not saved" is said only when the plan and the server's answer are here. */
+async function tellLostTicks(owner) {
+  const turn = ++lostLook, from = performance.now(), second = () => new Promise(resolve => setTimeout(resolve, 1000));
+  const mine = () => turn === lostLook && state.staleOwner === owner;
+  const isKnown = () => { try { return !!globalThis.planStoresLoaded?.() && completions().checked(authority().rawStaleUnfinished().items); } catch { return false; /* still loading */ } };
+  const unsettled = (notes, known) => { const open = notes.filter(note => !noteIsSettled(note, known)); dropNotes(notes.filter(note => !open.includes(note))); return open; };
+  let unsureTold = false;
+  const tell = async () => {
+    const notes = await notesOfClosedPages(), known = isKnown();
+    if (!mine() || !notes.length || !known && (unsureTold || performance.now() - from < LOST_WAIT_MS)) return;
+    const open = unsettled(notes, known);
+    if (!open.length || state.completionNotice || refusals.length || completions().saving()) return; // another message stands there: after it
+    const text = known ? lostText(open) : unsureText(open), stands = () => mine() && state.completionNotice === text;
+    unsureTold ||= !known; state.lostNotes = known ? open : [];
+    showCompletionNotice(text, null, true, known ? 'CLOSED' : 'UNSURE');
+    for (let seen = 0; stands();) {
+      await second();
+      if (!stands()) return;
+      // Out of sight, or not true any more: taken back. What is still open is told by the next look, here or in another window.
+      if (document.hidden || !unsettled(open, isKnown()).length || !known && isKnown()) { dropCompletionNotice(); render(); return; }
+      if (known && ++seen >= LOST_SEEN_S) { dropNotes(open); return; }
+    }
+  };
+  for (; mine() && tickNotes().length; await second()) if (!document.hidden) await inOneWindow(`ta3-lost-ticks:${owner}`, tell);
+}
 async function completeHistorical(entry, date) {
   const owner = state.staleOwner, generation = completionOwnerGeneration;
-  closeCompletionPopover();
-  const result = await completions().complete(entry, date); // zone and today come from a fresh authoritative inspection
-  if (state.staleOwner !== owner || completionOwnerGeneration !== generation) return;
+  closeCompletionPopover(); dropCompletionNotice(tickKey(entry.sourceDayId, entry.item.id));
+  const mine = () => state.staleOwner === owner && completionOwnerGeneration === generation;
+  let told = false;
+  const kept = noteTick({ itemId: entry.item.id, dayId: entry.sourceDayId, title: entry.item.task });
+  // zone and today come from a fresh authoritative inspection
+  const result = await completions().complete(entry, date, undefined, done => {
+    kept?.();
+    if (!mine() || done.record.state !== 'completed' || done.record.completionOpId !== done.request.operationId) return;
+    told = true; showCompletionNotice('Completion saved', { uid: globalThis.getTaskCompletionAppContext?.()?.uid, record: done.record });
+  }, !!kept); // not noted: shown only when it is saved
+  kept?.(result.reason === 'ACCOUNT_CHANGED' ? 'open' : result.outcome === 'REJECTED' ? 'refused' : '');
+  if (!mine()) return;
   if (result.outcome === 'CONFIRMED') {
     const current = completions().view(entry);
     const active = current?.state === 'completed' && current.record?.revision === result.record.revision
       && current.record?.completionOpId === result.request.operationId && result.record.completionOpId === result.request.operationId;
-    showCompletionNotice(active ? 'Completion saved' : 'Saved · status refreshed', active ? { uid: globalThis.getTaskCompletionAppContext?.()?.uid, record: result.record } : null);
+    if (!told || !active && state.completionReceipt?.record === result.record) showCompletionNotice(active ? 'Completion saved' : 'Saved · status refreshed', active ? { uid: globalThis.getTaskCompletionAppContext?.()?.uid, record: result.record } : null);
   } else if (result.outcome === 'UNKNOWN') showCompletionNotice('Still checking completion', null, true);
-  else showCompletionNotice(refusalText(result.reason || ''), null, false, result.reason);
+  else showRefusal(entry.sourceDayId, entry.item.id, entry.item.task, refusalText(result.reason || ''), result.reason);
 }
 /** One undo path for both the temporary notice and the durable Completed list, so the two
  *  cannot drift: same receipt shape, same backend call, same handling of UNKNOWN. */
 function runCompletionUndo(receipt) {
   const owner = state.staleOwner, generation = completionOwnerGeneration;
-  const key = `${receipt.record.identity.targetId}\u0000${receipt.record.identity.itemId}`;
+  const { targetId, itemId } = receipt.record.identity, key = tickKey(targetId, itemId);
   if (undoInFlight.has(key)) return;
   const api = completions(), entry = completionEntry(receipt.record.identity.itemId, receipt.record.identity.targetId);
   let pending = null;
   try { pending = entry && api.pending(entry); }
   catch { showCompletionNotice('Undo unavailable · receipt storage needs recovery', null, true); return; }
-  undoInFlight.add(key);
-  void (pending ? api.resume(pending) : api.undo(receipt)).finally(() => { undoInFlight.delete(key); }).then(result => {
+  undoInFlight.add(key); dropCompletionNotice(key);
+  let told = false;
+  const kept = noteTick({ itemId: receipt.record.identity.itemId, dayId: receipt.record.identity.targetId, title: entry?.item.task || 'a task', undo: true });
+  if (kept) undoShown.add(key);
+  void (pending ? api.resume(pending) : api.undo(receipt, done => {
+    kept?.();
+    if (state.staleOwner !== owner || completionOwnerGeneration !== generation || done.record.state !== 'open') return;
+    told = true; showCompletionNotice('Completion undone');
+  })).finally(() => { undoInFlight.delete(key); undoShown.delete(key); }).then(result => {
+    kept?.(result.reason === 'ACCOUNT_CHANGED' ? 'open' : result.outcome === 'REJECTED' ? 'refused' : '');
     if (state.staleOwner !== owner || completionOwnerGeneration !== generation) return;
     const entry = completionEntry(receipt.record.identity.itemId, receipt.record.identity.targetId), current = entry && completions().view(entry);
     const open = result.record?.state === 'open' && current?.state === 'unfinished' && current.record?.revision === result.record.revision;
-    showCompletionNotice(result.outcome === 'CONFIRMED' ? open ? 'Completion undone' : 'Undo recorded · status refreshed'
-      : result.outcome === 'UNKNOWN' ? 'Undo still checking' : refusalText(result.reason || '', true), null, result.outcome === 'UNKNOWN', result.outcome === 'REJECTED' ? result.reason : '');
+    if (told && open) { render(); return; } // said already; the row can be used again
+    if (result.outcome === 'REJECTED') showRefusal(targetId, itemId, entry?.item.task || 'A task', refusalText(result.reason || '', true), result.reason);
+    else showCompletionNotice(result.outcome === 'UNKNOWN' ? 'Undo still checking' : open ? 'Completion undone' : 'Undo recorded · status refreshed', null, result.outcome === 'UNKNOWN');
   });
 }
 function handleCompletionAction(action, control) {
@@ -852,6 +991,8 @@ function handleCompletionAction(action, control) {
     case 'expand-completed': state.expanded.completed = true; state.completedLimit = PREVIEW_ROWS; render(); return true;
     case 'collapse-completed': state.expanded.completed = false; render(); return true;
     case 'more-completed': state.completedLimit += PREVIEW_ROWS; render(); return true;
+    case 'close-lost': dropNotes(state.lostNotes || []); dropCompletionNotice(); // only what this message named
+      render(); return true;
     case 'recover-completion': {
       const entry = id && completionEntry(id, day);
       const pending = entry ? completions().pending(entry) : completions().pendingAll().find(request => !completions().active(request)), owner = state.staleOwner, generation = completionOwnerGeneration;
@@ -890,7 +1031,7 @@ if (typeof document !== 'undefined') {
 // (TaskCompletions.view) - no second source of truth, and no extra backend call.
 const completionReceiptOf = record => record?.operations?.[record.completionOpId] || null;
 // Keep the UI guard while dispatch begins; the sync layer also coalesces Undo and recovery.
-const undoInFlight = new Set();
+const undoInFlight = new Set(), undoShown = new Set(); // shown: also noted, so the screen may say it before the server
 function completedEntries(raw) {
   const api = completions(), items = raw?.items || [];
   if (!api) return [];
@@ -904,10 +1045,10 @@ function completedEntries(raw) {
   // Newest resolution first, by the server's own assertion instant.
   return out.sort((a, b) => (b.receipt.recordedAt || 0) - (a.receipt.recordedAt || 0));
 }
-function completedRowHtml({ entry, receipt, inCard = false }) {
+function completedRowHtml({ entry, receipt, inCard = false, ticked = false }) {
   const { item, sourceDayId } = entry;
   const data = `data-id="${escape(item.id)}" data-day="${escape(sourceDayId)}"`;
-  const busy = completions()?.busy(entry) || undoInFlight.has(`${sourceDayId}\u0000${item.id}`);
+  const busy = completions()?.busy(entry) || undoInFlight.has(tickKey(sourceDayId, item.id)), undone = undoShown.has(tickKey(sourceDayId, item.id));
   const checking = !busy && completions()?.view(entry)?.state !== 'completed'; // saved, and being checked again after a change
   let pending = null;
   try { pending = completions()?.pending(entry); } catch { /* receipt storage failure is surfaced on action */ }
@@ -915,9 +1056,9 @@ function completedRowHtml({ entry, receipt, inCard = false }) {
     ? new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${receipt.date}T12:00:00Z`))
     : '';
   return `<div class="pc-row pc-completed-row${inCard && entry.kind === 'task' ? ' pc-row-plain' : ''}" data-pc-completed="${escape(item.id)}" data-pc-day="${escape(sourceDayId)}"${busy ? ' aria-busy="true"' : ''}>
-    <span class="pc-completed-mark" aria-hidden="true">✓</span>
+    <span class="pc-completed-mark" aria-hidden="true">${undone ? '' : '✓'}</span>
     <div class="pc-complete-copy"><button type="button" class="pc-complete-title" data-pc-action="reveal-stale-title" ${data} aria-expanded="false"><span class="pc-complete-task">${escape(item.task)}</span>
-    <span class="pc-complete-date">${busy ? 'Saving…' : checking && !pending || inCard && pending ? 'Checking…' : `${inCard ? 'Done' : 'Completed'} ${escape(when)}${pending ? ' · Still checking…' : ''}`}</span></button></div>
+    <span class="pc-complete-date">${undone ? 'Undone' : busy && !ticked ? 'Saving…' : !ticked && (checking && !pending || inCard && pending) ? 'Checking…' : `${inCard ? 'Done' : 'Completed'} ${escape(when)}${pending && !ticked ? ' · Still checking…' : ''}`}</span></button></div>
     <button type="button" class="pc-completed-undo" data-pc-action="undo-completed" ${data}${busy || (checking && !pending) ? ' disabled' : ''} aria-label="${pending && !busy ? 'Check status' : 'Undo completion'}: ${escape(item.task)}">${pending && !busy ? inCard ? 'Check' : 'Check status' : 'Undo'}</button>
   </div>`;
 }
@@ -960,10 +1101,12 @@ function yesterdayHtml(stale, raw, feedback) {
   const carry = new Map((globalThis.DailyCommandCenter?.unfinishedFromYesterday() || { rows: [] }).rows?.map(row => [row.item.id, row.id]));
   const rows = all.map(entry => {
     const { item } = entry;
-    if (!openIds.has(item.id)) return kept(entry) ? completedRowHtml({ entry, receipt: completions().settled(entry.target, item), inCard: true }) : '';
+    // TASK-158: an Undo shows at the press too; if it is refused the ticked row comes back.
+    const undoing = undoShown.has(tickKey(entry.sourceDayId, item.id));
+    if (!openIds.has(item.id) && !undoing) return kept(entry) ? completedRowHtml({ entry, receipt: completions().settled(entry.target, item), inCard: true }) : '';
     yesterday.seen.add(item.id);
     const id = carry.get(item.id);
-    return completionRowHtml(entry, { fact: entry.kind === 'task' ? '' : 'Top priority', start: true, // the heading already names the day
+    return completionRowHtml(entry, { fact: entry.kind === 'task' ? '' : 'Top priority', start: true, undoing, // the heading already names the day
       button: id ? `<button type="button" class="btn sm ghost" data-pc-action="carry-today" data-id="${escape(item.id)}" data-day="${escape(entry.sourceDayId)}" data-carry="${escape(id)}" aria-label="Add to today: ${escape(item.task)}">Add to today</button>` : '' });
   }).join('');
   if (!rows && !feedback) return '';
@@ -990,7 +1133,7 @@ function fillLateTicks() {
     let pending = null; try { pending = entry && completions()?.pending(entry); } catch { /* surfaced on action */ }
     const late = settled && !busy;
     paintRows(slot, slot.dataset.done ? '<span>This day is over, so a finished task stays finished.</span>'
-      : busy ? '<span role="status">Saving…</span>'
+      : busy ? `<span role="status">${completions()?.ticking?.(entry) ? 'Done.' : undoShown.has(tickKey(day, id)) ? 'Undone.' : 'Saving…'}</span>`
         : pending ? `<span>Still checking.</span><button type="button" class="btn sm" data-pc-action="retry-completion" ${data} aria-label="Check status: ${task}">Check status</button>`
           : late ? `<span>Ticked later, on ${escape(formatCalendarDate(settled.date))}.</span><button type="button" class="btn sm" data-pc-action="undo-completed" ${data} aria-label="Undo completion: ${task}">Undo</button>`
             : entry ? `<button type="button" class="btn sm" data-pc-action="complete-today" ${data} aria-label="Mark done: ${task}">Mark done</button><span>This day is over: the tick is saved with today’s date.</span>`
@@ -1310,11 +1453,12 @@ export function render() {
     state.staleStatus = '';
     state.staleOffset = 0;
     closeCompletionPopover(); closeCompletionBacklog(); clearTimeout(completionNoticeTimer);
-    state.completionNotice = null; state.completionReceipt = null; state.completionReason = '';
+    state.completionNotice = null; state.completionReceipt = null; state.completionReason = ''; state.lostNotes = []; refusals = [];
     state.expanded.stale = false;
     state.expanded.completed = false;
     state.completedLimit = PREVIEW_ROWS;
     state.pendingMove = null;
+    if (owner) void tellLostTicks(owner);
   }
   const nowMs = Date.now();
   // Read once and shared by every part below (TASK-115: no repeated full reads in one redraw).

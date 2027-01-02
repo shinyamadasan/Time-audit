@@ -3009,3 +3009,28 @@ After the press everything is looked at again; if the answer no longer fits, it 
 - A task ticked with the keyboard opens the fold of completed tasks and keeps the focus; a mouse or a finger leaves it closed.
 
 **Not part:** the older backlog ("... older"), which keeps its menu.
+
+## 103. A tick shows at the press; only the screen knows it before the receipt (TASK-158, January 2, 2027)
+
+Measured before: a tick on yesterday's list showed after about 1.2 s, its Undo after 1.3 s (400 ms for each answer of the server), and a tick of today whose
+timer runs after the timer was stopped (0.9 s at 700 ms). The screen waited for the whole round trip.
+
+- **Shown, not counted.** `TaskCompletions.ticking(entry)` and `withShownTick(item, dayId)` (one per account, day and task) say what was pressed and is on its way. Only rows read them. The plan, `settled()`,
+  the counts, exports and the partner go by the receipt, as before.
+- **Back again.** A refusal, a timer that cannot be stopped and "cancel" bring the open row back with the message there was. No answer: "Check again", as before.
+- **Quick ticks are sent one after another.** The server saves a tick against the whole room and gives up after three collisions: of five ticks at the same moment one or two
+  were lost. Each request is kept on the device before it waits its turn. A check of an uncertain one does not wait for that turn.
+- **A reading that became old is read again.** The receipt of one tick makes the reading of the next old; that tick was refused. Now it is read again, at most 8 times.
+- **A double press while the timer stops** ticked and unticked the task: the second press ticked it, and the end of the first one turned it round. After a stop it is now only ticked, never unticked.
+- **The message comes with the receipt.** The lists are read again after it, and that no longer holds up "Completion saved" and its Undo.
+- **Closed too early: told, not repeated.** A press is shown before its request is kept (the list may have to be read first, or a timer must stop). Until then a small note
+  `ta3-tick-<id>:<room>` keeps it: task, day, name. It goes when the press is kept, or a second after its refusal was on the visible screen (a page that is closing refuses too, and nobody sees
+  that). At the next start a note whose page is gone (Web Lock with the same name; without locks: older than 60 s) is told once: "Not saved before the app closed: … Tick it again."
+  Silent when the request was kept ("Check status" has it) or the task already is as wanted. A tick is never repeated by the app: the task may have changed meanwhile. Same for Undo.
+- **No note, no early tick** (first review). When the note cannot be written (storage full), the row says "Saving…" and shows the tick only when it is saved.
+- **Every refusal is said.** Refused tasks have their own line in the message, with their names, beside a newer "Completion saved". The timer stopped but the plan did not take the tick
+  (midnight passed): also said, and the time is kept.
+- **"Not saved" only when it is known.** Until the plan and the server's answer are here the app says "Not known yet if this change was saved", and takes that back when the answer comes. All names are
+  listed, OK removes only what the message named, and of several open windows one tells it (Web Lock `ta3-lost-ticks:<room>`).
+
+Not done: fewer calls. The reading after a receipt (one call) stays, because it is the check. A faster answer of the server itself would need a change of the Function.

@@ -3,7 +3,7 @@
   currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared, partnerPlanUpdateShared,
   partnerSharedReadState, _partnerSharedListener, settings, getDateInTZ,
   runningPlanItemId, longTimerShownStart, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder,
-  openRoutineDayDialog */
+  openRoutineDayDialog, withShownTick */
 // Household execution home: one presentation over existing authorities:
 //   • My daily tasks  — ChronaSense PlanAuthority + the existing Start / Stop / Mark done handlers.
 //   • Partner's tasks — the partner's own `/shared` projection (reciprocal-partner rules), full list
@@ -379,7 +379,9 @@
     if (!owner()) return idle('signed-out','Sign in to see your tasks.', null);
     const target = globalThis.PlanAuthority?.current();
     if (!target) return idle('loading','Loading your plan…', null);
-    let items = PlanAuthority.items(target);
+    // TASK-158: a tick whose timer is still being stopped looks done; `left` counts what the plan says.
+    const left = PlanAuthority.items(target).filter(item => !item.done).length;
+    let items = PlanAuthority.items(target).map(item => withShownTick(item, target.id));
     try { items = planDisplayOrder(items); } catch { /* keep stored order */ }
     const labels = items.map(item => getPlanItemStatus(item,target,planTrackedMinFor(target,item.task,item.id)).label);
     // Same test the hero and Mark done use, so an offline (provisional) Start also shows Stop.
@@ -393,7 +395,6 @@
     const routineAction = guided.action === 'startTodayRoutineAction()' || !!guided.open;
     const active = !byId('household-timer').hidden;
     const carry = byId('unfinished-carry'); if (carry) carry.hidden = !carry.textContent.trim();
-    const left = items.filter(item => !item.done).length;
     // One main button per screen: it is this one only while the day is empty and nothing runs.
     const main = !items.length && !active && !elsewhere && !routineAction;
     byId('household-add').hidden = false;
@@ -474,14 +475,17 @@
       if (item.id === timerItem && !elsewhere) row.classList.add('is-active');
       if (item.id === next?.id && !elsewhere) row.classList.add('is-next');
       row.prepend(iconButton(`${item.done ? 'Reopen' : 'Mark done'}: ${item.task}`, item.done ? '✓' : '', toggle(item), 'household-check'));
-      if (item.id === timerItem && elsewhere) {
+      if (item.tickWaits) {
+        // Its timer is being stopped: nothing more to press until that is known. It stays in its place, and is not counted as completed yet.
+        row.querySelector('.household-check').setAttribute('aria-disabled', 'true');
+      } else if (item.id === timerItem && elsewhere) {
         // Owned by another device: only the existing takeover flow (Time tracking) may act on it.
       } else if (item.id === timerItem) {
         row.append(iconButton(`Stop: ${item.task}`, '■', stop(item), 'household-play is-stop'));
       } else if (!item.done && item.id !== focusItem && !elsewhere) {
         row.append(iconButton(`${learning(item) || 'Start'}: ${item.task}`, '▶', start(item), 'household-play'));
       }
-      (item.done ? remaining : list).append(row);
+      (item.done && !item.tickWaits ? remaining : list).append(row);
     }
     if (remaining.children.length) body.append(rest);
   }

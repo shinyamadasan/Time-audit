@@ -208,7 +208,8 @@
 #pc-completion-notice:empty,body:not(:has(#view-today.active)) #pc-completion-notice { display:none; }
 #pc-completion-notice { flex-shrink:0; }
 #status-dock .pc-completion-toast { position:static; flex-wrap:wrap; gap:0 12px; justify-content:flex-end; transform:none; width:max-content; max-width:100%; margin:0 auto; font-size:.8125rem; line-height:1.4; overflow-wrap:anywhere; pointer-events:auto; }
-#status-dock .pc-completion-toast span { flex:1 1 6rem; min-width:0; padding-block:6px; }
+#status-dock .pc-completion-toast span { flex:1 1 6rem; min-width:0; max-height:36vh; overflow-y:auto; padding-block:6px; } /* many names: it scrolls */
+#status-dock .pc-completion-toast span:not(:last-of-type) { flex-basis:100%; } /* a refusal beside a newer message has its own line */
 #status-dock .pc-completion-toast button { flex:none; }
 #status-dock:has(.pc-completion-toast) { max-height:60vh!important; }
 body:has(#view-today.active):has(#status-dock .pc-completion-toast) .toast { top:calc(var(--safe-top) + 8px); bottom:auto; font-size:.8125rem; overflow-wrap:anywhere; }
@@ -236,6 +237,8 @@ body:has(#view-today.active):has(#status-dock .pc-completion-toast) .toast { top
 .pc-yesterday-count { flex:none; font:600 .8125rem/1.4 var(--ui); color:var(--muted); font-variant-numeric:tabular-nums; }
 #view-today #household-yesterday .pc-row { box-sizing:border-box; gap:0 10px; min-height:64px; padding:6px 0; border-top:1px solid var(--border2); }
 #view-today #household-yesterday :is(.pc-completed-row,.pc-checking-row,[aria-busy]) { padding:0; min-height:64px; box-sizing:border-box; }
+/* TASK-158: the name starts where it did and is never narrower than in the open row, so a tick does not add a line: with large text Undo goes below, as the buttons did. */
+#view-today #household-yesterday .pc-completed-row { flex-wrap:wrap; gap:0 10px; }
 #view-today #household-yesterday .pc-complete-target input { width:44px; height:44px; border-radius:50%; border-color:var(--border3); background:var(--bg2); }
 #view-today #household-yesterday .pc-complete-copy { flex:1 1 6.5rem; }
 #view-today #household-yesterday .pc-complete-title { font-size:.9375rem; font-weight:600; line-height:1.4; }
@@ -255,6 +258,8 @@ body:has(#view-today.active):has(#status-dock .pc-completion-toast) .toast { top
 #view-today #household-yesterday .pc-row-end .pc-complete-more { flex:none; width:max(44px,2.75rem); }
 #view-today #household-yesterday .pc-row-plain > .pc-completed-undo { width:calc(max(44px,2.75rem) + 48px); }
 #view-today #household-yesterday :is(.pc-row-plain,.pc-row:not(:has(.pc-row-end))) .pc-complete-copy { flex-basis:5rem; }
+/* TASK-158: 5rem, and the width of "Add to today" and ▶, which are gone: Undo goes below the name where those stood there, so a long name keeps its lines. */
+#view-today #household-yesterday .pc-completed-row:not(.pc-row-plain) .pc-complete-copy { flex-basis:min(10.7rem + 52px,100% - 54px); }
 #view-today #household-yesterday .pc-notice { font-size:.8125rem; }
 #view-today #household-yesterday .pc-icon { min-height:44px; min-width:44px; font-size:.8125rem; }
 #view-today #household-yesterday .btn.pc-yesterday-older { font-size:.875rem; padding-inline:0; white-space:normal; text-align:left; }
