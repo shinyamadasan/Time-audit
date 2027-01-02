@@ -306,11 +306,11 @@ for (const [label, first, second, start] of [
         // The other device adds a task, ticks a priority and logs time on the new task. With OFF a task alone changes nothing that is sent (TASK-160); logged time still
         // moves "last shared update", so the app has to send something while the day holds all of this.
         const sent = await states();
-        await devices.b.page.evaluate(async id => { PlanAuthority.addItem({destination: PlanAuthority.current(), item: createPlanItem('New task', '', 'task')}); togglePlanDone(id); refreshAuthoritativePlanSurfaces(); publishSharedAccountability();
-          const at = Date.now() - 1000;
-          await stageAccountingChange('retro-log', draft => { draft.entries.unshift({id: at, ts: at, tsStart: at - 60000, blockIntervalMin: 1, retro: true, updatedAt: at, activity: 'New task', energy: 'deep'}); });
-          publishSharedAccountability(); }, round === 'at once' ? 'p1' : 'p2');
+        await devices.b.page.evaluate(id => { PlanAuthority.addItem({destination: PlanAuthority.current(), item: createPlanItem('New task', '', 'task')}); togglePlanDone(id); refreshAuthoritativePlanSurfaces(); publishSharedAccountability();
+          const at = Date.now() - 1000; // evaluate() does not wait for it: see logged() in sharing-off-reconnect.spec.js. The poll below does.
+          void stageAccountingChange('retro-log', draft => { draft.entries.unshift({id: at, ts: at, tsStart: at - 60000, blockIntervalMin: 1, retro: true, updatedAt: at, activity: 'New task', energy: 'deep'}); }).then(() => publishSharedAccountability()); }, round === 'at once' ? 'p1' : 'p2');
         await expect.poll(states, {message: `${round}: the change was published`}).toBeGreaterThan(sent);
+        await expect.poll(async () => Object.values(await env.rtdb.read(`${ROOM}/entries`) || {}).filter(e => e.activity === 'New task').length, {message: `${round}: the time was logged`}).toBe(round === 'at once' ? 1 : 2);
         // The server's refresh, as it runs after every plan change by the assistant.
         expect(await refresh(), round).toBe('not-shared');
         await devices.a.page.waitForTimeout(700);

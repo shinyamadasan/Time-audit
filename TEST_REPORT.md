@@ -7880,10 +7880,15 @@ Not checked: a real phone, a screen reader, the live account, the real partner's
 ### Added after ecf10be5, tests and this record only: same name, time on one
 Two cases in tests/partner-sharing-text.spec.js: two tasks with the same name, time logged on the first or on the second only. The partner gets both, only that one is "Logged". Pass on the unchanged app code. Counter-check: with the link to the task ignored in `planTrackedMinFor()` both cases fail.
 
-### Hosted run 53293420250 (ecf10be5): four red cases in tests/settings-sync.spec.js
-"sharing OFF, then a task changes and the assistant's refresh runs" (4 cases) waited for a record after a changed task, with sharing OFF. Before TASK-160 such a change wrote the record again, with the same content and a new time. Now the record with OFF holds nothing of
+### Hosted run 53293420250 (ecf10be5): seven red cases, all of the tests or the browser, none of the app
+**1. Four in tests/settings-sync.spec.js.** "sharing OFF, then a task changes and the assistant's refresh runs" (4 cases) waited for a record after a changed task, with sharing OFF. Before TASK-160 such a change wrote the record again, with the same content and a new time. Now the record with OFF holds nothing of
 a task, so a changed task alone sends nothing. The app is as meant; the builder had not run this file before the push. The cases now also log time on the new task, which still moves "last shared update", so a record is really sent while the day holds a new task, a tick and time.
-What they check is the same: that record holds no list, the partner never gets the list back, and the last step shows that the check can fail. 4 of 4.
+What they check is the same: that record holds no list, the partner never gets the list back, and the last step shows that the check can fail. 20 of 20 (5 times 4).
+**2. partner-plan-empty-day.spec.js, "sharing turned off or unlinked...":** it looked for the old sentence "isn't sharing their tasks and activities"; the card now says "their tasks". Text in the test changed; the same in household-my-day.spec.js, which the hosted check does not run.
+**3. partner-view.spec.js, "a linked partner receives the name and the whole list...":** "Logged" instead of "In progress". The app sends one record at a time; the second change, made at once after the first, goes by itself when the first is answered. Measured 16 times: it always arrived, 0.06 to 0.2 s later.
+The test waited 0.03 s (red 5 of 24 here with six at a time). `settle()` there and in wife-shared-accountability.spec.js now waits until nothing of the day is on its way. 45 of 45 (5 times 9).
+**4. intelligence.spec.js, "empty account...":** `browser.newContext: Target page, context or browser has been closed` after 1 ms: the browser was gone before the test began. Passes here; nothing changed for it.
+The builder had run neither settings-sync nor partner-plan-empty-day before the push of ecf10be5. Now run: every test file that reads the shared record. Red there only the 18 cases of remaining-remote-account-isolation.spec.js that are on the recorded list; planning-way-back.spec.js was red once beside other runs and passes alone.
 
 ### The unit cases that TASK-160 removed, and where the rest is tested
 Compared: 23fc8cee -> ecf10be5, all *.test.js. 44 cases gone, 16 new. By reading; the unit suite passes (3,318, 1 skipped).

@@ -192,7 +192,8 @@ async function boot(page, uid) {
   }, uid);
 }
 
-const settle = (page) => page.evaluate(() => new Promise((r) => setTimeout(r, 30)));
+/** Also until nothing of the day is on its way: one send at a time, and a change made meanwhile goes by itself afterwards. */
+const settle = async (page) => { await page.waitForFunction(() => typeof _sharedDaySending === 'undefined' || !_sharedDaySending); await page.evaluate(() => new Promise((r) => setTimeout(r, 30))); };
 
 async function linkAliceAndBob(shared, alice, bob) {
   const code = await alice.evaluate(() => { generateMyPairCode(); return document.getElementById('my-pair-code').textContent; });
