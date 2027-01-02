@@ -287,10 +287,9 @@ function routineAction(group) {
   const focusLinked = item.routine.source !== 'manual';
   return { instanceId: item.id, routineId: item.routineId, title: view.state.links[item.id]?.stepTitle || item.routine.title, task: item.routine.title, focusLinked, sub: scheduleLabel(item.routine), button: focusLinked ? 'Start' : 'Done' };
 }
-/** TASK-155: as in todayGuidedAction(): a routine for sleep comes after every other one. */
+/** TASK-155: as in todayGuidedAction(): a routine for sleep comes after every other one, also one for later today. */
 function nextRoutine() {
-  const now = routineAction('Now');
-  return now && !isSleepTask(now.task) ? now : routineAction('Anytime') || now;
+  return globalThis.routineBeforeSleep?.() || routineAction('Anytime') || routineAction('Now');
 }
 globalThis.getTodayRoutineAction = routineAction;
 globalThis.startTodayRoutineAction = () => {

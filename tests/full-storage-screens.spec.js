@@ -62,7 +62,7 @@ for (const how of ['full', 'offline']) for (const reloads of [false, true]) test
   await press(page, /^Start: Write the report/); await expect(card).toContainText('Write the report');
   await advance(page, 20); await cut(d, how);
   await press(page, /^Stop$/); await stopped(); await again(); await stopped();
-  await expect(page.locator('#household-mine, #household-next').filter({ hasText: 'Saved, not sent yet' }).first()).toBeVisible();
+  await expect(page.locator('#household-mine, #household-next').filter({ hasText: 'Saved, not sent yet' }).first()).toBeVisible({ timeout: 15_000 }); // a page that just opened says it after 10 real seconds
   await advance(page, 5);
 
   await press(page, /^Start: Call the bank/);

@@ -43,7 +43,7 @@ async function openApp(page, size = PC, { at = NOON } = {}) {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     // Everything the notice at the bottom ever showed, in any frame, also right after a reload.
     window.__shown = [];
-    const look = () => { const dock = document.getElementById('status-dock'); const text = dock?.offsetHeight ? dock.innerText.trim() : ''; if (text && window.__shown.at(-1) !== text) window.__shown.push(text); if (/not sent yet/.test(document.getElementById('household-dashboard')?.innerText || '') && window.__shown.at(-1) !== 'row') window.__shown.push('row'); requestAnimationFrame(look); };
+    const look = () => { const dock = document.getElementById('status-dock'); const text = dock?.offsetHeight ? dock.innerText.trim() : ''; if (text && window.__shown.at(-1) !== text) window.__shown.push(text); if (/Accounting retained|unconfirmed/.test(document.getElementById('toast')?.textContent || '') && window.__shown.at(-1) !== 'toast') window.__shown.push('toast'); if (/not sent yet/.test(document.getElementById('household-dashboard')?.innerText || '') && window.__shown.at(-1) !== 'row') window.__shown.push('row'); requestAnimationFrame(look); };
     requestAnimationFrame(look);
     if (localStorage.getItem('__seeded')) return;
     localStorage.setItem('__seeded', '1'); localStorage.setItem('ta3-onboarded', '1'); sessionStorage.setItem('ta3-session-started', '1'); localStorage.setItem(`ta3-tz:${room}`, 'UTC');
@@ -253,4 +253,30 @@ test('a failed step of a routine stays on the screen when something new is press
 test('more than three stopped tasks: the rest is counted with its time', async ({ page }) => {
   await openApp(page); await cut(page); for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) { await page.evaluate(title => { void startOrSwitchTask(title); }, title); await expect(card(page)).toContainText(title); await advance(page, 180); await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden(); }
   await advance(page, 11); await expect(dock(page)).toContainText("Not synced yet: One 3m, Two 3m, Three 3m and 2 more (6m). Saved on this device.");
+});
+
+// Review round 4.
+test('a refusal has its own clock: 2 seconds after the answer, and it stays through a lost connection and another kind of answer', async ({ page }) => {
+  await openApp(page); await page.evaluate(() => localStorage.setItem('__refuse', '1')); await page.evaluate(() => { window.__t = performance.now(); const look = () => { if (document.querySelector('#time-ack-status:not([hidden]) button')) window.__at = performance.now() - window.__t; else setTimeout(look, 20); }; look(); void startOrSwitchTask('Walk the dog'); });
+  await page.waitForFunction(() => window.__at); expect(await page.evaluate(() => window.__at)).toBeLessThan(3800); // 2 s after the answer, which took part of a second
+  await page.evaluate(() => { const real = window.__testAccountingTransport; window.__testAccountingTransport = { ...real, patch: async () => ({ status: 503, body: null }) }; }); await button(dock(page), 'Check now').click(); await page.waitForTimeout(800); await expect(button(dock(page), 'Check now')).toBeVisible();
+  await cut(page); await page.evaluate(() => renderTimeAckStatus()); await expect(button(dock(page), 'Check now')).toBeVisible();
+});
+
+test('a refusal after more than 10 seconds of waiting does not take the notice away, also when the connection goes', async ({ page }) => {
+  await openApp(page); await page.evaluate(() => { localStorage.setItem('__refuse', '1'); localStorage.setItem('__slow', '3000'); void startOrSwitchTask('Walk the dog'); }); await page.waitForTimeout(500); await advance(page, 11);
+  await expect(button(dock(page), 'Check now')).toBeVisible(); await page.waitForFunction(() => accountingCoordinator().snapshot().queue.some(operation => operation.responseStatus === 403), null, { timeout: 15_000 });
+  await cut(page); await page.evaluate(() => renderTimeAckStatus()); await expect(button(dock(page), 'Check now')).toBeVisible();
+});
+
+test('online and no answer: no technical words in a short message either', async ({ page }) => {
+  await openApp(page); await page.evaluate(() => { window.__timeAckDropPatch = true; enterFocusMode({ task: 'Deep work', workMinutes: 25, autoStart: true }); }); await page.waitForFunction(() => accountingHasPending()); await page.waitForTimeout(1500); expect(await shown(page)).toEqual([]);
+});
+
+test('a routine for later today comes before Sleep, also while something else runs', async ({ page }) => {
+  await openApp(page); await addItem(page, 'Sleep'); const next = () => page.evaluate(() => todayGuidedAction().task);
+  await page.evaluate(() => { window.__routines = { Next: 'Stretch', Anytime: 'Bedtime' }; globalThis.getTodayRoutineAction = group => window.__routines[group] ? { task: window.__routines[group], title: window.__routines[group], button: 'Done', sub: '' } : null; });
+  expect(await next()).toBe('Stretch'); await page.evaluate(() => startNextPlanItem()); await expect(page.locator('#toast')).toHaveText('Stretch. It is in your routines.'); expect(await page.evaluate(() => shownTimer().running)).toBe(false);
+  await page.evaluate(() => startOrSwitchTask('Walk the dog')); await settled(page); await page.evaluate(() => startNextPlanItem()); expect(await page.evaluate(() => shownTimer().task)).toBe('Walk the dog'); await page.evaluate(() => stopAndLog()); await settled(page);
+  await page.evaluate(() => { window.__routines = { Later: 'Skin care' }; }); expect(await next()).toBe('Skin care'); await page.evaluate(() => { window.__routines = {}; }); expect(await next()).toBe('Sleep');
 });
