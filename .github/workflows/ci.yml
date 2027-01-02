@@ -454,8 +454,9 @@ env:
   # TASK-154, TASK-155, after review round 4 (b838e0d5): index.html, root and www/. Was web 490c4d96..., bundle 0bcdda54.... Rules unchanged.
   # TASK-154, TASK-155, after review round 5 (9a76cc88): index.html, daily-routines-ui.js, root and www/. Was web 2a2253c9..., bundle ed99dca8.... Rules unchanged.
   # TASK-154 and TASK-155, review round 6 (c8619d11): index.html, household-my-day.js and daily-routines-ui.js. Was web 1dc454cf..., bundle 46711278.... Rules unchanged.
-  RELEASE_WEB_TREE: 4d268634bbabf2244ad563d96a4d4e640fa30b48fade92430319d81a9eec6bcb
-  RELEASE_BUNDLE_TREE: e97adf17e10617bc4c1256817876d680e528338526873726344a763be69a4b2c
+  # TASK-154 and TASK-155, review round 7 (647cfc20): index.html. Was web 4d268634..., bundle e97adf17.... Rules unchanged.
+  RELEASE_WEB_TREE: d78427d1c16045c6cb331a255f3aef3af8d8e3e12039062e176ae46e032b2b27
+  RELEASE_BUNDLE_TREE: 386ac76820836f03acb5ca501396ea5a4b0a8282656a59473963ed3b24656fbb
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
