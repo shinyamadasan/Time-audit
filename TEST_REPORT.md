@@ -7829,15 +7829,3 @@ tests/focus-link.spec.js, 40 cases: phone (360 px) and PC, app closed and open, 
 tests/focus-link-devices.spec.js, 4 cases on the database emulator: the same link in two tabs, Start pressed in both at once (one session, recorded once, with its task link); a timer on another device stays; a task finished on another device does not start.
 Related browser files (focus-my-day-controls, offline-opening-timer, stabilization-nav-focus, startup-truthful-signin, my-day-quick-focus and the two above) on 95f65758: 172 of 172 with five workers. Before that, 11 of them were red under the load of a unit run and a review at once.
 Not checked: a real phone, the installed Android app, a real second browser profile, the live database.
-
-## No reminder boxes, Sleep not first (TASK-154, TASK-155) · 2027-01-02 (Claude, the builder)
-tests/quiet-status.spec.js, 12 cases, phone (360 px) and PC: every frame of start, switch, stop, Focus and its end is watched, with a server that takes 2 seconds and over reloads: no notice. Without a connection: "not synced yet" after 10 seconds, one line for stopped time that no list shows, sent once. No answer while online, paused: still shown. Sleep undone, running, last one; whole names only.
-Changed because they name the old words or the old box: accounting-focus-authority-v1, accounting-staged-effects, accounting-stale-command, accounting-status-passthrough, full-storage-screens, learning-my-day-focus, my-day-daily-workflow. Each still checks what it protected.
-tests/plan-linkage-up-next.spec.js: 8 cases fail, the same 8 as in the live version 0bfc7b08.
-Not checked: a real phone, a screen reader, the live account.
-
-Review round 2 (2027-01-02): quiet-status 22 of 22; the notice is now read before each reload too, because a reload starts a new list. Hosted run 53230235800 on 93ed9a1f: accounting-release-artifacts (the offline Start and Stop case) still read the old box at once; adapted.
-Review round 3 (2027-01-02): quiet-status 27 cases, one new one per finding; the frame watcher now also reads the rows of My Day, and the folded-row case really reloads.
-Review round 4 (2027-01-02): quiet-status 31 cases; the frame watcher also reads the short messages. full-storage-screens: a page that just opened names a waiting Stop after its 10 seconds.
-Review round 1 (2027-01-02): quiet-status 18 of 18, one new case per finding. Unit steps 117, 3346 passed, 1 skipped. Adapted to real seconds or to no notice: accounting-focus-authority-v1, accounting-stale-command, accounting-status-passthrough, full-storage-screens, my-day-daily-workflow, focus-my-day-controls; all green after the change. Full result: the hosted check of the commit.
-After round 4: overtaken-start "silent" cases 16 of 16 (before, 1 of 20 failed on the lost second press); new case for the list to review passes; full storage, overtaken start, status and Focus controls 199 of 200, the one failure was that same press.

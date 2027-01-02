@@ -62,12 +62,12 @@ for (const how of ['full', 'offline']) for (const reloads of [false, true]) test
   await press(page, /^Start: Write the report/); await expect(card).toContainText('Write the report');
   await advance(page, 20); await cut(d, how);
   await press(page, /^Stop$/); await stopped(); await again(); await stopped();
-  await expect(page.locator('#household-mine, #household-next').filter({ hasText: 'Saved, not sent yet' }).first()).toBeVisible({ timeout: 15_000 }); // a page that just opened says it after 10 real seconds
+  await expect(page.locator('#household-mine, #household-next').filter({ hasText: 'Saved, not sent yet' }).first()).toBeVisible();
   await advance(page, 5);
 
   await press(page, /^Start: Call the bank/);
   const running = async () => { await expect(card).toBeVisible(); await expect(card).toContainText('Call the bank');
-    await expect(card).toContainText(how === 'full' ? 'Running · saved here, waiting for room' : 'Tracking now · not synced yet', { timeout: 15_000 }); }; // it says so after 10 real seconds
+    await expect(card).toContainText(how === 'full' ? 'Running · saved here, waiting for room' : 'Started offline — waiting to sync'); };
   await running(); await again(); await running();
   // Ticking the finished first task must not stop the second one, which is what runs.
   await advance(page, 10); await press(page, /^Mark done: Write the report/); await running();
@@ -86,7 +86,7 @@ test('opened again with no connection at all after a Stop: nothing runs, and a t
   await press(page, /^Stop$/); await reload(d); await expect(card).toBeHidden();
   await advance(page, 5); await press(page, /^Start timer$/); // the task list itself needs the connection
   await page.locator('#hero-task-input').fill('Call the bank'); await page.locator('#hero-task-input').press('Enter'); await settle(page);
-  await expect(card).toContainText('Call the bank'); await reload(d); await expect(card).toContainText('Tracking now · not synced yet', { timeout: 15_000 });
+  await expect(card).toContainText('Call the bank'); await reload(d); await expect(card).toContainText('Started offline — waiting to sync');
   await advance(page, 30); await press(page, /^Stop$/); await expect(card).toBeHidden(); await reload(d); await expect(card).toBeHidden();
   await advance(page, 60); await back(d);
   expect(await serverSince(d.world, d.uid)).toEqual([['Write the report', 0, 20], ['Call the bank', 25, 55]]);

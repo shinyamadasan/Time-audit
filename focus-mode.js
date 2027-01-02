@@ -121,17 +121,17 @@ const _retainedUnprovenFocusCaches = new Map();
 function retainUnprovenFocusCache(raw) {
   _retainedUnprovenFocusCaches.set(accountingIdentity().owner, raw);
 }
-/** Answers whether it says that Focus is not synced yet. */
 function renderFocusRecoveryStatus() {
   const panel = document.getElementById('focus-recovery-status'), context = accountingIdentity();
   if (!panel) return;
   const retained = context && _retainedUnprovenFocusCaches.has(context.owner);
-  // TASK-154: a session that runs says nothing here, sent or not. A start that stays unsent does: this screen still looks as if it had not begun.
-  const waits = context && !isFocusSessionRunning() && _focusProducer?.frame.focus && TimeAckCore.same(_focusProducer.context, context) && !accountingOnItsWay();
-  panel.hidden = !retained && !waits;
-  panel.textContent = [waits ? 'Not synced yet. Your Focus session is saved on this device and shows here once it is synced.' : '',
-    retained ? 'Retained-unproven Focus data remains unchanged. It has not been activated.' : ''].filter(Boolean).join(' ');
-  return !!waits;
+  const provisional = context && _focusProducer && TimeAckCore.same(_focusProducer.context, context)
+    && !TimeAckCore.same(_focusProducer.frame.focus, captureFocusAccountingFrame());
+  const session = isFocusSessionRunning();
+  panel.hidden = !context || !retained && !provisional && !session;
+  panel.textContent = (provisional ? 'Provisional Focus — captured on this device, awaiting confirmation.'
+    : session ? 'Confirmed Focus — restored from authoritative accounting.' : '')
+    + (retained ? ' Retained-unproven Focus data remains unchanged. It has not been activated.' : '');
 }
 
 

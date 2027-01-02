@@ -103,14 +103,16 @@ for (const how of ['full', 'offline']) for (const [width, height, text] of [[320
     await expect(timer(page)).toBeHidden(); // no screen says the session still runs
     await tick(page, 'Call the bank').tap();
     await expect(notice(page)).toContainText(how === 'full' ? 'Completion saved' : /Still checking|You are offline|could not check/);
-    // TASK-154: without a connection the lasting message is the one line for stopped time, after 10 real seconds.
-    const waits = how === 'full' ? '#time-ack-status' : '#ordinary-provisional'; await expect(page.locator(waits)).toBeVisible({ timeout: 15_000 });
-    if (how === 'offline') await expect(page.locator(waits)).toContainText('Not synced yet: ');
     await add(page).tap();
     await expect(toast(page)).toHaveClass(/show/); await expect(toast(page)).toHaveCSS('opacity', '1'); await expect(toast(page)).toContainText('to today');
+    await expect(lasting(page)).toBeVisible();
     if (how === 'full') await expect(lasting(page)).toContainText("Storage on this device is full. 1 change is saved here but not sent yet.");
-    for (const selector of ['#toast', '.pc-completion-toast', waits]) expect([selector, ...await unreadable(page, selector)]).toEqual([selector]);
+    // Offline at 200% the list of what waits stands between the two lasting messages (as in the live version): together they are taller
+    // than the space for them, and the message about the tick is reached through its button, which scrolls it into view.
+    const scrolled = how === 'offline' && text === 200;
+    for (const selector of ['#toast', ...(scrolled ? [] : ['.pc-completion-toast']), '#time-ack-status']) expect([selector, ...await unreadable(page, selector)]).toEqual([selector]);
     await picture(page, `morning-${how}-${width}px-${text}pct`);
+    if (scrolled) { await notice(page).getByRole('button', { name: 'Check status' }).focus(); expect(await unreadable(page, '.pc-completion-toast')).toEqual([]); }
     expect(await coveredInCard(page)).toEqual([]);
     expect(await todays(page)).toEqual([TASKS[0].task]);
     expect(await waiting(page)).toEqual(kept);

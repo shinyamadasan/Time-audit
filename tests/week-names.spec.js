@@ -571,12 +571,9 @@ for (const [width, text] of [[1280, 100], [390, 100], [390, 200]]) for (const by
     await openApp(page, DEC(24), { weekly: { [W]: plan('Old text', DEC(20)) } });
     await atEnd(page, width, text);
     await box(page, 'plan', 'p1').fill('New text');
-    await expect(async () => { // the page's own smooth scroll to the box can still run and end elsewhere: then the press would miss the screen
-      await planButton(page).evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-      if (by > 0) await page.evaluate(by => scrollBy({ top: -by, behavior: 'instant' }), by); // room to move down
-      await settle(page);
-      await expect(planButton(page)).toBeInViewport({ ratio: 1, timeout: 500 });
-    }).toPass({ timeout: 15_000 });
+    await planButton(page).evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    if (by > 0) await page.evaluate(by => scrollBy({ top: -by, behavior: 'instant' }), by); // room to move down
+    await settle(page);
     const [x, y] = await middle(planButton(page));
     await page.evaluate(() => { __fb.writes.length = 0; });
     await page.mouse.move(x, y);

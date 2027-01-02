@@ -2967,23 +2967,3 @@ After the press everything is looked at again; if the answer no longer fits, it 
 **Not covered by it:** switching on the learning tools (its own yes of 2027-01-01, and a sitting with the owner and the partner), and work nobody asked for.
 
 **Unchanged:** where a request may come from (#35, #95), review by an agent that did not build it, the release steps, the gate of the unattended runs, the stop conditions. No app code, tool or protection setting changed. These are instructions, not a technical lock.
-
-## 100. The screen speaks about sending only when something stays unsent (TASK-154, January 2, 2027)
-
-**Problem.** Every start showed "Saving…" and "Started offline — awaiting sync. Provisional only…", online too, and every Focus session "Confirmed Focus — restored from authoritative accounting." The owner: "professional apps dont have that."
-
-**Decision.**
-- A press of this device that only waits to be sent says nothing for 10 seconds (`accountingOnItsWay`). The same holds for what a page finds waiting when it opens, for its first 10 seconds.
-- After that the running card says "Tracking now · not synced yet". Without a connection that is all. Stopped time is one line with its name and length, also when a row says "Saved, not sent yet": that row can be folded away or already say "Done" (review rounds 1 and 2).
-- Online and still no answer after 10 seconds: the notice with "Check now", as before.
-- Focus: nothing while it runs. A start of Focus that stays unsent is named, because its screen still looks idle.
-- The app's own reading of the account can disagree for a moment while the page opens (about 130 ms, measured). It gets 2 seconds, on the clock that no one can set, before it counts as a conflict.
-
-- Review round 1. The 10 seconds are counted from when this page first saw the change, on the clock that no one can set. Without a connection the notice is silent only for what the screen says elsewhere (`accountingUnsentIsShown`); anything else that waits, such as time logged by hand, is one line, "Not synced yet. Your changes are saved on this device and sync when the connection is back." Stored phone use is such a change too. An unfinished step that follows from confirmed time (a routine of Focus) keeps "Check now". A phone-usage question keeps its "Check now" when something new is pressed.
-- A routine for sleep comes after other routines and planned tasks, like Sleep in the plan (TASK-155) in what My Day shows first. "Start next" starts a planned task and never ticks a routine.
-- Review round 3. A refusal (4xx, not 408 or 429) is a problem and gets 2 seconds, not 10: enough for a change that another device was first with, which is refused too, read again and settled. A request without any answer cannot be told from a slow one, so it keeps the 10 seconds; the notice then comes by itself. What was already said about a failed step does not go away for a new press. A Stop on its way reads "Saved"; without a connection or room it reads "Saved, not sent yet" at once, because that is certain. "Start next" with only Sleep planned and a routine left names the routine and starts nothing.
-- Review round 4. Once refused, a change counts as refused until it is settled, whatever a later try answers. Sleep comes after every routine that is left today, also one for later (`routineBeforeSleep`).
-
-**Not quiet, at once as before:** everything `accountingOnlyUnsent` does not know as a plain wait: a conflict, a hold, no room, old entries, a record that cannot be read, a capture that only the page holds, a refused transport, and another account's or device's command.
-
-**Unchanged:** what is saved, sent, counted, exported and undone. Unsent time is still in no total.

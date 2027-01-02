@@ -123,7 +123,7 @@ for (const uid of ['alice', 'bob']) {
       expect((await remote(world, uid)).timer).toEqual(original);
       expect(await page.evaluate(() => ({ phase: pomodoroPhase, start: pomodoroPhaseStartedAt, owner: timerOwnerDeviceId })))
         .toEqual({ phase: 'work', start: T0, owner: 'proof-device' });
-      await expect(page.locator('#focus-recovery-status')).toBeHidden();
+      await expect(page.locator('#focus-recovery-status')).toContainText('Confirmed Focus');
     }
     expect(await retainedAccountingResult(page, 'focus-end-work', T0 + 25 * MIN)).toBe(true);
     const completed = await remote(world, uid);
@@ -165,16 +165,13 @@ for (const uid of ['alice', 'bob']) {
     await reloadPinned(page, world);
     expect(await page.evaluate(() => ({ phase: pomodoroPhase, entries: entries.length, producer: _focusProducer?.frame.currentTask })))
       .toEqual({ phase: 'idle', entries: 0, producer: 'Captured Focus' });
-    // TASK-154: quiet for the first 10 seconds, then in plain words, because the Focus screen looks idle until the start is sent.
-    await expect(page.locator('#focus-recovery-status')).toBeHidden();
-    await page.evaluate(at => { window.__setNow(at); const ran = performance.now.bind(performance); performance.now = () => ran() + 11_000; renderTimeAckStatus(); }, T0 + 11_000);
-    await expect(page.locator('#focus-recovery-status')).toContainText('Not synced yet. Your Focus session is saved on this device');
+    await expect(page.locator('#focus-recovery-status')).toContainText('Provisional Focus');
     expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.find(op => op.id === _focusProducer.parentId).at)).toBe(T0);
     await page.unroute(pattern); await page.evaluate(() => accountingCoordinator().drain());
     await expect.poll(() => page.evaluate(() => pomodoroPhase)).toBe('work');
     expect((await remote(world, uid)).timer.startedAt).toBe(T0);
     expect((await remote(world, uid)).timer._csWrite.operationId).toBe(original.id);
-    await expect(page.locator('#focus-recovery-status')).toBeHidden();
+    await expect(page.locator('#focus-recovery-status')).toContainText('Confirmed Focus');
   });
   test(`${uid}: FA2-V1 changed device cannot resume another device provisional producer`, async ({ page }) => {
     const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);
@@ -293,8 +290,6 @@ for (const uid of ['alice', 'bob']) {
       await page.setViewportSize({ width, height: 900 });
       await page.route(`http://127.0.0.1:${emulator.port}/rooms/uid_${uid}.json*`, route => route.abort('failed'));
       expect(await page.evaluate(() => _startTimer('Visible provisional facts'))).toBe(true);
-      await page.evaluate(at => window.__setNow(at), T0 + 10 * MIN); expect(await retainedAccountingResult(page, 'stop')).toBe(true); // TASK-154: the panel names stopped time
-      await page.evaluate(() => { const ran = performance.now.bind(performance); performance.now = () => ran() + 11_000; renderTimeAckStatus(); });
       await expect(page.locator('#ordinary-provisional')).toContainText('Visible provisional facts');
       const actual = await page.evaluate(() => {
         const panel = document.getElementById('ordinary-provisional'), banner = document.getElementById('time-ack-status');

@@ -7,7 +7,7 @@
       "scenario": "C1-2 takeover (both directions): Take over, then Stop pressed immediately on the same device",
       "observed": "Not a gap: the scenario passes (Stop accepted, both stopped, empty queues, exactly one entry with the original start, also after reload). Product observation: on EVERY Stop, the pressing device briefly shows the generic pending banner \"Accounting is unconfirmed. Your original pending operation is retained; saving and editing wait for confirmation.\" with Check now / Keep server version while its own stop-and-log is in flight (first showing 113-140 ms in the emulator, sometimes followed by a second short flash; 20/20 instrumented runs, passing and failing alike, TASK-063 round 3). The wording reads as a fault and offers a recovery action during a normal press. Unrelated to the round-2 harness failure (CDP Promise was collected), and not caused by the hydrate-accounting still queued after Take over (still queued in 3 passing runs and 1 of 5 failing runs).",
       "milestone": "M2 (status UX: an ordinary in-flight press should read as saving, not as unconfirmed accounting; no runtime change in M1)",
-      "resolution": "TASK-065 (M2): an own press in flight shows no Check now / Keep server version (since TASK-154 no notice at all; accountingOnItsWay in index.html)."
+      "resolution": "TASK-065 (M2): an own press in flight reads \"Saving…\" without Check now / Keep server version (accountingSaving in index.html)."
     }
   ],
   "closed": [

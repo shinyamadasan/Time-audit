@@ -89,7 +89,7 @@ for (const how of ['full', 'offline']) for (const name of Object.keys(STATES)) f
     await expect(page.locator('#focus-overlay')).toBeHidden(); await expect(page.locator('#break-active-row')).toBeHidden();
     if (how === 'full') await expect(page.locator('#time-ack-status')).toContainText(/changes? (is|are) saved here but not sent yet/);
     if (state.left === 'nothing') await expect(card).toBeHidden();
-    else await expect(card).toContainText(how === 'full' ? 'Running · saved here, waiting for room' : 'Tracking now · not synced yet', { timeout: 15_000 });
+    else await expect(card).toContainText(how === 'full' ? 'Running · saved here, waiting for room' : 'Running · saved here, waiting to sync');
   };
   await over(); await again(); await over();
   // The end once more: nothing is added, and nothing false is said.

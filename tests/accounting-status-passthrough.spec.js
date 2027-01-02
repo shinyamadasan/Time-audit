@@ -94,10 +94,10 @@ for (const uid of ['alice', 'bob']) {
       await page.setViewportSize(viewport);
       const world = await emulator.fresh(rules), online = await unconfirmed(page, world, uid);
       const status = page.locator('#time-ack-status');
-      await expect(status).toBeVisible({ timeout: 15_000 }); // TASK-154: after 10 real seconds
+      await expect(status).toBeVisible();
       await expect(status).toContainText('Accounting is unconfirmed');
-      await expect(page.locator('#timer-status')).toHaveText('Not synced yet'); // TASK-154: in the running card, no second box
-      await expect(page.locator('#ordinary-provisional')).toBeHidden();
+      await expect(page.locator('#ordinary-provisional')).toBeVisible();
+      await expect(page.locator('#ordinary-provisional')).toContainText('awaiting sync');
 
       // Today navigation: real actionability checks, including Playwright's hit-target test.
       await page.evaluate(() => showView('today'));
