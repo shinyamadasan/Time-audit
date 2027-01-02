@@ -37,6 +37,7 @@ async function openApp(page, size = PC, { at = NOON } = {}) {
   await page.addInitScript(skew => {
     const Real = Date; window.__skew = Number(localStorage.getItem('__skew') || skew);
     window.Date = class Date extends Real { constructor(...args) { super(...(args.length ? args : [Real.now() + window.__skew])); } static now() { return Real.now() + window.__skew; } };
+    const ran = performance.now.bind(performance); window.__ran = 0; performance.now = () => ran() + window.__ran; // time that really passes
   }, at - Date.now());
   await page.addInitScript(room => {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
@@ -64,7 +65,9 @@ const addItem = (page, title, fields = {}) => page.evaluate(([title, fields]) =>
 }, [title, fields]);
 const card = page => page.locator('#household-timer'), hero = page => page.locator('#household-next'), dock = page => page.locator('#status-dock');
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
-const advance = (page, seconds) => page.evaluate(seconds => { window.__skew += seconds * 1000; localStorage.setItem('__skew', window.__skew); }, seconds);
+const advance = (page, seconds) => page.evaluate(seconds => { window.__ran += seconds * 1000; window.__skew += seconds * 1000; localStorage.setItem('__skew', window.__skew); }, seconds);
+/** Someone sets the clock of the device; no time passes. */
+const setClock = (page, seconds) => page.evaluate(seconds => { window.__skew += seconds * 1000; localStorage.setItem('__skew', window.__skew); }, seconds);
 const slow = (page, ms) => page.evaluate(ms => localStorage.setItem('__slow', ms), ms);
 const cut = page => page.evaluate(() => { localStorage.setItem('__cut', '1'); _timeAckOnline.online = false; });
 const back = async page => { await page.evaluate(() => { localStorage.removeItem('__cut'); _timeAckOnline.online = true; return accountingCoordinator().drain(); }); await settled(page); };
@@ -148,6 +151,52 @@ test('a Focus start that stays unsent says so, because its screen still looks id
   await openApp(page); await page.evaluate(() => localStorage.setItem('__cut', '1'));
   await page.evaluate(() => { enterFocusMode({ task: 'Deep work', workMinutes: 25, autoStart: true }); }); await page.waitForFunction(() => accountingHasPending());
   expect(await shown(page)).toEqual([]); await cut(page); await advance(page, 11); await page.evaluate(() => renderTimeAckStatus());
-  await expect(dock(page)).toHaveText('Not synced yet. Your Focus session is saved on this device and shows here once it is sent.'); await shot(page, 'PC-focus-unsent');
+  await expect(dock(page)).toHaveText('Not synced yet. Your Focus session is saved on this device and shows here once it is synced.'); await shot(page, 'PC-focus-unsent');
   await back(page); await page.waitForFunction(() => pomodoroPhase === 'work'); await expect(dock(page)).not.toContainText(/./, { useInnerText: true });
+});
+
+// Review round 1.
+test('unsent time of a task that is done already stays on the screen', async ({ page }) => {
+  await openApp(page); const id = await addItem(page, 'Write the report'); await cut(page);
+  await button(hero(page), 'Start: Write the report').click(); await advance(page, 900); await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden();
+  await page.evaluate(id => { const day = PlanAuthority.current(); PlanAuthority.saveItems(day, PlanAuthority.rawItems(day).map(item => item.id === id ? { ...item, done: true, doneAt: Date.now(), updatedAt: item.updatedAt + 1 } : item)); refreshAuthoritativePlanSurfaces(); }, id);
+  await advance(page, 11); await expect(dock(page)).toHaveText('Not synced yet: Write the report 15m. Saved on this device.');
+  await back(page); await expect(dock(page)).not.toContainText(/./, { useInnerText: true }); expect(await page.evaluate(() => entries.map(entry => entry.blockIntervalMin))).toEqual([15]);
+});
+
+test('time logged by hand without a connection says that it is saved here, in one line, until it is sent', async ({ page }) => {
+  await openApp(page); await cut(page);
+  await page.evaluate(() => { void stageAccountingChange('retro-log', draft => { const ts = Date.now(), entry = { id: ts, ts, tsStart: ts - 1_200_000, blockIntervalMin: 20, date: toDateKey(new Date(ts)), activity: 'Lunch', energy: 'neutral', onPlan: true, retro: true }; entry.category = getBucket(entry); draft.entries.unshift(entry); }); });
+  await page.waitForFunction(() => accountingHasPending()); await page.evaluate(() => renderTimeAckStatus()); expect(await shown(page)).toEqual([]);
+  await advance(page, 11); await expect(dock(page)).toHaveText('Not synced yet. Your changes are saved on this device and sync when the connection is back.'); // by itself: nothing redraws it here
+  await shot(page, 'PC-unsent-log'); await back(page); await expect(dock(page)).not.toContainText(/./, { useInnerText: true }); expect(await page.evaluate(() => entries.map(entry => entry.activity))).toEqual(['Lunch']);
+});
+
+test('a phone-usage question that waits keeps its "Check now" when a timer starts, also without a connection', async ({ page }) => {
+  await openApp(page); await page.evaluate(() => { window.__phone = true; const real = phoneUsageHasRequest; phoneUsageHasRequest = () => window.__phone || real(); renderTimeAckStatus(); });
+  await expect(dock(page)).toContainText('Phone usage has a retained query.'); await cut(page); await page.evaluate(() => { void startOrSwitchTask('Walk the dog'); });
+  await expect(card(page)).toContainText('Walk the dog'); await expect(button(dock(page), 'Check now')).toBeVisible();
+  await advance(page, 11); await page.evaluate(() => renderTimeAckStatus()); await expect(button(dock(page), 'Check now')).toBeVisible();
+  await page.evaluate(() => { window.__phone = false; renderTimeAckStatus(); }); await expect(button(dock(page), 'Check now')).toHaveCount(0);
+});
+
+test('the 10 seconds are real seconds: setting the clock of the device neither hides nor hurries the message', async ({ page }) => {
+  await openApp(page); await page.evaluate(() => { window.__timeAckDropPatch = true; void startOrSwitchTask('Walk the dog'); }); await expect(card(page)).toBeVisible();
+  await setClock(page, 3600); await page.evaluate(() => renderTimeAckStatus()); expect(await shown(page)).toEqual([]);
+  await setClock(page, -3608); await advance(page, 11); await expect(button(dock(page), 'Check now')).toBeVisible();
+});
+
+test('a notice that has nothing to say does not redraw itself for ever', async ({ page }) => {
+  await openApp(page); await cut(page); await page.evaluate(() => { void startOrSwitchTask('Walk the dog'); }); await expect(card(page)).toBeVisible(); await advance(page, 11);
+  await page.evaluate(() => renderTimeAckStatus()); await page.waitForTimeout(2500); // one look may still be due
+  expect(await page.evaluate(() => _quietLook)).toBe(null);
+  await page.evaluate(() => renderTimeAckStatus()); expect(await page.evaluate(() => _quietLook)).toBe(null);
+});
+
+test('with a routine, My Day and "Start next" name the same thing, and a routine for sleep is not first either', async ({ page }) => {
+  await openApp(page); await addItem(page, 'Sleep');
+  await page.evaluate(() => { window.__routines = { Anytime: 'Stretch' }; window.__started = 0; globalThis.getTodayRoutineAction = group => window.__routines[group] ? { task: window.__routines[group], title: window.__routines[group], button: 'Done', sub: '' } : null; globalThis.startTodayRoutineAction = () => { window.__started++; }; });
+  expect(await page.evaluate(() => todayGuidedAction().task)).toBe('Stretch'); await page.evaluate(() => startNextPlanItem()); expect(await page.evaluate(() => [window.__started, shownTimer().running])).toEqual([1, false]);
+  await page.evaluate(() => { window.__routines = { Now: 'Sleep' }; }); await addItem(page, 'Write the report', { when: '13:30' });
+  expect(await page.evaluate(() => todayGuidedAction().task)).toBe('Write the report'); await page.evaluate(() => startNextPlanItem()); await settled(page); await expect(card(page)).toContainText('Write the report');
 });

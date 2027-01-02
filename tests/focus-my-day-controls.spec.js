@@ -128,6 +128,8 @@ const closeReflection = async page => {
 const learningItem = page => addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' });
 const textSize = (page, zoom) => page.addStyleTag({ content: `html{font-size:${zoom}%}` });
 const settled = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+/** TASK-154: a healthy run has no notice; this one stands for a message that needs the person. */
+const standing = async page => { await page.evaluate(() => { globalThis.renderFocusRecoveryStatus = () => {}; const line = document.getElementById('focus-recovery-status'); line.textContent = 'Retained-unproven Focus data remains unchanged. It has not been activated.'; line.hidden = false; }); await settled(page); };
 /** Waits until the app's own "Saving…" is gone and keeps it away, so that only the line of the test changes the notice while it is measured. */
 const quiet = page => page.waitForFunction(() => {
   if (/Saving/.test(document.getElementById('status-dock').innerText)) return false;
@@ -185,6 +187,8 @@ for (const device of [PC, PHONE]) for (const zoom of [100, 200]) for (const kind
     if (phase === 'break') { await toBreak(page); if (kind === 'learning') await closeReflection(page); await expect(button(page, 'Skip break')).toBeVisible(); }
     await savingLine(page, false);
     await quiet(page);
+    if (phase === 'work') expect((await controls(page)).notice, 'nothing to say, so no notice (TASK-154)').toBe(0);
+    await standing(page);
     const before = await controls(page);
     await shot(page, `${kind}-${device.name}-${zoom}-${phase}`);
     expect(before.notice, 'the notice is on the screen').toBeGreaterThan(0);
@@ -207,7 +211,9 @@ async function expectControls(page, state, names) {
   let seen = await controls(page);
   // A line of the app's own can arrive in the very moment of measuring; the screen makes room before that frame is drawn. So look once more.
   if (seen.hidden.length) { await settled(page); seen = await controls(page); }
-  expect(seen.notice, `${state}: the notice is on the screen`).toBeGreaterThan(0);
+  // TASK-154: with nothing to say there is no notice.
+  if (['work', 'Break'].includes(state)) expect(seen.notice, `${state}: no notice`).toBe(0);
+  else expect(seen.notice, `${state}: the notice is on the screen`).toBeGreaterThan(0);
   expect(seen.hidden, state).toEqual([]);
   expect(await screen(page).evaluate(el => el.scrollTop), `${state}: not scrolled`).toBe(0);
   for (const name of names) expect(await button(page, name).evaluate(el => { const box = el.getBoundingClientRect(); return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === el; }), `${state}: ${name} takes a tap`).toBe(true);

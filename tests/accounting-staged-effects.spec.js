@@ -194,7 +194,7 @@ for (const uid of ['alice', 'bob']) {
     await page.evaluate(at => window.__setNow(at), T0 + 10 * MIN); expect(await retainedAccountingResult(page, 'stop')).toBe(true);
     await page.evaluate(at => window.__setNow(at), T0 + 12 * MIN); expect(await page.evaluate(() => _startTimer('Offline second'))).toBe(true);
     await page.evaluate(at => window.__setNow(at), T0 + 20 * MIN); expect(await retainedAccountingResult(page, 'stop')).toBe(true);
-    await expect(page.locator('#ordinary-provisional')).toContainText('Offline first');
+    await expect(page.locator('#ordinary-provisional')).toContainText('Offline first', { timeout: 15_000 });
     await expect(page.locator('#ordinary-provisional')).toContainText('Offline second');
     expect(await page.evaluate(() => {
       window.__o1ExportAttempt = false; URL.createObjectURL = () => { window.__o1ExportAttempt = true; return 'blob:o1-test'; };

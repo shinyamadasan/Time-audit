@@ -440,7 +440,7 @@ test('an own press in flight shows no notice and no recovery actions for 10 seco
   await expect(status).toHaveAttribute('data-phase', 'saving');
   await expect(page.getByRole('button', { name: 'Keep server version' })).toHaveCount(0);
   await expect(status.getByRole('button', { name: 'Check now' })).toHaveCount(0);
-  await page.evaluate(at => { window.__setNow(at); renderTimeAckStatus(); }, T_TAP + 11_000);
+  await page.evaluate(at => { window.__setNow(at); const ran = performance.now.bind(performance); performance.now = () => ran() + 11_000; renderTimeAckStatus(); }, T_TAP + 11_000);
   await expect(status.getByRole('button', { name: 'Check now' })).toBeVisible();
   release();
   await page.waitForFunction(() => !accountingCoordinator().snapshot().queue.length && !accountingCoordinator().captures(roomCode).length, null, { timeout: 20000 });

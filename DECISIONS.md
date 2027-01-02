@@ -2979,6 +2979,9 @@ After the press everything is looked at again; if the answer no longer fits, it 
 - Focus: nothing while it runs. A start of Focus that stays unsent is named, because its screen still looks idle.
 - The app's own reading of the account can disagree for a moment while the page opens (about 130 ms, measured). It gets 2 seconds, on the clock that no one can set, before it counts as a conflict.
 
+- Review round 1. The 10 seconds are counted from when this page first saw the change, on the clock that no one can set. Without a connection the notice is silent only for what the screen says elsewhere (`accountingUnsentIsShown`); anything else that waits, such as time logged by hand, is one line, "Not synced yet. Your changes are saved on this device and sync when the connection is back." Time of a task that is done already is named too, because its row only says "Done". A phone-usage question keeps its "Check now" when something new is pressed.
+- A routine for sleep comes after other routines and planned tasks, like Sleep in the plan (TASK-155), and "Start next" starts what My Day shows.
+
 **Not quiet, at once as before:** everything `accountingOnlyUnsent` does not know as a plain wait: a conflict, a hold, no room, old entries, a record that cannot be read, a capture that only the page holds, a refused transport, and another account's or device's command.
 
 **Unchanged:** what is saved, sent, counted, exported and undone. Unsent time is still in no total.

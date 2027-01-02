@@ -281,17 +281,22 @@ function routineAction(group) {
     if (r.source !== 'learning') return false;
     const next = findNextLearningPlanStep(view.plans.find(p => p.id === r.planId));
     return !!next && next.stepId === view.state.links[item.id]?.stepId;
-  }).sort((a, b) => (a.routine.time || '').localeCompare(b.routine.time || '') || a.routine.id.localeCompare(b.routine.id));
+  }).sort((a, b) => isSleepTask(a.routine.title) - isSleepTask(b.routine.title) || (a.routine.time || '').localeCompare(b.routine.time || '') || a.routine.id.localeCompare(b.routine.id));
   const item = candidates[0];
   if (!item) return null;
   const focusLinked = item.routine.source !== 'manual';
   return { instanceId: item.id, routineId: item.routineId, title: view.state.links[item.id]?.stepTitle || item.routine.title, task: item.routine.title, focusLinked, sub: scheduleLabel(item.routine), button: focusLinked ? 'Start' : 'Done' };
 }
+/** TASK-155: as in todayGuidedAction(): a routine for sleep comes after every other one. */
+function nextRoutine() {
+  const now = routineAction('Now');
+  return now && !isSleepTask(now.task) ? now : routineAction('Anytime') || now;
+}
 globalThis.getTodayRoutineAction = routineAction;
 globalThis.startTodayRoutineAction = () => {
   try {
     view = readView();
-    const action = routineAction('Now') || routineAction('Anytime');
+    const action = nextRoutine();
     if (!action) throw new Error('The routine changed. Please use the refreshed Up Next action.');
     performRoutineAction(action.focusLinked ? 'start' : 'done', action.routineId, action.instanceId);
     renderDailyRoutines();

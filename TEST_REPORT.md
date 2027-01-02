@@ -7835,3 +7835,5 @@ tests/quiet-status.spec.js, 12 cases, phone (360 px) and PC: every frame of star
 Changed because they name the old words or the old box: accounting-focus-authority-v1, accounting-staged-effects, accounting-stale-command, accounting-status-passthrough, full-storage-screens, learning-my-day-focus, my-day-daily-workflow. Each still checks what it protected.
 tests/plan-linkage-up-next.spec.js: 8 cases fail, the same 8 as in the live version 0bfc7b08.
 Not checked: a real phone, a screen reader, the live account.
+
+Review round 1 (2027-01-02): quiet-status 18 of 18, one new case per finding. Unit steps 117, 3346 passed, 1 skipped. Adapted to real seconds or to no notice: accounting-focus-authority-v1, accounting-stale-command, accounting-status-passthrough, full-storage-screens, my-day-daily-workflow, focus-my-day-controls; all green after the change. Full result: the hosted check of the commit.

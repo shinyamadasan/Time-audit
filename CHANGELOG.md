@@ -9056,3 +9056,4 @@ index.html, focus-mode.js: the boxes "Saving…", "Started offline… Provisiona
 index.html: Sleep (whole name only) is never the next task while anything else is left, in "Do first", the plan strip and "Start next".
 Display and choice only: nothing changes in what is saved, sent, counted, exported or undone.
 Not changed, seen: the task name that Focus shows when none is typed (`intention`, saved and synced) still follows the first undone priority, which can be Sleep.
+Review round 1 (Codex, 7 findings, all fixed): unsent time of a completed task and of a manual log is named; phone-usage recovery keeps its button; the 10 seconds no longer follow the device's clock; the Focus line is also true once the server has the start; no endless redraw without a connection; "Start next" and My Day agree when only Sleep and a routine are left, and a routine for sleep is not first.

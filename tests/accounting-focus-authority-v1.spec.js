@@ -167,7 +167,7 @@ for (const uid of ['alice', 'bob']) {
       .toEqual({ phase: 'idle', entries: 0, producer: 'Captured Focus' });
     // TASK-154: quiet for the first 10 seconds, then in plain words, because the Focus screen looks idle until the start is sent.
     await expect(page.locator('#focus-recovery-status')).toBeHidden();
-    await page.evaluate(at => { window.__setNow(at); renderTimeAckStatus(); }, T0 + 11_000);
+    await page.evaluate(at => { window.__setNow(at); const ran = performance.now.bind(performance); performance.now = () => ran() + 11_000; renderTimeAckStatus(); }, T0 + 11_000);
     await expect(page.locator('#focus-recovery-status')).toContainText('Not synced yet. Your Focus session is saved on this device');
     expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.find(op => op.id === _focusProducer.parentId).at)).toBe(T0);
     await page.unroute(pattern); await page.evaluate(() => accountingCoordinator().drain());
@@ -294,7 +294,7 @@ for (const uid of ['alice', 'bob']) {
       await page.route(`http://127.0.0.1:${emulator.port}/rooms/uid_${uid}.json*`, route => route.abort('failed'));
       expect(await page.evaluate(() => _startTimer('Visible provisional facts'))).toBe(true);
       await page.evaluate(at => window.__setNow(at), T0 + 10 * MIN); expect(await retainedAccountingResult(page, 'stop')).toBe(true); // TASK-154: the panel names stopped time
-      await page.evaluate(() => renderTimeAckStatus());
+      await page.evaluate(() => { const ran = performance.now.bind(performance); performance.now = () => ran() + 11_000; renderTimeAckStatus(); });
       await expect(page.locator('#ordinary-provisional')).toContainText('Visible provisional facts');
       const actual = await page.evaluate(() => {
         const panel = document.getElementById('ordinary-provisional'), banner = document.getElementById('time-ack-status');

@@ -225,7 +225,7 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   coordinator wiring; gates (`accountingHasPending`, `accountingPendingStop`, `ordinaryCaptureAllowed`,
   `ordinaryCaptureSettles`, `ordinaryProvisionalState`, `timeAckBlocks`, `accountingCommandDependency`) ignore held
   commands; scheduled-log prepare returns `superseded` when the slot is covered in R.
-- **index.html, status (~4556–4760, before `renderTimeAckStatus`)**: `accountingOnlyUnsent`, `accountingOnItsWay` (when the notice stays quiet, DECISIONS #100),
+- **index.html, status (~4556–4760, before `renderTimeAckStatus`)**: `accountingOnlyUnsent`, `accountingUnsentIsShown`, `accountingOnItsWay` (when the notice stays quiet, DECISIONS #100),
   `accountingKeepServerOffered`, `accountingCommandActivity` / `accountingCommandEntry` / `accountingCommandLabel`,
   `accountingReviewItems`, `renderAccountingReview` (`#accounting-review`, created after `#time-ack-status` in
   `#status-dock`), `accountingReviewButton`, `dismissAccountingNotice` (`ta3-accounting-dismissed:<owner>`),

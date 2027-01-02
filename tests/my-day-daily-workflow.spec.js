@@ -274,7 +274,7 @@ test('offline: a provisional Start shows as running, and Mark done stops it', as
   await expect(page.locator('#today-action-primary')).toHaveText('Stop');
   // The fixed status dock (offline notice) never hides the page: scrolled to the end, the last
   // content of My Day sits above it, so no card's buttons are stuck underneath.
-  await page.evaluate(() => { window.__e2eShift(11_000); renderTimeAckStatus(); });
+  await page.evaluate(() => { window.__e2eShift(11_000); const ran = performance.now.bind(performance); performance.now = () => ran() + 11_000; renderTimeAckStatus(); });
   await expect(page.locator('#today-action-strip')).toContainText('Tracking now · not synced yet');
   await expect(page.locator('#time-ack-status')).toBeVisible();
   const gap = await page.evaluate(async () => {

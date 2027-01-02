@@ -121,6 +121,7 @@ const _retainedUnprovenFocusCaches = new Map();
 function retainUnprovenFocusCache(raw) {
   _retainedUnprovenFocusCaches.set(accountingIdentity().owner, raw);
 }
+/** Answers whether it says that Focus is not synced yet. */
 function renderFocusRecoveryStatus() {
   const panel = document.getElementById('focus-recovery-status'), context = accountingIdentity();
   if (!panel) return;
@@ -128,8 +129,9 @@ function renderFocusRecoveryStatus() {
   // TASK-154: a session that runs says nothing here, sent or not. A start that stays unsent does: this screen still looks as if it had not begun.
   const waits = context && !isFocusSessionRunning() && _focusProducer?.frame.focus && TimeAckCore.same(_focusProducer.context, context) && !accountingOnItsWay();
   panel.hidden = !retained && !waits;
-  panel.textContent = [waits ? 'Not synced yet. Your Focus session is saved on this device and shows here once it is sent.' : '',
+  panel.textContent = [waits ? 'Not synced yet. Your Focus session is saved on this device and shows here once it is synced.' : '',
     retained ? 'Retained-unproven Focus data remains unchanged. It has not been activated.' : ''].filter(Boolean).join(' ');
+  return !!waits;
 }
 
 
