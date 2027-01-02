@@ -3631,6 +3631,16 @@ function accountingCoordinator() {
     getIdToken: () => currentUser.getIdToken(), fetchImpl: (...args) => fetch(...args) });
   // A release must supply a trusted, tested artifact capability; database marker presence is insufficient.
   _accountingTransport = globalThis.AccountingCapability?.createTransport({ rest: rawTransport }) || null;
+  if (_accountingTransport) {
+    // A refusal has its own clock from the answer on (accountingWriteRefused). The coordinator reads the account again after it, which can
+    // take long, so the notice looks at once: the answer itself is kept before that reading.
+    const { patch } = _accountingTransport;
+    _accountingTransport = { ..._accountingTransport, async patch(...args) {
+      const response = await patch(...args);
+      if (response?.status >= 400) setTimeout(renderTimeAckStatus, 0);
+      return response;
+    } };
+  }
   const transport = _accountingTransport || { enforcesAccounting: false, enforcesCancellation: false };
   _accountingCoordinator = AccountingCommand.createCoordinator({ storage: localStorage, lock: TimeAckCore.webLock,
     compaction: (() => {
@@ -10319,10 +10329,11 @@ function renderRoutinePrompt() {
   card.innerHTML = '';
 }
 
-/** TASK-155: Sleep comes last, so a routine that is left today, also one for later, comes before it. The same order as nextRoutine() in daily-routines-ui.js. */
+/** TASK-155: Sleep comes last, so a routine that is left today, also one for later, comes before it. A workout is ticked by its import and cannot be
+ *  started here, so it comes after the others and its button opens the routines. The same order as nextRoutine() in daily-routines-ui.js. */
 function routineBeforeSleep() {
-  for (const group of ['Now', 'Anytime', 'Next', 'Later']) {
-    const found = globalThis.getTodayRoutineAction?.(group);
+  for (const workouts of [false, true]) for (const group of ['Now', 'Anytime', 'Next', 'Later']) {
+    const found = globalThis.getTodayRoutineAction?.(group, workouts);
     if (found && !isSleepTask(found.task)) return found;
   }
   return null;

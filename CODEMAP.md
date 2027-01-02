@@ -225,7 +225,7 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   coordinator wiring; gates (`accountingHasPending`, `accountingPendingStop`, `ordinaryCaptureAllowed`,
   `ordinaryCaptureSettles`, `ordinaryProvisionalState`, `timeAckBlocks`, `accountingCommandDependency`) ignore held
   commands; scheduled-log prepare returns `superseded` when the slot is covered in R.
-- **index.html, status (~4556–4760, before `renderTimeAckStatus`)**: `accountingOnlyUnsent`, `accountingUnsentIsShown`, `accountingOnItsWay` (when the notice stays quiet, DECISIONS #100),
+- **index.html, status (~4556–4760, before `renderTimeAckStatus`)**: `accountingOnlyUnsent`, `accountingUnsentIsShown`, `accountingOnItsWay` (when the notice stays quiet, DECISIONS #100), `accountingWriteRefused` (the 2 seconds of a refusal; `accountingCoordinator()` wraps the transport's `patch` so that the notice looks at the answer at once),
   `accountingKeepServerOffered`, `accountingCommandActivity` / `accountingCommandEntry` / `accountingCommandLabel`,
   `accountingReviewItems`, `renderAccountingReview` (`#accounting-review`, created after `#time-ack-status` in
   `#status-dock`), `accountingReviewButton`, `dismissAccountingNotice` (`ta3-accounting-dismissed:<owner>`),
@@ -1751,7 +1751,7 @@ and derives evidence of "done" from actually-tracked entries rather than a self-
 Functions: `planTodayKey()`, `normalizePlanTask()`, `getPlanItems()`, `getPlanItemsRaw()`,
 `createPlanItem()`, `syncCommitmentFromPlan()`, `syncIntentionFromPlan()`, `inferPlanEnergy()`, `savePlanItems()`,
 `planTrackedMin()`, `fmtPlanMin()`, `isPlanTaskActive()`, `getPlanItemStatus()`,
-`getActivePlanItem()`, `getNextPlanItem()`, `isSleepTask()` (TASK-155: never first while anything else is left), `renderMorningStartup()`, `setMorningPlan()`,
+`getActivePlanItem()`, `getNextPlanItem()`, `isSleepTask()` (TASK-155: never first while anything else is left), `renderMorningStartup()`, `setMorningPlan()`, `routineBeforeSleep()` (with `getTodayRoutineAction(group, workouts)` of daily-routines-ui.js),
 `renderTodayPlan()`, `addPlanItem()`, `removePlanItem()`, `togglePlanDone()`,
 `startPlanItem()`, `startNextPlanItem()`
 Variables: `PLAN_MAX` (3), `MORNING_PLAN_PRESETS`, `plans` (state global)

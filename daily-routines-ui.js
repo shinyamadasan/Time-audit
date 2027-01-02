@@ -270,13 +270,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) rend
 window.setInterval(() => { if (!document.hidden && root.closest('.view')?.classList.contains('active')) renderDailyRoutines(); }, 30000);
 renderDailyRoutines();
 
-function routineAction(group) {
+/** With `workouts` only those: My Day offers them only before Sleep (routineBeforeSleep() in index.html). */
+function routineAction(group, workouts = false) {
   if (!view || view.browsingHistory) return null;
   const candidates = view.instances.filter(item => {
     const completion = matchCompletion(item, view.input, view.now);
     if (completion && completion.level !== 'incomplete') return false;
     if (scheduleState(item, view.now, completion).group !== group) return false;
     const r = item.routine;
+    if (workouts) return r.source === 'workout';
     if (r.source === 'manual' || r.source === 'focus') return true;
     if (r.source !== 'learning') return false;
     const next = findNextLearningPlanStep(view.plans.find(p => p.id === r.planId));
@@ -284,8 +286,8 @@ function routineAction(group) {
   }).sort((a, b) => isSleepTask(a.routine.title) - isSleepTask(b.routine.title) || (a.routine.time || '').localeCompare(b.routine.time || '') || a.routine.id.localeCompare(b.routine.id));
   const item = candidates[0];
   if (!item) return null;
-  const focusLinked = item.routine.source !== 'manual';
-  return { instanceId: item.id, routineId: item.routineId, title: view.state.links[item.id]?.stepTitle || item.routine.title, task: item.routine.title, focusLinked, sub: scheduleLabel(item.routine), button: focusLinked ? 'Start' : 'Done' };
+  const focusLinked = item.routine.source !== 'manual' && !workouts;
+  return { instanceId: item.id, routineId: item.routineId, title: view.state.links[item.id]?.stepTitle || item.routine.title, task: item.routine.title, focusLinked, sub: scheduleLabel(item.routine), button: workouts ? 'Open routines' : focusLinked ? 'Start' : 'Done', ...(workouts && { open: true }) };
 }
 /** TASK-155: as in todayGuidedAction(): a routine for sleep comes after every other one, also one for later today. */
 function nextRoutine() {
@@ -297,6 +299,7 @@ globalThis.startTodayRoutineAction = () => {
     view = readView();
     const action = nextRoutine();
     if (!action) throw new Error('The routine changed. Please use the refreshed Up Next action.');
+    if (action.open) { globalThis.openRoutineDayDialog?.(); return; }
     performRoutineAction(action.focusLinked ? 'start' : 'done', action.routineId, action.instanceId);
     renderDailyRoutines();
   } catch (err) { renderDailyRoutines(); message(err); }

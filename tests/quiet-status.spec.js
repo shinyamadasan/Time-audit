@@ -54,7 +54,7 @@ async function openApp(page, size = PC, { at = NOON } = {}) {
   await page.addInitScript(() => {
     const real = window.__testAccountingTransport, wait = () => new Promise(resolve => setTimeout(resolve, Number(localStorage.getItem('__slow') || 0)));
     const gone = () => { if (localStorage.getItem('__cut')) throw new Error('no connection (test)'); };
-    window.__testAccountingTransport = { ...real, async inspect(...args) { gone(); return real.inspect(...args); }, async patch(...args) { gone(); await wait(); if (localStorage.getItem('__refuse')) return { status: 403, body: { error: 'Permission denied' } }; return real.patch(...args); } };
+    window.__testAccountingTransport = { ...real, async inspect(...args) { gone(); if (localStorage.getItem('__slowRead') && localStorage.getItem('__answered')) await new Promise(resolve => setTimeout(resolve, Number(localStorage.getItem('__slowRead')))); return real.inspect(...args); }, async patch(...args) { gone(); await wait(); const refuse = localStorage.getItem('__refuse'); if (refuse) { localStorage.setItem('__answered', '1'); window.__answers = [...(window.__answers || []), { status: Number(refuse) || 403, at: performance.now() }]; return { status: window.__answers.at(-1).status, body: { error: 'Permission denied' } }; } return real.patch(...args); } };
   });
   await page.goto(appUrl); await ready(page);
 }
@@ -231,7 +231,7 @@ for (const end of ['Away', 'Break']) test(`the end of ${end} without a connectio
 
 // Review round 3.
 for (const [name, size] of [['PC', PC], ['phone', PHONE]]) test(`${name}: a change that the server refuses is said within moments, also when the connection goes after that, and is sent later`, async ({ page }) => {
-  await openApp(page, size); await page.evaluate(() => localStorage.setItem('__refuse', '1')); await page.evaluate(() => { void startOrSwitchTask('Walk the dog'); });
+  await openApp(page, size); await page.evaluate(() => localStorage.setItem('__refuse', '403')); await page.evaluate(() => { void startOrSwitchTask('Walk the dog'); });
   await expect(button(dock(page), 'Check now')).toBeVisible({ timeout: 8000 }); await shot(page, `${name}-refused`); // no clock is moved: well before the 10 seconds
   await cut(page); await page.evaluate(() => renderTimeAckStatus()); await expect(button(dock(page), 'Check now')).toBeVisible();
   await page.evaluate(() => localStorage.removeItem('__refuse')); await back(page); await expect(dock(page)).not.toContainText(/./, { useInnerText: true }); expect(await page.evaluate(() => shownTimer().task)).toBe('Walk the dog');
@@ -257,14 +257,14 @@ test('more than three stopped tasks: the rest is counted with its time', async (
 
 // Review round 4.
 test('a refusal has its own clock: 2 seconds after the answer, and it stays through a lost connection and another kind of answer', async ({ page }) => {
-  await openApp(page); await page.evaluate(() => localStorage.setItem('__refuse', '1')); await page.evaluate(() => { window.__t = performance.now(); const look = () => { if (document.querySelector('#time-ack-status:not([hidden]) button')) window.__at = performance.now() - window.__t; else setTimeout(look, 20); }; look(); void startOrSwitchTask('Walk the dog'); });
+  await openApp(page); await page.evaluate(() => localStorage.setItem('__refuse', '403')); await page.evaluate(() => { window.__t = performance.now(); const look = () => { if (document.querySelector('#time-ack-status:not([hidden]) button')) window.__at = performance.now() - window.__t; else setTimeout(look, 20); }; look(); void startOrSwitchTask('Walk the dog'); });
   await page.waitForFunction(() => window.__at); expect(await page.evaluate(() => window.__at)).toBeLessThan(3800); // 2 s after the answer, which took part of a second
-  await page.evaluate(() => { const real = window.__testAccountingTransport; window.__testAccountingTransport = { ...real, patch: async () => ({ status: 503, body: null }) }; }); await button(dock(page), 'Check now').click(); await page.waitForTimeout(800); await expect(button(dock(page), 'Check now')).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('__refuse', '503')); await button(dock(page), 'Check now').click(); await page.waitForFunction(() => window.__answers.at(-1).status === 503); await page.waitForTimeout(800); await expect(button(dock(page), 'Check now')).toBeVisible();
   await cut(page); await page.evaluate(() => renderTimeAckStatus()); await expect(button(dock(page), 'Check now')).toBeVisible();
 });
 
 test('a refusal after more than 10 seconds of waiting does not take the notice away, also when the connection goes', async ({ page }) => {
-  await openApp(page); await page.evaluate(() => { localStorage.setItem('__refuse', '1'); localStorage.setItem('__slow', '3000'); void startOrSwitchTask('Walk the dog'); }); await page.waitForTimeout(500); await advance(page, 11);
+  await openApp(page); await page.evaluate(() => { localStorage.setItem('__refuse', '403'); localStorage.setItem('__slow', '3000'); void startOrSwitchTask('Walk the dog'); }); await page.waitForTimeout(500); await advance(page, 11);
   await expect(button(dock(page), 'Check now')).toBeVisible(); await page.waitForFunction(() => accountingCoordinator().snapshot().queue.some(operation => operation.responseStatus === 403), null, { timeout: 15_000 });
   await cut(page); await page.evaluate(() => renderTimeAckStatus()); await expect(button(dock(page), 'Check now')).toBeVisible();
 });
@@ -292,4 +292,29 @@ test('a redraw of the list to review does not take back "Confirm log" between tw
   await expect(button(list, 'Log this time')).toHaveCount(1); // used: it asks again
   await button(list, 'Log this time').click(); await page.evaluate(() => { window.__why = 'the server refused it'; }); await redraw();
   await expect(button(list, 'Log this time')).toHaveCount(1); expect(await page.evaluate(() => window.__logged)).toBe(1);
+});
+
+// Review round 5.
+const LOG = () => { void stageAccountingChange('retro-log', draft => { const ts = Date.now(), entry = { id: ts, ts, tsStart: ts - 1_200_000, blockIntervalMin: 20, date: toDateKey(new Date(ts)), activity: 'Lunch', energy: 'neutral', onPlan: true, retro: true }; entry.category = getBucket(entry); draft.entries.unshift(entry); }); };
+const PRESSES = { timer: () => { void startOrSwitchTask('Walk the dog'); }, 'manual log': LOG, Focus: () => { enterFocusMode({ task: 'Deep work', workMinutes: 25, autoStart: true }); } };
+for (const [name, press] of Object.entries(PRESSES)) test(`${name}: a refusal is said 2 seconds after the answer, also when the reading that follows is slow`, async ({ page }) => {
+  await openApp(page); await page.evaluate(() => { localStorage.setItem('__refuse', '403'); localStorage.setItem('__slowRead', '4000');
+    const look = () => { if (window.__answers && document.querySelector('#time-ack-status:not([hidden]) button')) window.__after = performance.now() - window.__answers[0].at; else setTimeout(look, 20); }; look(); });
+  await page.evaluate(press); await page.waitForFunction(() => window.__after, null, { timeout: 15_000 });
+  const after = await page.evaluate(() => window.__after); expect(after).toBeGreaterThan(1900); expect(after).toBeLessThan(2900);
+});
+
+for (const [name, size] of [['PC', PC], ['phone', PHONE]]) test(`${name}: a workout routine that is left comes before Sleep, planned or as a routine, and its button opens the routines; it is not ticked or started`, async ({ page }) => {
+  await openApp(page, size);
+  const add = async (title, source, time) => { const dialog = page.locator('#routine-day-dialog'), form = page.locator('#daily-routine-form'); await page.evaluate(() => openRoutineDayDialog()); await button(dialog, 'Manage routines').click(); await button(page, 'Add routine').click();
+    await form.locator('[name=title]').fill(title); await form.locator('[name=source]').selectOption(source); await form.locator('[name=mode]').selectOption(time ? 'exact' : 'anytime'); if (time) await form.locator('[name=time]').fill(time); await button(form, 'Save routine').click(); await expect(form).toBeHidden();
+    await page.evaluate(() => { for (const open of document.querySelectorAll('dialog[open]')) open.close(); }); };
+  const next = () => page.evaluate(() => { const action = todayGuidedAction(); return [action.task, action.button]; });
+  await add('Gym', 'workout', '18:00'); await addItem(page, 'Sleep'); expect(await next()).toEqual(['Gym', 'Open routines']);
+  await page.evaluate(() => startNextPlanItem()); await expect(page.locator('#toast')).toHaveText('Gym. It is in your routines.'); expect(await page.evaluate(() => shownTimer().running)).toBe(false);
+  await page.reload(); await ready(page); expect(await next()).toEqual(['Gym', 'Open routines']); await shot(page, `${name}-workout-first`);
+  await button(hero(page), 'Open routines').click(); await expect(page.locator('#routine-day-dialog')).toBeVisible(); await expect(page.locator('#routine-day-dialog')).toContainText('Gym'); await page.evaluate(() => document.getElementById('routine-day-dialog').close());
+  expect(await page.evaluate(() => [focusModeOn, shownTimer().running])).toEqual([false, false]);
+  await add('Bedtime', 'manual'); expect(await next()).toEqual(['Gym', 'Open routines']); await add('Stretch', 'manual', '20:00'); expect(await next()).toEqual(['Stretch', 'Done']); // what can be done here comes first
+  await addItem(page, 'Write the report'); expect(await next()).toEqual(['Write the report', 'Start next']); // a workout never comes before a planned task
 });
