@@ -222,7 +222,7 @@ env:
   # Review round 2: 2439 -> 2443 (4 more cases, same file; playwright --list).
   # TASK-154 review round 3: 2443 -> 2448 (5 more cases in tests/quiet-status.spec.js; playwright --list).
   # TASK-154, TASK-155 review round 4: 2448 -> 2452 (4 more cases in tests/quiet-status.spec.js; playwright --list).
-  WIDER_COUNT: 2464
+  WIDER_COUNT: 2485
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.

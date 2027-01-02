@@ -579,7 +579,7 @@ export function createLearningUi({
   }
 
   return {
-    finish, formHtml, takeActivity, sopAdded, chipHtml, badgeHtml, startLabel, sessionMissing, placeLost, startFocus, renderFocusPanel, clearSop,
+    finish, formHtml, takeActivity, sopAdded, chipHtml, badgeHtml, startLabel, sessionMissing, placeLost, startFocus, /** Is Focus running for this task? */ focusRuns: itemId => getRun()?.itemId === itemId, renderFocusPanel, clearSop,
     /** What a run of this task that began here at `startedAt` was: 'learning', 'ordinary', or null when that cannot be known. From what this
      *  device has stored, so also before the plan of the day is known. A task that was changed, moved or deleted since then may have been
      *  a learning one, and so may one that a session still names. */

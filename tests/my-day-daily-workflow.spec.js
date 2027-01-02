@@ -439,7 +439,7 @@ test('TASK-115: one refresh with ten tasks parses the accounting record at most 
   await page.evaluate(() => window.__e2eShift(20 * 60000));
   await openRest(page); await row(page, TASKS[6], 'Mark done').first().click();
   await expect.poll(() => stops(page)).toEqual([]);
-  await expect(row(page, TASKS[6], 'Reopen').first()).toBeAttached();
+  await openRest(page); await expect(row(page, TASKS[6], 'Reopen').first()).toBeAttached();
   await network(page, true); await act(page, 'accountingCoordinator().drain().then(() => true)'); await settled(page);
   await expect.poll(async () => (await entries(page)).filter(e => e.activity === TASKS[6]).map(e => e.blockIntervalMin)).toEqual([20]);
 });

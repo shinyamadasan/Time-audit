@@ -476,6 +476,7 @@ function bindAccountLocalState(room) {
 function rebindAccountLocalState() {
   hideSettingsNotice(); // it speaks of the account before
   bindAccountLocalState(roomCode || null);
+  if (typeof dropOtherAccountToast === 'function') dropOtherAccountToast();
   // The Review modal was filled/rendered from the previous account: it closes and is emptied, so neither
   // a save nor its hidden analysis DOM can carry that account's review, entries or plans into this one.
   if (typeof resetReviewModalForAccount === 'function') resetReviewModalForAccount();

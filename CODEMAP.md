@@ -77,6 +77,8 @@
     (seen on My Day only; planning-continuity.css sends `.toast` to the top meanwhile). `followToday()` moves an open add form to the new day and says so. `closeEmptyForm()`: Escape. `refusalText()`: plain words for a refused tick or Undo; the code stays in `data-reason`.
   - While the account or its plans load, `refresh()` → `holdBack()` sets `#household-dashboard.is-loading`, once for each start and 3 s at most; household-my-day.css hides the cards, so none jumps when the data arrives.
     The timer strip is never hidden (Hard Rule 8).
+  - TASK-156 (DECISIONS #101): `planning-continuity-ui.js` `startEarlierToday()` / `undoEarlierMove()` (▶ on yesterday's rows, `completionRowHtml(..., {start})`); `daily-command-center.js` `startRefusal()`; `sopItemKey()` in sop-ui.js, `dropOtherAccountToast()` in index.html (called by `rebindAccountLocalState()`).
+    `household-my-day.js` lists every undone task, `#household-rest` only completed ones. Tests: `tests/start-any-task.spec.js`.
   - `daily-command-center.js`: `#unfinished-carry` now lists only priorities whose own time still runs past midnight; the card offers all others (`unfinishedFromYesterday`, `addUnfinishedToToday`).
   - Tests: `tests/my-day-morning.spec.js`.
 

@@ -2,7 +2,7 @@
   showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, shownTimer, waitingStartWords,
   currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared, partnerPlanUpdateShared,
   partnerSharedReadState, _partnerSharedListener, settings, getDateInTZ,
-  runningPlanItemId, longTimerShownStart, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf,
+  runningPlanItemId, longTimerShownStart, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder,
   openRoutineDayDialog */
 // Household execution home: one presentation over existing authorities:
 //   • My daily tasks  — ChronaSense PlanAuthority + the existing Start / Stop / Mark done handlers.
@@ -266,7 +266,8 @@
     body.append(action('All commitments & planning', () => details('planning-continuity-section'), 'ghost'));
   }
   // A re-render keeps keyboard focus on the equivalent control (same id or accessible name).
-  let pendingFocus = null;
+  let pendingFocus = null, byKeyboard = false;
+  document.addEventListener('click', event => { byKeyboard = event.detail === 0; }, true); // Enter, Space or a screen reader
   // Mark done / Reopen and Start / Stop are toggles whose label flips, so each pair shares a focus key.
   const focusKey = el => el.id ? `#${el.id}` : `${el.tagName}|${(el.getAttribute('aria-label') || el.textContent)
     .replace(/^(Mark done|Reopen):/, 'toggle:').replace(/^(Start|Stop):/, 'track:')}`;
@@ -274,16 +275,22 @@
     const encoded = JSON.stringify(key);
     if (body.dataset.renderKey === encoded) return false;
     const active = document.activeElement;
-    if (active && active !== body && body.contains(active)) pendingFocus = {body, key: focusKey(active), row: active.closest('li[data-item-id]')?.dataset.itemId};
+    if (active && active !== body && body.contains(active)) pendingFocus = {body, key: focusKey(active), row: (active.closest('li[data-item-id]') || body).dataset.itemId, keys: byKeyboard};
     body.dataset.renderKey = encoded; body.replaceChildren(); return true;
   }
   function restoreFocus() {
     if (!pendingFocus) return;
-    const {body, key, row} = pendingFocus; pendingFocus = null;
+    const {body, key, row, keys} = pendingFocus; pendingFocus = null;
     const controls = [...body.querySelectorAll('button,input,select,textarea,a[href]')];
-    const sameRow = row && [...body.querySelectorAll('li[data-item-id]')].find(li => li.dataset.itemId === row);
-    const match = controls.find(el => focusKey(el) === key) || sameRow?.querySelector('button') || controls.find(el => !el.matches('.household-task-open')) || controls[0];
+    // TASK-156: a task takes its focus along, from "Do first" to the list and back. Two tasks can have the same name, so its id decides. When it is
+    // nowhere, the focus goes to a name and never to ✓ or ▶ of another task: the next Enter would act on that one.
+    const home = row && [byId('household-next'), ...byId('household-mine').querySelectorAll('li[data-item-id]')].find(el => el.dataset.itemId === row && !el.closest('[hidden]'));
+    const match = row ? home ? [...home.querySelectorAll('button')].find(el => focusKey(el) === key) || home.querySelector('button') : controls.find(el => el.matches('.household-task-open'))
+      : controls.find(el => focusKey(el) === key) || controls.find(el => !el.matches('.household-task-open')) || controls[0];
+    const fold = match?.closest('details:not([open])'); // TASK-156: ticked with the keyboard, the task is among the completed ones now
+    if (fold && keys) fold.open = true;
     match?.focus({preventScroll: true});
+    if (keys) match?.scrollIntoView({block: 'nearest', behavior: 'instant'}); // it can be among the completed ones, far down
   }
   const note = (body, message) => body.append(node('p', message, 'household-note'));
   // Compact task row: [done toggle] [title + meta] [start/stop]. Names stay on aria-label.
@@ -401,7 +408,8 @@
       if (!current(item)) { refresh(); return; }
       try { await fn(); } catch (err) { showToast(err.message); } finally {
         refresh();
-        if (fromHero && !byId('household-timer').hidden) byId('household-timer').querySelector('button')?.focus({preventScroll:true});
+        // The task that was started is not in the list any more: on to its card. A task that is still there keeps the focus.
+        if (fromHero && !byId('household-mine').contains(document.activeElement) && !byId('household-timer').hidden) byId('household-timer').querySelector('button')?.focus({preventScroll:true});
       }
     }
     // TASK-095: a learning item says whether its session is ready, and its Start opens that session in Focus.
@@ -417,7 +425,7 @@
 
     // Up Next hero.
     if (changed(hero,[owner(),target.id,editable,next,next && status(next, items.indexOf(next)),timerItem,focusItem,elsewhere && [remote.ownerName, remote.task],shownTimer().waits,left,active,routineAction && guided,learning(next) && [learning(next),globalThis.LearningUI.badgeHtml({itemId:next.id,dayId:target.id},false)]])) {
-      hero.hidden = active;
+      hero.hidden = active; hero.dataset.itemId = elsewhere || routineAction ? '' : next?.id || '';
       if (elsewhere) {
         hero.classList.remove('is-tracking');
         hero.append(node('p','Tracking on another device','household-next-label'),
@@ -455,9 +463,9 @@
     const list = node('ul',null,'household-list household-tasks'); body.append(list);
     const rest = node('details',null,'household-rest'); rest.id = 'household-rest';
     rest.dataset.day = target.id; rest.dataset.owner = owner(); rest.open = !!restOpen;
-    rest.append(node('summary','Other tasks & completed work'));
+    rest.append(node('summary',`Completed (${items.length - left})`));
     const remaining = node('ul',null,'household-list household-tasks'); rest.append(remaining);
-    const priorities = new Set(items.filter(item => planItemKindOf(item) === 'priority').slice(0,3).map(item => item.id));
+    // TASK-156 (DECISIONS #101): every task that is left stands open with its ▶; only completed ones are folded.
     for (const [index,item] of items.entries()) {
       if (!active && !routineAction && item.id === next?.id) continue;
       const row = taskRow(item.task, `${item.when || 'Anytime'} · ${status(item, index)}`, item.done, edit(item));
@@ -473,7 +481,7 @@
       } else if (!item.done && item.id !== focusItem && !elsewhere) {
         row.append(iconButton(`${learning(item) || 'Start'}: ${item.task}`, '▶', start(item), 'household-play'));
       }
-      (priorities.has(item.id) ? list : remaining).append(row);
+      (item.done ? remaining : list).append(row);
     }
     if (remaining.children.length) body.append(rest);
   }

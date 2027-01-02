@@ -7844,3 +7844,12 @@ After round 4: overtaken-start "silent" cases 16 of 16 (before, 1 of 20 failed o
 Review round 5 (2027-01-02): quiet-status 37 of 37. New: timer, manual log and Focus refused with 4 seconds of reading after it, and workouts before Sleep on PC and phone with real routines. The 503 case now really answers 503. daily-routines-ui: 11 pass, the 3 that fail are in the recorded list.
 Review round 6 (2027-01-02): 2 new cases (PC and phone): a button that stayed on the screen over midnight, for a workout routine and for "Done", ticks and starts nothing else, and the fresh button works.
 Review round 7 (2027-01-02): 4 new cases (PC and phone): Done and Start in the tracking tools, and both Focus buttons with a workout before Sleep; all 4 fail on 43ae7f18 and pass now. The Capture field case failed 3 of 12 times on a later branch: no notice was on the screen (TASK-154 removed it), so it measured against an empty place; with a standing notice 12 of 12.
+
+## Start any task (TASK-156) · 2027-01-02 (Claude, the builder)
+tests/start-any-task.spec.js, 8 cases, phone (360 px) and PC: many tasks; ▶ on yesterday's task with a double press, Undo while the timer runs, the time kept, once more after the Undo, a reload; a move that cannot be saved; something else running; the same name today, done and undone; moved but not started.
+Adapted, because only completed tasks are folded now: my-day-press-to-edit, my-day-daily-workflow (one case), household-my-day (hosted only, needs the Meal Prep emulators).
+tests/daily-command-center.spec.js: lines 165, 186 and 296 fail, also in the live version 0bfc7b08.
+Review round 1 (2027-01-02): start-any-task 15 cases, 7 new ones for the findings. cross-device-acceptance C1-4 opens the fold of completed tasks before it reads the page.
+Review round 2 (2027-01-02): start-any-task 19 cases, run twice: an edit while the start is on its way, a real SOP checklist (task form and SOP panel, ticks, keys), keyboard between two tasks of one name and from "Do first", Done beside a running timer. my-day-morning: a message goes with the account (1 new). sop-linked-execution: 1 new unit case. The "two taps" case checks its message again.
+Review round 3 (2027-01-02): start-any-task 20 of 20; unit: keys for ids with a time zone and for long ids pass the store's own check; `functions/shared` matches the root files again. New case: a task that the app cannot move again gives the plain message, nothing is moved or started, and the same task added for today starts.
+Not checked: a real phone, a screen reader, the live account.

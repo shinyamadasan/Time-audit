@@ -656,7 +656,7 @@ function completionPlannedDate(entry) {
   return entry.target.dateKey || localDateKey(entry.target.startMs, entry.target.timezone || accountTimezone());
 }
 /** `extra` (TASK-116, the My Day card): one more fact beside the date, and one more button before the menu. */
-function completionRowHtml(entry, { fact = null, button = '' } = {}) {
+function completionRowHtml(entry, { fact = null, button = '', start = false } = {}) {
   const { item, sourceDayId } = entry, view = completions()?.view(entry);
   let pending = null;
   try { pending = completions()?.pending(entry); } catch { /* receipt storage failure is surfaced on action */ }
@@ -666,13 +666,13 @@ function completionRowHtml(entry, { fact = null, button = '' } = {}) {
   const date = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${planned}T12:00:00Z`));
   // In the card the line under the name says it, in words that fit one line, and is the button: a line more would move the rows below.
   const checking = fact !== null && pending && !busy;
-  return `<div class="pc-row pc-stale-row pc-completion-row${checking ? ' pc-checking-row' : ''}" data-pc-stale="${escape(item.id)}" data-pc-day="${escape(sourceDayId)}"${busy ? ' aria-busy="true"' : ''}>
+  return `<div class="pc-row pc-stale-row pc-completion-row${checking ? ' pc-checking-row' : ''}${start && !button ? ' pc-row-plain' : ''}" data-pc-stale="${escape(item.id)}" data-pc-day="${escape(sourceDayId)}"${busy ? ' aria-busy="true"' : ''}>
     <label class="pc-complete-target"><input type="checkbox" data-pc-action="complete-today" ${data} aria-label="Complete today: ${escape(item.task)}"${busy || pending || conflict ? ' disabled' : ''}></label>
     <div class="pc-complete-copy"><button type="button" class="pc-complete-title" data-pc-action="${checking ? 'retry-completion' : 'reveal-stale-title'}" ${data}${checking ? '' : ' aria-expanded="false"'}><span class="pc-complete-task">${escape(item.task)}</span>
     <span class="pc-complete-date">${checking ? 'Check again' : fact === null ? `Planned ${escape(date)}${busy ? ' · Saving…' : ''}` : busy ? 'Saving…' : fact}</span></button>
     ${pending && !busy && !checking ? `<button type="button" class="pc-completion-retry" data-pc-action="retry-completion" ${data}>Still checking · Retry</button>` : ''}
-    ${conflict ? '<span class="pc-completion-warning">Changed or ambiguous · refresh before resolving</span>' : ''}</div>${button ? `<span class="pc-row-end">${button}` : ''}
-    <button type="button" class="pc-complete-more" data-pc-action="completion-menu" ${data} aria-haspopup="menu" aria-expanded="false" aria-label="More actions: ${escape(item.task)}">···</button>${button ? '</span>' : ''}
+    ${conflict ? '<span class="pc-completion-warning">Changed or ambiguous · refresh before resolving</span>' : ''}</div>${button || start ? `<span class="pc-row-end">${button}` : ''}
+    ${start ? `<button type="button" class="household-icon household-play" data-pc-action="start-today" ${data} title="Start today" aria-label="Start today: ${escape(item.task)}"${busy || pending || conflict ? ' disabled' : ''}><span class="household-glyph" aria-hidden="true">▶</span></button>` : ''}<button type="button" class="pc-complete-more" data-pc-action="completion-menu" ${data} aria-haspopup="menu" aria-expanded="false" aria-label="More actions: ${escape(item.task)}">···</button>${button || start ? '</span>' : ''}
   </div>`;
 }
 function closeCompletionPopover(restore = false) {
@@ -829,6 +829,7 @@ function handleCompletionAction(action, control) {
     case 'view-all-stale': state.fromCard = !!control.closest('#household-yesterday'); openCompletionBacklog(); return true;
     case 'close-completion-backlog': closeCompletionBacklog(); (state.fromCard ? cardSection() : staleSection())?.querySelector('[data-pc-action="view-all-stale"]')?.focus(); return true;
     case 'carry-today': globalThis.DailyCommandCenter?.addUnfinishedToToday(control.dataset.carry); return true;
+    case 'start-today': void startEarlierToday(id, day); return true;
     case 'more-backlog': completionLimit += 50; renderCompletionBacklog(); return true;
     case 'undo-completion': {
       const receipt = state.completionReceipt;
@@ -913,7 +914,7 @@ function completedRowHtml({ entry, receipt, inCard = false }) {
   const when = receipt.date
     ? new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${receipt.date}T12:00:00Z`))
     : '';
-  return `<div class="pc-row pc-completed-row" data-pc-completed="${escape(item.id)}" data-pc-day="${escape(sourceDayId)}"${busy ? ' aria-busy="true"' : ''}>
+  return `<div class="pc-row pc-completed-row${inCard && entry.kind === 'task' ? ' pc-row-plain' : ''}" data-pc-completed="${escape(item.id)}" data-pc-day="${escape(sourceDayId)}"${busy ? ' aria-busy="true"' : ''}>
     <span class="pc-completed-mark" aria-hidden="true">✓</span>
     <div class="pc-complete-copy"><button type="button" class="pc-complete-title" data-pc-action="reveal-stale-title" ${data} aria-expanded="false"><span class="pc-complete-task">${escape(item.task)}</span>
     <span class="pc-complete-date">${busy ? 'Saving…' : checking && !pending || inCard && pending ? 'Checking…' : `${inCard ? 'Done' : 'Completed'} ${escape(when)}${pending ? ' · Still checking…' : ''}`}</span></button></div>
@@ -962,7 +963,7 @@ function yesterdayHtml(stale, raw, feedback) {
     if (!openIds.has(item.id)) return kept(entry) ? completedRowHtml({ entry, receipt: completions().settled(entry.target, item), inCard: true }) : '';
     yesterday.seen.add(item.id);
     const id = carry.get(item.id);
-    return completionRowHtml(entry, { fact: entry.kind === 'task' ? '' : 'Top priority', // the heading already names the day
+    return completionRowHtml(entry, { fact: entry.kind === 'task' ? '' : 'Top priority', start: true, // the heading already names the day
       button: id ? `<button type="button" class="btn sm ghost" data-pc-action="carry-today" data-id="${escape(item.id)}" data-day="${escape(entry.sourceDayId)}" data-carry="${escape(id)}" aria-label="Add to today: ${escape(item.task)}">Add to today</button>` : '' });
   }).join('');
   if (!rows && !feedback) return '';
@@ -1106,13 +1107,75 @@ function staleAction(action, itemId, dayId) {
       if (action === 'move-edit') state.itemForm = { type: 'task', dayId: destination.id, anchorDayId: destination.id, itemId: result.item.id, dateTouched: false, ...(inCard ? { host: 'today' } : {}) };
     }
   } catch (err) {
-    setNotice(err.message, 'error');
+    setNotice(moveRefusalText(err), 'error');
   }
   // The section's own status line is inside the closed tools: say it where the owner is.
   if (inCard && state.notice) { globalThis.showToast?.(state.notice.text); setNotice(''); }
   globalThis.refreshAuthoritativePlanSurfaces?.();
   render();
   if (inCard && action === 'move-edit' && state.itemForm?.host === 'today') showAddForm();
+}
+
+/** TASK-156: ▶ on a task of the day before. It moves the task to today (the same move as in the menu) and starts it like ▶ on a row of today.
+ *  Today's plan has a task of that name already: that one starts, and nothing is moved. Names are the same when only capitals and spaces differ. */
+/** A task that was moved once, or came from Brain Dump, has an id that the move does not take a second time (plan-authority.js). Older than TASK-156. */
+const moveRefusalText = error => (error.message === 'A valid source item id is required.' ? 'The app cannot move this task yet. Add it as a new task for today, then start that one.' : error.message);
+const sameName = value => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+let startingEarlier = false;
+async function startEarlierToday(itemId, dayId) {
+  if (startingEarlier) return;
+  startingEarlier = true;
+  holdSecondTap(); // the row goes, and the next one comes under the finger
+  const layer = authority(), starter = globalThis.DailyCommandCenter, account = globalThis.accountLocalKey('command-center');
+  const mine = () => globalThis.accountLocalKey('command-center') === account, say = (text, undo) => { if (mine()) globalThis.showToast?.(text, undo); }; // never one account's task in the other's screen
+  try {
+    const today = layer?.current(), entry = today && layer.previous(today)?.id === dayId // a page left open over midnight still shows the day before that
+      && layer.staleUnfinished().items.find(found => found.item.id === itemId && found.sourceDayId === dayId);
+    if (!entry || !starter) throw new Error('This task has changed or is no longer unfinished. Check the refreshed list.');
+    // Asked before the move: what cannot start is not moved either.
+    const refusal = starter.startRefusal(); if (refusal) throw new Error(refusal);
+    const copies = layer.items(today).filter(item => sameName(item.task) === sameName(entry.item.task)), copy = copies.find(item => !item.done) || copies[0];
+    if (copy?.done) throw new Error(`“${copy.task}” is already done today. Nothing was moved or started.`);
+    let item = copy, undo = null, unlinked = false;
+    if (!copy) {
+      let result;
+      try { result = layer.moveStaleItem({ sourceTarget: layer.targetById(dayId), itemId, destination: today, stamp }); }
+      catch (error) { throw new Error(`Not moved and not started. ${error instanceof DOMException ? 'This device could not save it. Please try again.' : moveRefusalText(error)}`); }
+      if (!result.moved) throw new Error('This task was moved already. Look for it in today’s tasks.');
+      item = result.item;
+      const moved = layer.rawItems(today).find(found => found.id === item.id) || item; // what Undo compares with: as it was moved, before anyone could edit it
+      undo = () => undoEarlierMove(today.id, moved, account);
+      // The checklist of an SOP goes by the id of the plan item, and the moved one has its own (DECISIONS #64).
+      const sop = globalThis.SopUI?.linkedSop?.(itemId) || item.activity === 'sop' && item.sopId;
+      if (sop) try { unlinked = globalThis.SopUI.link(item.id, sop) === false; } catch { unlinked = true; }
+      globalThis.refreshAuthoritativePlanSurfaces?.(); render();
+    }
+    // Another device can be first: kept and sent is not yet started.
+    const learning = !!globalThis.LearningUI?.startLabel(item), started = await starter.startTask(today.id, item.id, account, learning) && mine()
+      && !globalThis.getActiveTimerOwnerSnapshot?.() && (learning || globalThis.shownTimer().planItemId === item.id);
+    if (undo) say(`${started ? 'Moved to today and started' : 'Moved to today, but not started'}: ${item.task}${unlinked ? '. Its checklist could not be linked: open “SOPs” to link it again.' : ''}`, undo);
+    else if (started) say(`Started today’s “${item.task}”.`);
+  } catch (error) { say(error.message); if (mine()) { globalThis.refreshAuthoritativePlanSurfaces?.(); render(); } }
+  finally { startingEarlier = false; }
+}
+/** Takes today's copy out again; the task is back on its own day, where it never left. A timer that runs keeps running, and time already logged stays. */
+function undoEarlierMove(dayId, moved, account) {
+  const layer = authority();
+  try {
+    const target = layer?.targetById(dayId), stored = target && layer.rawItems(target).find(item => item.id === moved.id);
+    if (account !== globalThis.accountLocalKey('command-center')) return; // its message went with the account
+    if (!stored || stored.deleted || stored.done || !sameOnWire(stored, moved)) throw new Error('The task has changed since. Nothing was undone.');
+    const runs = globalThis.LearningUI?.focusRuns(moved.id) || globalThis.shownTimer().running && globalThis.shownTimer().planItemId === moved.id;
+    // A lesson finds its page by this task: without it the lesson would go on without its page.
+    if (runs && globalThis.LearningUI?.startLabel(stored)) { globalThis.showToast?.('This lesson is running. Stop it first, then undo the move.', () => undoEarlierMove(dayId, moved, account)); return; }
+    try { layer.saveItems(target, layer.rawItems(target).map(item => (item.id === moved.id ? stampStaleMutation({ ...item, deleted: true }) : item))); }
+    catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+      globalThis.showToast?.('Not undone. This device could not save it. Please try again.', () => undoEarlierMove(dayId, moved, account)); return;
+    }
+    globalThis.showToast?.(`Move undone.${runs ? ' The timer keeps running: press Stop to end it.' : ''}`);
+  } catch (error) { globalThis.showToast?.(error.message); }
+  globalThis.refreshAuthoritativePlanSurfaces?.(); render();
 }
 
 /** A form that opens moves the page, so the second tap of a double tap would press whatever came under the finger. */
@@ -1124,6 +1187,7 @@ function ignoreSecondTap(event) {
   opener = null; // something else was pressed in between
   lastPress = event.detail ? { x: event.clientX, y: event.clientY } : null;
 }
+function holdSecondTap() { opener = lastPress && globalThis.event?.type === 'click' ? { ...lastPress, at: performance.now() } : null; }
 /** Brings the form in the My priorities card into view, whole, with the keyboard in its first field. */
 const showAddForm = () => showForm(addHost());
 function showForm(host) {
@@ -1240,7 +1304,7 @@ export function render() {
     completionOwnerGeneration++;
     // What one account typed is never kept for another. (No owner yet = the same person's page is still signing in.)
     if (state.staleOwner) { state.itemForm = null; state.formOpen = false; state.formError = ''; state.formPending = null; }
-    yesterday.day = null; state.fromCard = false;
+    yesterday.day = null; state.fromCard = false; globalThis.dropUndoToast?.();
     state.staleOwner = owner;
     state.staleUndo = null;
     state.staleStatus = '';
