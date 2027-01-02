@@ -451,8 +451,9 @@ env:
   # TASK-154, TASK-155 review 2 (23d3b4ea): index.html and mirror. Was web 057edb88..., bundle 5fe25a80.... Rules unchanged.
   # TASK-154, TASK-155 review 3 (338c59c3): index.html and mirror. Was web 134f4cf1..., bundle ce614ab5.... Rules unchanged.
   # TASK-154, TASK-155 review 4 (4b56b944): index.html, daily-routines-ui.js and mirrors. Was web d35afb68..., bundle 5a4b4e79.... Rules unchanged.
-  RELEASE_WEB_TREE: 490c4d96ac66c177ffb8ce92cacb8161103c6d8d8d828d3d19634c6b04d5efba
-  RELEASE_BUNDLE_TREE: 0bcdda5421c8b0a72d34a707e7a1ecdc730439d9c8cd88acd8e2a4b84d2605ea
+  # TASK-154, TASK-155, after review round 4 (b838e0d5): index.html, root and www/. Was web 490c4d96..., bundle 0bcdda54.... Rules unchanged.
+  RELEASE_WEB_TREE: 2a2253c9984d1d8e23933392684afe4e176453a7f209f4aeb5338a66a143849f
+  RELEASE_BUNDLE_TREE: ed99dca893ecf5ed1e2289770157c63d524c43b7b54c9a054fc219754689aecf
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
