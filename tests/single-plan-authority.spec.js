@@ -192,8 +192,8 @@ test('every planning consumer answers with the same authoritative plan for a gov
       reconciliationSource: A.current().id,
       preparedStateTarget: A.preparedState(current).target.id,
       historyProjection: A.daysOverlappingCalendarDate('2026-09-16').map(t => t.id),
-      topPriorities: planPriorityItemsFor(current).map(p => p.task),
-      partnerPublished: (settings.partnerShareDailyTasks = true, buildPartnerViewProjectionForPublish()?.today?.dailyTasks?.map(task => task.title) || null),
+      partnerToday: buildPartnerViewPriorityInputs(current).map(p => p.title),
+      partnerPublished: buildPartnerViewProjectionForPublish()?.today?.priorities?.map(p => p.title) || null,
       // An untimed routine on the NEXT calendar date belongs to this personal day
       // (noon anchor), a 07:00 one on the next date does too (it is inside the interval).
       routineOwners: routineRows.map(r => JSON.parse(r.id)[0]).sort(),
@@ -217,7 +217,7 @@ test('every planning consumer answers with the same authoritative plan for a gov
   expect(answers.editorItems).toEqual(['Personal day priority']);
   expect(answers.upNext).toBe('Personal day priority');
   expect(answers.commitment).toBe(1);
-  expect(answers.topPriorities).toEqual(['Personal day priority']);
+  expect(answers.partnerToday).toEqual(['Personal day priority']);
   expect(answers.partnerPublished).toEqual(['Personal day priority']);
   // Routines are owned by the personal day that contains their instant / noon anchor.
   expect(answers.routineOwners).toEqual(['r-anytime', 'r-morning']);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ChronaSense</title>
 <meta name="theme-color" content="#0b0b0c">
-<meta name="pdb-release" content="20270102-send-less">
+<meta name="pdb-release" content="20270102-plan-first">
 <script>
 // ══════════════════════════════════════════════════════
 // STARTUP TRUTH & PROFILE (TASK-063)
@@ -152,20 +152,20 @@
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0b0c'/><circle cx='50' cy='50' r='28' fill='none' stroke='%234cc7f0' stroke-width='6'/><text x='50' y='57' text-anchor='middle' font-size='24' fill='%234cc7f0' font-family='monospace' font-weight='bold'>T</text></svg>">
 <link rel="manifest" id="pwa-manifest">
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=20270102-send-less">
+<link rel="stylesheet" href="style.css?v=20270102-plan-first">
 <link rel="stylesheet" href="daily-routines.css?v=20260907">
 <link rel="stylesheet" href="plan-tomorrow.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="tomorrow-view.css?v=20260913-tomorrow-view-v1">
-<link rel="stylesheet" href="capability-career.css?v=20270102-send-less">
-<link rel="stylesheet" href="partner-view.css?v=20270102-send-less">
+<link rel="stylesheet" href="capability-career.css?v=20270102-plan-first">
+<link rel="stylesheet" href="partner-view.css?v=20270102-plan-first">
 <link rel="stylesheet" href="operational-plan.css?v=20260917-personal-day-boundary-live-wiring-v1">
-<link rel="stylesheet" href="planning-continuity.css?v=20270102-send-less">
+<link rel="stylesheet" href="planning-continuity.css?v=20270102-plan-first">
 <link rel="stylesheet" href="brain-dump.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="brain-dump-tray.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="learning-ui.css?v=20270102-send-less">
-<link rel="stylesheet" href="household-my-day.css?v=20270102-send-less">
-<link rel="stylesheet" href="tabs.css?v=20270102-send-less">
+<link rel="stylesheet" href="learning-ui.css?v=20270102-plan-first">
+<link rel="stylesheet" href="household-my-day.css?v=20270102-plan-first">
+<link rel="stylesheet" href="tabs.css?v=20270102-plan-first">
 <style>
 /* TASK-103: the long-timer prompt (a .daily-routine-dialog). rem sizes, so it follows the text size. */
 .long-timer-dialog{margin:auto;max-width:92vw;font-size:.9375rem;line-height:1.5;overflow-wrap:anywhere}
@@ -1130,7 +1130,7 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
         </div>
         <label class="partner-share-daily">
           <input type="checkbox" id="partner-share-daily-tasks" aria-describedby="partner-sees-note" onchange="setPartnerDailyTaskSharing(this.checked)">
-          <span>Share my tasks and planning numbers</span>
+          <span>Share my tasks, activities and planning numbers</span>
         </label>
       </div>
       <!-- What the partner can see: drawn by renderPartnerSees() from PARTNER_SEES (TASK-118) -->
@@ -1138,6 +1138,8 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
         <h3 id="partner-sees-title"></h3>
         <p id="partner-sees-note" class="partner-sees-note" role="status"></p>
         <ul id="partner-sees-list" role="list"></ul>
+        <p id="partner-sees-also-title" class="partner-sees-also">Also sent, but not shown in the app:</p>
+        <ul id="partner-sees-also" role="list" aria-labelledby="partner-sees-also-title"></ul>
         <p class="partner-sees-not"></p>
       </section>
     </div>
@@ -2015,7 +2017,7 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>try { window.ChronaStartup && window.ChronaStartup.mark('firebase-sdk-ready'); } catch (e) { /* measurement only */ }</script>
-<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20270102-send-less
+<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20270102-plan-first
      themselves, but the modules they IMPORT are bare URLs, which browsers cache independently of index.html
      — so a device could run new sync code against an old repository, or an old live wiring against a new
      storage.js (permanent "Off", or a link error that stops PlanAuthority loading at all). This map makes
@@ -2034,50 +2036,50 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script type="importmap">
 {
   "imports": {
-    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20270102-send-less",
-    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20270102-send-less",
-    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20270102-send-less",
-    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20270102-send-less",
-    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20270102-send-less",
-    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20270102-send-less",
-    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20270102-send-less",
-    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20270102-send-less",
-    "./operational-plan-model.js": "./operational-plan-model.js?v=20270102-send-less",
-    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20270102-send-less",
-    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20270102-send-less",
-    "./plan-authority.js": "./plan-authority.js?v=20270102-send-less",
-    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20270102-send-less",
-    "./commitments-model.js": "./commitments-model.js?v=20270102-send-less",
-    "./commitments-repository.js": "./commitments-repository.js?v=20270102-send-less",
-    "./commitments-sync.js": "./commitments-sync.js?v=20270102-send-less",
-    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20270102-send-less",
-    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20270102-send-less",
-    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20270102-send-less",
-    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20270102-send-less",
-    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20270102-send-less",
-    "./learning-session-model.js": "./learning-session-model.js?v=20270102-send-less",
-    "./learning-session-repository.js": "./learning-session-repository.js?v=20270102-send-less",
-    "./learning-sync-model.js": "./learning-sync-model.js?v=20270102-send-less",
-    "./learning-sync.js": "./learning-sync.js?v=20270102-send-less",
-    "./learning-outcome.js": "./learning-outcome.js?v=20270102-send-less",
-    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20270102-send-less",
-    "./capability-career-repository.js": "./capability-career-repository.js?v=20270102-send-less",
-    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20270102-send-less",
-    "./sop-model.js": "./sop-model.js?v=20270102-send-less",
-    "./sop-repository.js": "./sop-repository.js?v=20270102-send-less",
-    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20270102-send-less",
-    "./planning-numbers.js": "./planning-numbers.js?v=20270102-send-less",
-    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20270102-send-less",
-    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20270102-send-less",
-    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20270102-send-less",
-    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20270102-send-less",
-    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20270102-send-less",
-    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20270102-send-less",
-    "./plan-item-origin.js": "./plan-item-origin.js?v=20270102-send-less",
-    "./task-completion-model.js": "./task-completion-model.js?v=20270102-send-less",
-    "./task-completion-repository.js": "./task-completion-repository.js?v=20270102-send-less",
-    "./task-completion-sync.js": "./task-completion-sync.js?v=20270102-send-less",
-    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20270102-send-less",
+    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20270102-plan-first",
+    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20270102-plan-first",
+    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20270102-plan-first",
+    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20270102-plan-first",
+    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20270102-plan-first",
+    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20270102-plan-first",
+    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20270102-plan-first",
+    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20270102-plan-first",
+    "./operational-plan-model.js": "./operational-plan-model.js?v=20270102-plan-first",
+    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20270102-plan-first",
+    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20270102-plan-first",
+    "./plan-authority.js": "./plan-authority.js?v=20270102-plan-first",
+    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20270102-plan-first",
+    "./commitments-model.js": "./commitments-model.js?v=20270102-plan-first",
+    "./commitments-repository.js": "./commitments-repository.js?v=20270102-plan-first",
+    "./commitments-sync.js": "./commitments-sync.js?v=20270102-plan-first",
+    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20270102-plan-first",
+    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20270102-plan-first",
+    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20270102-plan-first",
+    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20270102-plan-first",
+    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20270102-plan-first",
+    "./learning-session-model.js": "./learning-session-model.js?v=20270102-plan-first",
+    "./learning-session-repository.js": "./learning-session-repository.js?v=20270102-plan-first",
+    "./learning-sync-model.js": "./learning-sync-model.js?v=20270102-plan-first",
+    "./learning-sync.js": "./learning-sync.js?v=20270102-plan-first",
+    "./learning-outcome.js": "./learning-outcome.js?v=20270102-plan-first",
+    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20270102-plan-first",
+    "./capability-career-repository.js": "./capability-career-repository.js?v=20270102-plan-first",
+    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20270102-plan-first",
+    "./sop-model.js": "./sop-model.js?v=20270102-plan-first",
+    "./sop-repository.js": "./sop-repository.js?v=20270102-plan-first",
+    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20270102-plan-first",
+    "./planning-numbers.js": "./planning-numbers.js?v=20270102-plan-first",
+    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20270102-plan-first",
+    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20270102-plan-first",
+    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20270102-plan-first",
+    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20270102-plan-first",
+    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20270102-plan-first",
+    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20270102-plan-first",
+    "./plan-item-origin.js": "./plan-item-origin.js?v=20270102-plan-first",
+    "./task-completion-model.js": "./task-completion-model.js?v=20270102-plan-first",
+    "./task-completion-repository.js": "./task-completion-repository.js?v=20270102-plan-first",
+    "./task-completion-sync.js": "./task-completion-sync.js?v=20270102-plan-first",
+    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20270102-plan-first",
     "./brain-dump-model.js": "./brain-dump-model.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-repository.js": "./brain-dump-repository.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-promotion.js": "./brain-dump-promotion.js?v=20261224-task108-brain-dump-v1",
@@ -2086,47 +2088,47 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
   }
 }
 </script>
-<script src="storage.js?v=20270102-send-less"></script>
+<script src="storage.js?v=20270102-plan-first"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
-<script src="accounting-command.js?v=20270102-send-less"></script>
-<script src="timer-command.js?v=20270102-send-less"></script>
-<script src="accounting-capability.js?v=20270102-send-less"></script>
+<script src="accounting-command.js?v=20270102-plan-first"></script>
+<script src="timer-command.js?v=20270102-plan-first"></script>
+<script src="accounting-capability.js?v=20270102-plan-first"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
-<script src="insights.js?v=20270102-send-less"></script>
-<script src="focus-wallet.js?v=20270102-send-less"></script>
+<script src="insights.js?v=20270102-plan-first"></script>
+<script src="focus-wallet.js?v=20270102-plan-first"></script>
 <script type="module" src="attention-signals.js?v=20260905-minimal-distraction-signals"></script>
-<script type="module" src="daily-routines-ui.js?v=20270102-send-less"></script>
-<script type="module" src="sop-ui.js?v=20270102-send-less"></script>
-<script type="module" src="plan-tomorrow-ui.js?v=20270102-send-less"></script>
+<script type="module" src="daily-routines-ui.js?v=20270102-plan-first"></script>
+<script type="module" src="sop-ui.js?v=20270102-plan-first"></script>
+<script type="module" src="plan-tomorrow-ui.js?v=20270102-plan-first"></script>
 <script type="module" src="tomorrow-view-ui.js?v=20260913-tomorrow-timeline-preview-v1"></script>
 <script type="module" src="daily-view-window.js?v=20261002-configurable-daily-view-window-v1"></script>
-<script type="module" src="learning-plan-ui.js?v=20270102-send-less"></script>
-<script type="module" src="learning-sync.js?v=20270102-send-less"></script>
-<script type="module" src="capability-career-ui.js?v=20270102-send-less"></script>
-<script type="module" src="life-feed-ui.js?v=20270102-send-less"></script>
-<script type="module" src="cross-domain-intelligence-ui.js?v=20270102-send-less"></script>
-<script type="module" src="life-character-sheet-ui.js?v=20270102-send-less"></script>
+<script type="module" src="learning-plan-ui.js?v=20270102-plan-first"></script>
+<script type="module" src="learning-sync.js?v=20270102-plan-first"></script>
+<script type="module" src="capability-career-ui.js?v=20270102-plan-first"></script>
+<script type="module" src="life-feed-ui.js?v=20270102-plan-first"></script>
+<script type="module" src="cross-domain-intelligence-ui.js?v=20270102-plan-first"></script>
+<script type="module" src="life-character-sheet-ui.js?v=20270102-plan-first"></script>
 <script type="module" src="life-ledger-export-ui.js?v=20260830-life-ledger-export-transport"></script>
 <script type="module" src="life-ledger-sync-status-ui.js?v=20260903-life-ledger-background-sync-v1"></script>
 <script type="module" src="windows-hud-bridge.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="coarse-life-evidence-ui.js?v=20270102-send-less"></script>
-<script type="module" src="coarse-life-evidence-sync.js?v=20270102-send-less"></script>
-<script type="module" src="shared-accountability-model.js?v=20270102-send-less"></script>
-<script type="module" src="partner-plan-update-model.js?v=20270102-send-less"></script>
-<script type="module" src="partner-view-model.js?v=20270102-send-less"></script>
-<script type="module" src="personal-day-boundary-live.js?v=20270102-send-less"></script>
-<script type="module" src="personal-day-boundary-ui.js?v=20270102-send-less"></script>
-<script type="module" src="plan-by-deadline-ui.js?v=20270102-send-less"></script>
-<script type="module" src="calendar-plan-ui.js?v=20270102-send-less"></script>
+<script type="module" src="coarse-life-evidence-ui.js?v=20270102-plan-first"></script>
+<script type="module" src="coarse-life-evidence-sync.js?v=20270102-plan-first"></script>
+<script type="module" src="shared-accountability-model.js?v=20270102-plan-first"></script>
+<script type="module" src="partner-plan-update-model.js?v=20270102-plan-first"></script>
+<script type="module" src="partner-view-model.js?v=20270102-plan-first"></script>
+<script type="module" src="personal-day-boundary-live.js?v=20270102-plan-first"></script>
+<script type="module" src="personal-day-boundary-ui.js?v=20270102-plan-first"></script>
+<script type="module" src="plan-by-deadline-ui.js?v=20270102-plan-first"></script>
+<script type="module" src="calendar-plan-ui.js?v=20270102-plan-first"></script>
 <script>
 // Read-only Personal Day sync diagnostics for a real device: open the app with ?pdbdiag=1.
-if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20270102-send-less'), 1500));
+if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20270102-plan-first'), 1500));
 </script>
-<script type="module" src="operational-plan-ui.js?v=20270102-send-less"></script>
-<script type="module" src="commitments-sync.js?v=20270102-send-less"></script>
-<script type="module" src="planning-continuity-ui.js?v=20270102-send-less"></script>
-<script type="module" src="learning-ui.js?v=20270102-send-less"></script>
+<script type="module" src="operational-plan-ui.js?v=20270102-plan-first"></script>
+<script type="module" src="commitments-sync.js?v=20270102-plan-first"></script>
+<script type="module" src="planning-continuity-ui.js?v=20270102-plan-first"></script>
+<script type="module" src="learning-ui.js?v=20270102-plan-first"></script>
 <script type="module" src="brain-dump-sync.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="brain-dump-ui.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="intelligence-ui.js?v=20261008-intelligence-int001"></script>
@@ -15608,23 +15610,130 @@ function generateTemplateEntries(dateKey) {
   return result;
 }
 
-// ── What the partner sees of a shared day — the publisher's side ──────────
-/** Builds the full `/shared/partnerView` projection for the publisher's CURRENT authoritative day (never a calendar-date plan
- *  lookup), whatever day is on the screen. Only while the full list is shared (storage.js asks first). Returns null while the model
- *  module or the day is not there. The states of the tasks are the ones the owner sees.
+// ── Partner View V1 — publisher-side projection ─────────────────────────────
+// Classifies the SAME canonical Timeline/So-Far/priority truth the owner's
+// own Today screen renders into a display-ready, allowlisted shape for the
+// PartnerViewModel builder (partner-view-model.js). Never a second Timeline
+// algorithm: every item here comes straight out of assembleTodayTimeline()/
+// computeTodayHealth()/getPlanItems() — this only classifies + allowlists.
+
+/** Mirrors renderEntryRow()'s own TIMER/OBSERVED/template-hint/gap decisions
+ *  exactly, including the PC-Time "_subActivities" expansion, so Partner View
+ *  can never show a different evidence story than the owner's own Today. */
+function classifyPartnerViewTimelineItems(combined) {
+  const out = [];
+  for (const item of combined) {
+    if (item.missed) continue; // "Fill in" placeholders are not evidence of anything
+    if (item.isGap) {
+      out.push({ kind: 'gap', tsStart: item.tsStart, tsEnd: item.ts });
+      continue;
+    }
+    if (item.template) {
+      out.push({ kind: 'template', activity: item.activity, energy: item.energy, tsStart: item.tsStart, tsEnd: item.ts, autoLog: !!item.autoLog });
+      continue;
+    }
+    if (item._subActivities?.length) {
+      const pcStart = item.tsStart || (item.ts - Math.round(item.blockIntervalMin || 0) * 60000);
+      const subs = [...item._subActivities].sort((a, b) => (a.tsStart || a.ts) - (b.tsStart || b.ts));
+      let cursor = pcStart;
+      for (const sub of subs) {
+        const subStart = sub.tsStart || sub.ts;
+        if (subStart - cursor >= 60000) out.push({ kind: 'actual', activity: item.activity, energy: item.energy, evidenceLabel: 'TIMER', tsStart: cursor, tsEnd: subStart });
+        out.push({ kind: 'observed', activity: sub.activity, energy: sub.energy, evidenceLabel: 'OBSERVED', tsStart: subStart, tsEnd: sub.ts });
+        cursor = sub.ts;
+      }
+      if (item.ts - cursor >= 60000) out.push({ kind: 'actual', activity: item.activity, energy: item.energy, evidenceLabel: 'TIMER', tsStart: cursor, tsEnd: item.ts });
+      continue;
+    }
+    const evidenceLabel = typeof isComputerSessionEntry === 'function' && isComputerSessionEntry(item) ? 'TIMER'
+      : typeof isPassiveObservationEntry === 'function' && isPassiveObservationEntry(item) ? 'OBSERVED'
+      : null;
+    out.push({
+      kind: evidenceLabel === 'OBSERVED' ? 'observed' : 'actual',
+      activity: item.activity, energy: item.energy, evidenceLabel,
+      tsStart: item.tsStart || null, tsEnd: item.ts
+    });
+  }
+  return out;
+}
+
+/** Same canonical status pipeline renderTodayPlan() uses for each row —
+ *  getPlanItemStatus() plus the separate `done` overlay — never a second
+ *  calculation of what "In progress"/"Done"/"Not started" means. */
+/** Planning Continuity V1: PRIORITIES only. The partner has always been shown
+ *  the day's top priorities, and the model's own MAX_PRIORITIES belt does a blind
+ *  .slice(0, 3) — so feeding it a mixed priority/secondary list would publish an
+ *  arbitrary three of them. Secondary planned tasks and scheduled commitments are
+ *  deliberately never published in V1 (no widening of an existing privacy
+ *  boundary). */
+function buildPartnerViewPriorityInputs(target) {
+  return planPriorityItemsFor(target).map(it => {
+    const mins = planTrackedMinFor(target, it.task, it.id);
+    const status = getPlanItemStatus(it, target, mins);
+    return { title: it.task, plannedTime: it.when || null, done: it.done === true, statusLabel: it.done ? 'Done' : status.label };
+  });
+}
+
+/** Builds the full `/shared/partnerView` projection for the CURRENT publisher
+ *  day, regardless of what date the owner's UI happens to be browsing right
+ *  now (Review/history) — Partner View V1 is always "today", never whatever
+ *  page is on screen. Returns null if the model module hasn't loaded yet.
  *  `planning`: the caller knows that the planning numbers are complete (storage.js planningMayBeSent()). */
 function buildPartnerViewProjectionForPublish({ planning = false } = {}) {
-  const PV = globalThis.PartnerViewModel, currentTarget = currentPlanReadTarget();
-  if (!PV || !currentTarget || settings.partnerShareDailyTasks !== true) return null;
+  const PV = globalThis.PartnerViewModel;
+  if (!PV) return null;
   const tz = settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const dailyTasks = planItemsFor(currentTarget).map(it => ({
-    id: it.id, title: it.task, when: it.when || null, done: it.done === true,
-    statusLabel: it.done ? 'Done' : getPlanItemStatus(it, currentTarget, planTrackedMinFor(currentTarget, it.task, it.id)).label
-  }));
+  const todayKey = getDateInTZ(Date.now(), tz);
+  const PT = globalThis.PlanTomorrowModel;
+  // A partner-facing LABEL for the upcoming authoritative day, not plan
+  // identity: the calendar date it starts on (identical to "tomorrow" for a
+  // legacy account, since a calendar day starts on its own date).
+  const upcomingLabelTarget = upcomingPlanReadTarget();
+  const tomorrowKey = upcomingLabelTarget
+    ? (upcomingLabelTarget.store !== 'operational' ? upcomingLabelTarget.dateKey : getDateInTZ(upcomingLabelTarget.startMs, tz))
+    : (PT ? PT.planTomorrowTargetDate(Date.now(), tz) : todayKey);
+
+  // Timeline assembly reads the ambient `viewingDateKey` — force it to today
+  // for the duration of this build so a publish triggered while the owner is
+  // browsing a past day still describes their actual current day.
+  const savedViewingDateKey = viewingDateKey;
+  let combined, displayTodayE;
+  try {
+    viewingDateKey = todayKey;
+    const todayE = getEntriesForDateWindow(todayKey);
+    displayTodayE = squashTinyPCTimeFragments(todayE, todayKey);
+    combined = assembleTodayTimeline(displayTodayE);
+  } finally {
+    viewingDateKey = savedViewingDateKey;
+  }
+
+  // Same input renderTodayHealth() passes — computeTodayHealth() reads raw
+  // squashed entries, never the post-merge/clip Timeline display array.
+  const health = computeTodayHealth(displayTodayE, todayKey);
+  const timelineItems = classifyPartnerViewTimelineItems(combined);
+  // Partner View's "today" and "tomorrow" are the CURRENT and UPCOMING
+  // authoritative personal days, never a calendar-date plan lookup (Decision B
+  // reserves date lookup for history). For a legacy account those are exactly
+  // today's and tomorrow's calendar plans, unchanged.
+  const currentTarget = currentPlanReadTarget();
+  const upcomingTarget = upcomingPlanReadTarget();
+  const priorities = buildPartnerViewPriorityInputs(currentTarget);
+  const tomorrowPriorities = buildPartnerViewPriorityInputs(upcomingTarget).map(p => ({ title: p.title, plannedTime: p.plannedTime }));
+
+  // Household My Day V1: the full daily list is published ONLY after the owner's
+  // explicit opt-in. Off (the default): storage.js sends nothing of this day but the totals (TASK-124).
+  const dailyTasks = settings.partnerShareDailyTasks === true && currentTarget
+    ? planItemsFor(currentTarget).map(it => ({
+        id: it.id, title: it.task, when: it.when || null, done: it.done === true,
+        statusLabel: it.done ? 'Done' : getPlanItemStatus(it, currentTarget, planTrackedMinFor(currentTarget, it.task, it.id)).label
+      }))
+    : undefined;
+
   return PV.buildPartnerViewProjection({
-    dateKey: getDateInTZ(Date.now(), tz), dailyTasks,
-    previousDay: dailyTasks.length ? undefined : partnerPreviousDay(currentTarget, tz),
-    planning: planning ? partnerPlanningNumbers() : undefined
+    dateKey: todayKey, priorities, soFar: health, timelineItems,
+    tomorrowDateKey: tomorrowKey, tomorrowPriorities, dailyTasks,
+    previousDay: dailyTasks && !dailyTasks.length ? partnerPreviousDay(currentTarget, tz) : undefined,
+    planning: dailyTasks && planning ? partnerPlanningNumbers() : undefined
   });
 }
 
@@ -16417,13 +16526,18 @@ const PARTNER_SEES = {
     'Before noon, if today has no tasks yet: yesterday’s tasks',
     'Your planning streak, and how many planned tasks you finished, finished late or added in the last 7 and 30 days'
   ],
-  // Only while the record still has them: an own device with a version from before TASK-160 sent them. This app replaces such a record.
-  old: 'Until your other devices have the new version: today’s timeline, apps and websites, totals, and your top priorities',
-  listInShort: 'your tasks and planning numbers', // what `list` is called while it is not known if it is shared
-  notWithoutList: 'your tasks, your planning streak and numbers',
-  notOld: 'your timeline, apps and websites, and time totals',
+  also: [ // only while sharing is ON, like `list`. Sent, but no screen shows it since the page of the partner's day was removed (TASK-159)
+    'Today’s timeline: what you did and when, its category, recorded computer time, apps and websites, blocks from your day templates, and empty times',
+    'Your top 3 priorities today and tomorrow: name, time, and if you started or finished them'
+  ],
+  alsoAlways: [ // the same, with sharing OFF too
+    'Your deep work and waste time today, only as totals',
+    'If tomorrow is planned'
+  ],
+  listInShort: 'your tasks, activities and planning numbers', // what `list` is called while it is not known if it is shared
+  notWithoutList: 'your activities with their times and categories, your tasks and priorities, your planning streak and numbers',
   never: 'your Brain Dump, your reflections, and the notes in your time log',
-  canMove: 'A Brain Dump note you turn into a task for today can show up above.'
+  canMove: 'A task you log time on, or a Brain Dump note you turn into a task, can show up above.'
 };
 let _partnerSees = null;       // the server's last answer: {uid, partner, list, choice}. `list`: the day is shared; `choice`: the saved tick
 let _partnerSeesWatch = null;  // only while the card is on the screen: {uid, room, online, fresh, deaf, ask, timer, stop}. `fresh`: the answer is still true
@@ -16472,7 +16586,7 @@ function watchPartnerSees() {
 const sharesDay = shared => !!(shared?.partnerView?.today || shared?.planUpdate || shared?.today?.priorities);
 let _partnerSeesCleaned = null; // the last record that was replaced below: tried once, so a refusal cannot make a loop
 
-/** The record has something in it that this version does not send, or the day while sharing is OFF, here and on the server: an older version sent it from another device. */
+/** Sharing is OFF, here and on the server, but the record has the day in it: an older version sent it from another device. */
 function removeOldDay(shared) {
   const which = JSON.stringify([shared.publisher?.updatedAt, shared.planUpdate?.updatedAt]);
   if (which === _partnerSeesCleaned) return;
@@ -16502,10 +16616,10 @@ async function askWhatPartnerSees() {
     if (!current()) return;
     if (sent !== _lastSharedPayloadSignature) return askWhatPartnerSees(); // something newer went out meanwhile
     clearTimeout(watch.timer);
-    _partnerSees = { uid: watch.uid, partner: partner || null, list: sharesDay(shared), old: !!globalThis.SharedAccountabilityModel?.holdsOldFields(shared), choice: choice === true };
+    _partnerSees = { uid: watch.uid, partner: partner || null, list: sharesDay(shared), choice: choice === true };
     watch.fresh = true;
     renderPartnerSees();
-    if (partner && (_partnerSees.old || _partnerSees.list && choice !== true && settings.partnerShareDailyTasks !== true)) removeOldDay(shared);
+    if (partner && _partnerSees.list && choice !== true && settings.partnerShareDailyTasks !== true) removeOldDay(shared);
   } catch { // refused: not known, and asked again later
     if (!current()) return;
     clearTimeout(watch.timer);
@@ -16543,9 +16657,9 @@ function renderPartnerSees() {
     ul.replaceChildren(...lines.map(text => Object.assign(document.createElement('li'), { textContent: text })));
     ul.dataset.lines = lines.join('|');
   };
-  const old = !nobody && answer?.old === true;
-  fill('partner-sees-list', [...(list ? PARTNER_SEES.list : []), ...(old ? [PARTNER_SEES.old] : []), me]);
-  el.querySelector('.partner-sees-not').textContent = `Not shared: ${without ? `${PARTNER_SEES.notWithoutList}, ` : ''}${old ? '' : `${PARTNER_SEES.notOld}, `}${PARTNER_SEES.never}.${without ? '' : ` ${PARTNER_SEES.canMove}`}`;
+  fill('partner-sees-list', [...(list ? PARTNER_SEES.list : []), me]);
+  fill('partner-sees-also', [...(list ? PARTNER_SEES.also : []), ...PARTNER_SEES.alsoAlways]);
+  el.querySelector('.partner-sees-not').textContent = `Not shared: ${without ? `${PARTNER_SEES.notWithoutList}, ` : ''}${PARTNER_SEES.never}.${without ? '' : ` ${PARTNER_SEES.canMove}`}`;
 }
 
 function renderPartnerSettings() {
@@ -18028,7 +18142,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20270102-send-less"></script>
+<script src="focus-mode.js?v=20270102-plan-first"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">
@@ -18359,12 +18473,12 @@ initPhoneUsageTracking();
 </script>
 
 <script defer src="my-day-work-model.js?v=20261120-storage-recovery-v2"></script>
-<script defer src="daily-command-center.js?v=20270102-send-less"></script>
+<script defer src="daily-command-center.js?v=20270102-plan-first"></script>
 <script defer src="meal-ready-food.js?v=20261125-household-v1"></script>
-<script defer src="household-my-day-model.js?v=20270102-send-less"></script>
+<script defer src="household-my-day-model.js?v=20270102-plan-first"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20270102-send-less"></script>
-<script defer src="focus-link.js?v=20270102-send-less"></script>
+<script defer src="household-my-day.js?v=20270102-plan-first"></script>
+<script defer src="focus-link.js?v=20270102-plan-first"></script>
 </body>
 </html>

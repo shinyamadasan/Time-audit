@@ -7867,16 +7867,6 @@ Closed too early (5 new cases): five quick ticks on a server of 2 s then a reloa
 After the first review: one new case for each finding (10 cases, one holds two). Storage really filled up; midnight during a slow stop; refused then saved; OK with a second window that holds a note; eight names at 320 px and 200% text; the server
 not reachable for 20 s, then reachable; other day and other account; two windows; the count; the list "Completed"; the button. faster-tick 8 of 8, my-day-morning 70 of 70. Unit steps 117: 3347 passed, 1 skipped.
 
-## The partner is sent only what the app shows (TASK-160) · 2027-01-02 (Claude, the builder)
-How old data goes, tested on the real database rules with made-up people: her app is the older version (the live one before this work, 0bfc7b08, and the one of TASK-159) and really sends the timeline, totals, tomorrow and deep hours; then this version starts
-and, without a press, none of them is in the shared copy any more; her entries, plans, day settings and settings are byte for byte as before; sharing ON and OFF (tests/partner-older-version.spec.js, 9 cases). The other way round: an older partner app shows the same card,
-no error, and its page "View day" the line "This page gets no data any more...". Below that line its totals still read 0m and "No time recorded yet"; that text is in the older app. An older app keeps its own fault of a slow start (see CHANGELOG).
-tests/partner-sharing-text.spec.js 32 of 32: every field that is sent has a line in Settings and the other way round; ON sends the list, numbers and sender exactly as before; OFF is who, which day, when.
-Also: partner-totals-wait, partner-view, wife-shared-accountability, partner-plan-after-midnight, planning-numbers, sharing-off-offline, -reconnect, -start, single-plan-authority, small-fixes-release, start-saved-text, today-persistent-sections, personal-day-boundary,
-planning-continuity-fixes: 187 cases, pass. Unit steps 117: 3318 passed, 1 skipped. `functions/shared` unchanged; the plan update of the Function on the new record: partner-plan-update-emulator 10 of 10.
-Changed in the tests: sharing-off-reconnect now adds a task (the timeline is no longer sent); a change may bring a second message with the same tasks in their stored order, the first holds the whole change.
-Not checked: a real phone, a screen reader, the live account, the real partner's device.
-
 ## No page of the partner's day (TASK-159) · 2027-01-02 (Claude, the builder)
 partner-view.spec.js now reads the record the partner's app holds (statuses, totals, timeline kinds, time zone, dedupe, cap, clean-up at unlink and sign-out). Removed with the page: its 4 phone-layout cases, its "no controls" case and its case above Focus.
 partner-view, personal-day-boundary, wife-shared-accountability, today-persistent-sections, partner-sharing-text: pass.

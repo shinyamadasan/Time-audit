@@ -5,7 +5,7 @@
 // Real Firebase SDK, RTDB emulator, real firebase.rules.json (tests/household-env.mjs without Meal Prep). Synthetic data only.
 // Set PARTNER_SHARING_SHOTS=<folder> to keep the screenshots.
 import {test, expect} from '@playwright/test';
-import {readFileSync} from 'node:fs';
+import {readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 
 import {startHouseholdEnv, PEOPLE} from './household-env.mjs';
@@ -13,7 +13,7 @@ import {openMyDayTools} from './my-day-tools.mjs';
 import {token} from '../rtdb-emulator-support.js';
 import {buildPartnerPlanUpdate} from '../partner-plan-update-model.js';
 import {buildSharedPayload} from '../shared-accountability-model.js';
-import {OLD_PAGE_NOTE_TEXT} from '../partner-view-model.js';
+import {buildPartnerViewProjection} from '../partner-view-model.js';
 
 const HER = PEOPLE.alyssa.uid, ME = PEOPLE.me.uid, MANILA = 'Asia/Manila', HOUR = 3_600_000, DAY = 24 * HOUR;
 const NOW = Date.parse('2026-12-24T15:00:00+08:00'), MORNING = Date.parse('2026-12-24T08:00:00+08:00');
@@ -31,16 +31,22 @@ test.afterAll(async () => { await env?.stop(); });
 // Every field the partner can read -> the words on the screen that name it. `on`: only while the full list is shared.
 const NAMED = [
   [/^public\.(name|avatar|updatedAt|dateKey)$|^shared\.today\.dateKey$|^shared\.publisher\.(displayName|updatedAt|dateKey|timezone)$/, 'Your name, avatar and time zone, and when your app last updated'],
-  [/^shared\.partnerView\.today\.(dateKey|dailyTasksShared|dailyTasks\[\]\.(id|title|done|when|statusLabel))$/, 'All your tasks today: name, time, and if you started or finished them', 'on'],
+  [/^public\.deepHrsToday$|^shared\.partnerView\.today\.soFar\.(deepMin|wasteMin)$|^shared\.partnerView\.soFar\.(deepMin|wasteMin)$/, 'Your deep work and waste time today, only as totals'],
+  [/^shared\.partnerView\.today\.dateKey$|^shared\.partnerView\.today\.timeline\[\]\.(activity|tsStart|tsEnd|energy)$/, 'Today’s timeline: what you did and when, its category, recorded computer time, apps and websites, blocks from your day templates, and empty times', 'on'],
+  [/^shared\.partnerView\.today\.timeline\[\]\.evidenceLabel$/, 'Today’s timeline: what you did and when, its category, recorded computer time, apps and websites, blocks from your day templates, and empty times', 'on'],
+  [/^shared\.partnerView\.today\.timeline\[\]\.(kind|autoLog)$/, 'Today’s timeline: what you did and when, its category, recorded computer time, apps and websites, blocks from your day templates, and empty times', 'on'],
+  [/^shared\.(partnerView\.)?today\.priorities\[\]\.(title|status|plannedTime|done|statusLabel)$/, 'Your top 3 priorities today and tomorrow: name, time, and if you started or finished them', 'on'],
+  [/^shared\.partnerView\.tomorrow\.(dateKey|priorities\[\]\.(title|plannedTime|done|statusLabel))$/, 'Your top 3 priorities today and tomorrow: name, time, and if you started or finished them', 'on'],
+  [/^shared\.tomorrow\.(dateKey|prepStatus)$/, 'If tomorrow is planned'],
+  [/^shared\.partnerView\.today\.(dailyTasksShared|dailyTasks\[\]\.(id|title|done|when|statusLabel))$/, 'All your tasks today: name, time, and if you started or finished them', 'on'],
   [/^shared\.planUpdate\.(timezone|dateKey|updatedAt|basedOn|dailyTasksShared|tasks\[\]\.(id|title|done|when))$/, 'All your tasks today: name, time, and if you started or finished them', 'on'],
   [/^shared\.(partnerView|planUpdate)\.previousDay\.(dateKey|tasks\[\]\.(id|title|done|when))$/, 'Before noon, if today has no tasks yet: yesterday’s tasks', 'on'],
   [/^shared\.partnerView\.planning\./, 'Your planning streak, and how many planned tasks you finished, finished late or added in the last 7 and 30 days', 'on'],
 ];
 /** The numbers have their own closed list, so that a new number is noticed too. */
 const PLANNING = /^shared\.partnerView\.planning\.(through|updatedAt|streak\.(current|best|unknownBefore|bestAtLeast)|days(7|30)\.(planned|done|late|added|addedDone|days|unknownDays))$/;
-/** Says nothing about a person: the number of the record's format, and the fixed line for an older page (TASK-160). Each value is checked too. */
-const NOTE = 'shared.partnerView.today.priorities[]';
-const FORMAT = {'shared.schemaVersion': 1, 'shared.planUpdate.schemaVersion': 1, [`${NOTE}.title`]: OLD_PAGE_NOTE_TEXT, [`${NOTE}.done`]: false, [`${NOTE}.statusLabel`]: 'Not started'};
+/** Says nothing about a person: the number of the record's format. Its value is checked too. */
+const FORMAT = {'shared.schemaVersion': 1, 'shared.planUpdate.schemaVersion': 1};
 
 function leaves(value, at = '') {
   if (value === null || typeof value !== 'object') return [[at, value]];
@@ -159,16 +165,16 @@ async function truth(her, step) {
   const {shared} = await received(), readable = !!shared?.publisher, full = !!shared && holdsDay(shared);
   const saved = await env.rtdb.read(`rooms/uid_${HER}/settings/partnerShareDailyTasks`) === true, what = `${step}: ${JSON.stringify({card, readable, full, saved})}`;
   if (readable) expect(card.note, what).not.toContain('Nothing is shared');
-  if (full) expect(card.lines.includes(ALL_TASKS) || /^Checking\. .*your tasks and planning/.test(card.note), what).toBe(true);
-  if (full) expect(card.foot, what).not.toContain('your tasks, your planning');
+  if (full) expect(card.lines.includes(ALL_TASKS) || /^Checking\. .*your tasks, activities/.test(card.note), what).toBe(true);
+  if (full) expect(card.foot, what).not.toContain('your tasks and priorities');
   if (card.note.startsWith('Saved')) { expect(card.tick, what).toBe(saved); expect(card.tick, what).toBe(full); }
   return {readable, full, saved};
 }
 const reopen = page => page.evaluate(() => { showView('today'); showView('settings'); });
 const offline = (page, off = true) => page.evaluate(off => off ? fbDb.goOffline() : fbDb.goOnline(), off);
 const fullList = view => view.today?.dailyTasksShared === true;
-const NO_ANSWER = 'Checking. If you have a partner, they may still see your tasks and planning numbers.';
-const CHECKING = 'Checking. Shin (demo) may also see your tasks and planning numbers.', WAITING = 'Your choice is not online yet. Until then, Shin (demo) sees this list.';
+const NO_ANSWER = 'Checking. If you have a partner, they may still see your tasks, activities and planning numbers.';
+const CHECKING = 'Checking. Shin (demo) may also see your tasks, activities and planning numbers.', WAITING = 'Your choice is not online yet. Until then, Shin (demo) sees this list.';
 const SAVED = 'Saved. This list is up to date.', NOTHING = 'Nothing is shared until then.';
 
 test('every field the partner receives has a line, and every line a field: OFF, ON, OFF again', async ({browser}) => {
@@ -180,11 +186,11 @@ test('every field the partner receives has a line, and every line a field: OFF, 
     await settings(page);
     for (const [step, on] of [['OFF', false], ['ON', true], ['OFF again', false]]) {
       if (step !== 'OFF') await tick.setChecked(on);
-      const record = await until((view, shared) => (on ? fullList(view) && view.planning : shared.publisher && !holdsDay(shared)));
-      if (!on) expectNoDay(record, step);
-      for (const words of NOT_SENT) expect(JSON.stringify(record), step).not.toContain(words);
+      const record = await until((view, shared) => (on ? fullList(view) && view.today.timeline.length >= 7 && view.planning : view.soFar && !holdsDay(shared)));
+      if (on) expect(new Set(record.shared.partnerView.today.timeline.map(row => row.kind)), step).toEqual(new Set(['actual', 'observed', 'gap', 'template']));
+      else expectNoDay(record, step);
       await expect(card.getByRole('heading')).toHaveText('What Shin (demo) can see now');
-      await expect.poll(() => texts(her).then(list => list.length), {message: step}).toBe(on ? 4 : 1);
+      await expect.poll(() => texts(her).then(list => list.length), {message: step}).toBe(on ? 8 : 3);
       const lines = await texts(her);
       expect(new Set(lines), step).toEqual(linesFor(on));
       const {unnamed, unused} = compare(record, lines);
@@ -193,15 +199,15 @@ test('every field the partner receives has a line, and every line a field: OFF, 
 
       // "Not shared" names only what is really absent.
       const sent = JSON.stringify(record), foot = card.locator('.partner-sees-not');
-      await expect(foot).toHaveText(on ? 'Not shared: your timeline, apps and websites, and time totals, your Brain Dump, your reflections, and the notes in your time log. A Brain Dump note you turn into a task for today can show up above.'
-        : 'Not shared: your tasks, your planning streak and numbers, your timeline, apps and websites, and time totals, your Brain Dump, your reflections, and the notes in your time log.');
+      await expect(foot).toHaveText(on ? 'Not shared: your Brain Dump, your reflections, and the notes in your time log. A task you log time on, or a Brain Dump note you turn into a task, can show up above.'
+        : 'Not shared: your activities with their times and categories, your tasks and priorities, your planning streak and numbers, your Brain Dump, your reflections, and the notes in your time log.');
       for (const [what, words] of Object.entries(PRIVATE)) expect(sent.includes(words), `${step}: ${what}`).toBe(on && what === 'task');
-      expect('planning' in (record.shared.partnerView || {}), step).toBe(on);
+      expect('planning' in record.shared.partnerView, step).toBe(on);
     }
     // The comparison itself notices a new field, at every level of the record.
     const record = await received(), lines = await texts(her);
-    for (const add of [r => { r.public.mood = 'ok'; }, r => { r.shared.publisher.phone = 1; }, r => { r.public.deepHrsToday = 1.3; }, r => { r.shared.partnerView = {today: {timeline: [{activity: 'x'}]}}; },
-      r => { r.shared.partnerView = {week: {deep: 1}}; }, r => { r.shared.today.priorities = [{title: 'p'}]; }, r => { r.shared.partnerView = {today: {priorities: [{title: 'x'}]}}; }, r => { r.shared.partnerView = {today: {dailyTasks: [{title: 'x'}]}}; }]) {
+    for (const add of [r => { r.public.mood = 'ok'; }, r => { r.shared.publisher.phone = 1; }, r => { r.shared.partnerView.today = {timeline: [{activity: 'x'}]}; },
+      r => { r.shared.partnerView.week = {deep: 1}; }, r => { r.shared.today.priorities = [{title: 'p'}]; }, r => { r.shared.partnerView.today = {dailyTasks: [{title: 'x'}]}; }]) {
       const changed = structuredClone(record); add(changed);
       expect(compare(changed, lines).unnamed, String(add)).toHaveLength(1);
     }
@@ -215,7 +221,7 @@ test('before noon with an empty day, yesterday’s tasks have a line too, also i
     await her.page.evaluate(() => publishPublicStats());
     await settings(her.page);
     const record = await until(view => view.previousDay && view.today.dailyTasksShared);
-    await expect(her.lines).toHaveCount(4);
+    await expect(her.lines).toHaveCount(8);
     const lines = await texts(her), items = [{id: 'p1', task: 'A', when: '09:00', done: false}];
     expect(compare(record, lines).unnamed).toEqual([]);
     expect(JSON.stringify(record)).toContain(PRIVATE.yesterday);
@@ -234,9 +240,9 @@ test('the list follows what the server accepted: offline and refused changes are
   const shows = async on => { expect(new Set(await texts(her))).toEqual(linesFor(on)); expect(holdsDay((await received()).shared)).toBe(on); };
   try {
     await settings(page);
-    await until((view, shared) => shared.publisher);
+    await until(view => view.today || view.soFar);
     await expect(note).toHaveText('');
-    await expect(her.lines).toHaveCount(1);
+    await expect(her.lines).toHaveCount(3);
 
     // No connection: the partner still has the old record, also after a while. With the connection the change arrives.
     await page.evaluate(() => fbDb.goOffline());
@@ -250,7 +256,7 @@ test('the list follows what the server accepted: offline and refused changes are
     await shows(false);
     await page.evaluate(() => fbDb.goOnline());
     await expect(note).toHaveText(saved, {timeout: 20000});
-    await expect(her.lines).toHaveCount(4);
+    await expect(her.lines).toHaveCount(8);
     await shows(true);
 
     // The same with a complete record waiting: the database library then answers from its own unsent copy.
@@ -283,7 +289,7 @@ test('the list follows what the server accepted: offline and refused changes are
     await page.evaluate(() => publishSharedAccountability()); // the app sends it again with its next change; no press on the tick
     await expect(note).toHaveText(saved, {timeout: 20000});
     await shows(false);
-    await expect(card.locator('.partner-sees-not')).toContainText('your tasks, your planning streak and numbers');
+    await expect(card.locator('.partner-sees-not')).toContainText('your activities with their times and categories, your tasks and priorities');
   } finally { await her.context.close(); }
 });
 
@@ -293,7 +299,7 @@ test('this device cannot save the change: the text still shows what the server h
   page.on('pageerror', error => errors.push(error.message));
   try {
     await settings(page);
-    await until((view, shared) => shared.publisher);
+    await until(view => view.today || view.soFar);
     await expect(page.locator('#partner-sees-note')).toHaveText(''); // the server has answered
     await page.evaluate(() => { const real = persist; persist = () => { if (window.event?.target?.id === 'partner-share-daily-tasks') throw new Error('storage full'); return real(); }; }); // only for the tick: timers save too
     await tick.check();
@@ -314,7 +320,7 @@ test('an answer that arrives just after the connection was lost does not count: 
   await setup({sharing: false});
   const her = await open(browser, 'alyssa', {sharing: false}), {page, tick} = her, note = page.locator('#partner-sees-note');
   try {
-    await settings(page); await until((view, shared) => shared.publisher && !holdsDay(shared)); await tick.check(); await expect(note).toHaveText(SAVED);
+    await settings(page); await until(view => view.soFar); await tick.check(); await expect(note).toHaveText(SAVED);
     // The order, forced: the server has answered, the connection goes, and only then the app gets the answer.
     await page.evaluate(() => { const real = fbDb.ref.bind(fbDb); globalThis.__held = null;
       fbDb.ref = path => { const ref = real(path); if (String(path).endsWith('/settings/partnerShareDailyTasks')) { const get = ref.get.bind(ref); ref.get = () => get().then(snap => new Promise(go => { globalThis.__held = () => go(snap); })); } return ref; };
@@ -333,9 +339,9 @@ test('not known yet: the text says that the partner may see more, never less', a
   try {
     await her.page.waitForFunction(() => partnerData?.name);
     await her.page.evaluate(() => { fbDb.goOffline(); setPartnerDailyTaskSharing(false); showView('settings'); });
-    await expect(her.page.locator('#partner-sees-note')).toHaveText('Checking. Shin (demo) may also see your tasks and planning numbers.');
+    await expect(her.page.locator('#partner-sees-note')).toHaveText('Checking. Shin (demo) may also see your tasks, activities and planning numbers.');
     expect(new Set(await texts(her))).toEqual(linesFor(false));
-    await expect(her.card.locator('.partner-sees-not')).toHaveText('Not shared: your timeline, apps and websites, and time totals, your Brain Dump, your reflections, and the notes in your time log. A Brain Dump note you turn into a task for today can show up above.');
+    await expect(her.card.locator('.partner-sees-not')).toHaveText('Not shared: your Brain Dump, your reflections, and the notes in your time log. A task you log time on, or a Brain Dump note you turn into a task, can show up above.');
     await her.page.evaluate(() => fbDb.goOnline());
     await expect(her.page.locator('#partner-sees-note')).toHaveText('Saved. This list is up to date.', {timeout: 20000});
   } finally { await her.context.close(); }
@@ -378,12 +384,12 @@ test('an account without a name shares the start of the email address, and the t
 test('My Day tells the partner the truth when the day is not shared, and nothing opens a page of the day', async ({browser}) => {
   await setup({sharing: false});
   const her = await open(browser, 'alyssa', {sharing: false});
-  await until((view, shared) => shared.publisher && !holdsDay(shared));
+  await until((view, shared) => view.soFar?.deepMin === 75 && !holdsDay(shared)); // the first record can still say 0: her entries come a moment later
   await her.context.close();
   const {context, page} = await open(browser, 'me', {sharing: false});
   try {
     const body = page.locator('#household-partner-body');
-    await expect(body).toHaveText('Not shared. Alyssa (demo) isn’t sharing their tasks, so this card can’t say what they planned or did. '
+    await expect(body).toHaveText('Not shared. Alyssa (demo) isn’t sharing their tasks and activities, so this card can’t say what they planned or did. '
       + 'They can share them in their own Settings › Partner.', {timeout: 30000});
     await shot(page.locator('#household-partner'), 'my-day-off-390');
     await page.locator('summary', {hasText: 'Timeline, tracking, planning and other tools'}).click(); // the way the message describes
@@ -404,7 +410,7 @@ test('readable and usable: every width, 200% text, contrast, keyboard and names'
   const section = page.locator('.settings-section', {has: card});
   try {
     await settings(page);
-    await until((view, shared) => shared.publisher);
+    await until(view => view.today || view.soFar);
     await expect(card.getByRole('heading')).toHaveText(`What ${longName} can see now`);
     // Keyboard: the tick is reached with Tab, Space changes it, and the focus stays on it.
     await section.getByRole('button', {name: 'Remove partner'}).focus();
@@ -412,11 +418,11 @@ test('readable and usable: every width, 200% text, contrast, keyboard and names'
     await expect(tick).toBeFocused();
     await page.keyboard.press('Space');
     await expect(tick).toBeChecked();
-    await expect(lines).toHaveCount(4);
+    await expect(lines).toHaveCount(8);
     await expect(tick).toBeFocused();
-    await expect(page.getByRole('checkbox', {name: 'Share my tasks and planning numbers', exact: true})).toHaveAccessibleDescription('Saved. This list is up to date.');
-    await expect(page.getByRole('region', {name: `What ${longName} can see now`}).getByRole('list')).toHaveCount(1);
-    await expect(section).not.toContainText('Also sent');
+    await expect(page.getByRole('checkbox', {name: 'Share my tasks, activities and planning numbers', exact: true})).toHaveAccessibleDescription('Saved. This list is up to date.');
+    await expect(page.getByRole('region', {name: `What ${longName} can see now`}).getByRole('list')).toHaveCount(2);
+    await expect(page.getByRole('list', {name: 'Also sent, but not shown in the app:'}).getByRole('listitem')).toHaveCount(4);
     await expect(card.getByRole('status')).toHaveText('Saved. This list is up to date.');
     for (const state of ['on', 'claim', 'no-partner']) {
       if (state !== 'on') await page.evaluate(state => { localStorage.removeItem('ta3-partner-uid'); localStorage.setItem('ta3-pair-code', 'ABC123'); _pendingPairClaim = state === 'claim' ? 'cs-me' : null; renderPartnerSettings(); }, state);
@@ -506,7 +512,7 @@ test('an old answer is not "now": OFF without a connection reads as Checking, ON
   const has = on => expect(a.lines.filter({hasText: ALL_TASKS})).toHaveCount(on ? 1 : 0, {timeout: 20000});
   try {
     await settings(a.page); await settings(b.page);
-    await until((view, shared) => shared.publisher);
+    await until(view => view.today || view.soFar);
     await expect(note).toHaveText('');
     await a.page.evaluate(() => showView('today'));
     await offline(a.page);
@@ -524,7 +530,7 @@ test('an old answer is not "now": OFF without a connection reads as Checking, ON
     // ON without a connection: it may say too much, never too little.
     await offline(a.page);
     await b.tick.uncheck();
-    await until((view, shared) => shared.publisher && !holdsDay(shared));
+    await until(view => !fullList(view));
     await reopen(a.page);
     await has(true);
     await offline(a.page, false);
@@ -564,7 +570,7 @@ test('"Saved" only when the choice is saved online too, and an open card follows
     await expect(note).toHaveText(WAITING);
     expect(await truth(a, 'OFF, not saved')).toMatchObject({full: true, saved: true});
     await publish(a);
-    await until((view, shared) => shared.publisher && !holdsDay(shared));
+    await until(view => !fullList(view));
     await expect(a.lines.filter({hasText: ALL_TASKS})).toHaveCount(0);
     expect(await truth(a, 'OFF, the record without the choice')).toMatchObject({full: false, saved: true});
     await expect(note).toHaveText('Your choice is not saved online yet. Your day may be shared again.');
@@ -645,19 +651,19 @@ test('the card listens only while it is on the screen: left, signed out, another
 
 for (const [what, sharing] of [['a task with logged time, OFF (nothing of it is sent, TASK-124)', false], ['a Brain Dump note made into a task, ON', true]]) {
   test(`"Not shared" is not too absolute: ${what}`, async ({browser}) => {
-    const sentence = 'A Brain Dump note you turn into a task for today can show up above.';
+    const sentence = 'A task you log time on, or a Brain Dump note you turn into a task, can show up above.';
     await setup({sharing});
     const her = await open(browser, 'alyssa', {sharing}), {page} = her;
     const has = words => received().then(record => JSON.stringify(record).includes(words));
     try {
       await settings(page);
-      await until((view, shared) => sharing ? fullList(view) : shared.publisher && !holdsDay(shared));
+      await until(view => (view.today?.soFar ?? view.soFar).deepMin === 75); // her entries are there too
       await expect(her.lines.filter({hasText: ALL_TASKS})).toHaveCount(sharing ? 1 : 0);
       expect(await has(PRIVATE.task)).toBe(sharing);
       expect(await has(PRIVATE.dump)).toBe(false);
       if (!sharing) { // time logged on a task that is "not shared"
         await env.rtdb.seed(`rooms/uid_${HER}/entries/e9`, entry('e9', PRIVATE.task, '13:30', '14:10'));
-        await page.waitForFunction(() => entries.some(e => e.id === 'e9')); await page.waitForTimeout(1500);
+        await until(view => view.soFar.deepMin === 115);
         expect(await has(PRIVATE.task)).toBe(false);
       } else { // a note from the Brain Dump that became a task for today
         const id = await page.evaluate(text => BrainDumpRepository.create({text, now: Date.now(), updatedBy: 'test'}).record.id, `${PRIVATE.dump} new`);
@@ -676,9 +682,7 @@ for (const [what, sharing] of [['a task with logged time, OFF (nothing of it is 
 // ── TASK-124: OFF sends nothing of the day ──────────────────────────────────────────────────────────
 
 /** Everything the partner may still read with OFF. A closed list: any other field fails. */
-const OFF_FIELDS = /^public\.(name|avatar|updatedAt|dateKey)$|^shared\.(schemaVersion|publisher\.(displayName|updatedAt|dateKey|timezone)|today\.dateKey)$/;
-/** TASK-160: no longer sent in any state. Activities, sites, apps, blocks, tomorrow and the old field names, all of them in her data of these tests. */
-const NOT_SENT = ['PC Time', 'News site', 'Video site', 'Evening walk', 'Visit the supplier', 'timeline', 'soFar', 'deepMin', 'wasteMin', 'deepHrsToday', 'tomorrow', 'prepStatus', 'evidenceLabel', 'energy'];
+const OFF_FIELDS = /^public\.(name|avatar|updatedAt|dateKey|deepHrsToday)$|^shared\.(schemaVersion|publisher\.(displayName|updatedAt|dateKey|timezone)|today\.dateKey|tomorrow\.(dateKey|prepStatus)|partnerView\.soFar\.(deepMin|wasteMin))$/;
 const DAY_WORDS = ['Edit the shop photos', 'Send the invoice', 'Pack the orders', 'Visit the supplier', 'PC Time', 'News site', 'Video site', 'Evening walk', ...Object.values(PRIVATE)];
 function expectNoDay(record, step) {
   expect(leaves(record).filter(([field, value]) => value !== null && !OFF_FIELDS.test(field)).map(([field]) => field), step).toEqual([]);
@@ -689,23 +693,15 @@ const hasNoDay = async step => { await until((view, shared) => shared.publisher 
 const holdsDay = shared => !!(shared.partnerView?.today || shared.today?.priorities || shared.planUpdate);
 /** What a version before TASK-124 sends with OFF: no task list, but activities, times and priorities. */
 const oldForm = (extra = {}) => ({
-  schemaVersion: 1, publisher: {displayName: 'Alyssa (demo)', timezone: MANILA, dateKey: TODAY, updatedAt: NOW - HOUR},
-  today: {dateKey: TODAY, priorities: [{title: 'Pack the orders', status: 'worked-on'}]}, tomorrow: {dateKey: TOMORROW, prepStatus: 'prepared'},
-  partnerView: {today: {dateKey: TODAY, priorities: [{title: 'Pack the orders', done: true, plannedTime: '09:00', statusLabel: 'Done'}], soFar: {deepMin: 75, wasteMin: 35},
-    timeline: [{kind: 'actual', activity: 'Edit the shop photos', energy: 'deep', tsStart: at(TODAY, '09:00'), tsEnd: at(TODAY, '10:15')}]}, tomorrow: {dateKey: TOMORROW, priorities: [{title: 'Visit the supplier', plannedTime: '09:30', done: false, statusLabel: 'Not started'}]}},
+  ...buildSharedPayload({displayName: 'Alyssa (demo)', timezone: MANILA, dateKey: TODAY, updatedAt: NOW - HOUR, todayItems: [{title: 'Pack the orders', status: 'worked-on'}], tomorrowDateKey: TOMORROW, tomorrowPrepStatus: 'prepared'}),
+  partnerView: buildPartnerViewProjection({dateKey: TODAY, priorities: [{title: 'Pack the orders', done: true, plannedTime: '09:00'}], soFar: {deepMin: 75, wasteMin: 35},
+    timelineItems: [{kind: 'actual', activity: 'Edit the shop photos', energy: 'deep', tsStart: at(TODAY, '09:00'), tsEnd: at(TODAY, '10:15')}], tomorrowDateKey: TOMORROW, tomorrowPriorities: [{title: 'Visit the supplier', plannedTime: '09:30'}]}),
   ...extra});
-/** What the version of release 4 (TASK-159) still sent with ON, and with it the hours in the other node: a real record of an app, kept in fixtures. */
-const keptOn = () => JSON.parse(readFileSync(new URL('../fixtures/partner-record-on-before-task124.json', import.meta.url), 'utf8'));
 const PLAN_UPDATE = () => buildPartnerPlanUpdate({timezone: MANILA, dateKey: TODAY, updatedAt: NOW - HOUR, basedOn: NOW - HOUR, dailyTasksShared: true, items: [{id: 'p1', task: 'Send the invoice', when: '', done: false}]});
-/** Another device of hers with an older app: its sender, as far as it matters here (one write for each change, with the day in it also while sharing is OFF). */
+/** Another device of hers with the app from before TASK-124. */
 const oldVersion = page => page.route('**/storage.js*', async route => {
   const response = await route.fetch();
-  await route.fulfill({response, body: `${await response.text()}\npublishSharedAccountability = function () {
-    if (!fbDb || !currentUser || !localStorage.getItem('ta3-partner-uid') || _lastSharedPayloadSignature === 'old') return;
-    _lastSharedPayloadSignature = 'old';
-    const record = ${JSON.stringify(oldForm())}; record.publisher.updatedAt = Date.now();
-    fbDb.ref('uid_' + currentUser.uid + '/shared').set(record);
-  };`});
+  await route.fulfill({response, body: `${await response.text()}\n${readFileSync(new URL('../fixtures/partner-publish-before-task124.js.txt', import.meta.url), 'utf8')}`});
 });
 /** Counts the writes of this page to the shared record. */
 const countWrites = page => page.addInitScript(() => { window.__writes = 0; const timer = setInterval(() => { if (typeof fbDb === 'undefined' || !fbDb) return; clearInterval(timer);
@@ -720,12 +716,13 @@ for (const [what, sharing] of [['OFF', false], ['never chosen', undefined]]) {
     try {
       await hasNoDay('first start');
       await her.page.evaluate(() => publishPublicStats());
-      await her.page.waitForFunction(() => entries.length >= 4); await her.page.waitForTimeout(1500);
+      await until((view, shared) => shared.partnerView?.soFar?.deepMin === 75);
       const {shared} = await received();
-      expect(Object.keys(shared).sort()).toEqual(['publisher', 'schemaVersion', 'today']);
+      expect(shared.partnerView).toEqual({soFar: {deepMin: 75, wasteMin: 0}});
+      expect(shared.tomorrow).toEqual({dateKey: TOMORROW, prepStatus: 'not-prepared'});
       // More of the day changes: still nothing of it.
       await env.rtdb.seed(`rooms/uid_${HER}/entries/e8`, entry('e8', 'Video site', '14:00', '14:20', {energy: 'waste'}));
-      await her.page.waitForFunction(() => entries.some(e => e.id === 'e8')); await her.page.waitForTimeout(1500);
+      await until((view, shared) => shared.partnerView.soFar.wasteMin === 20);
       expectNoDay(await received(), 'after a new item');
     } finally { await her.context.close(); }
   });
@@ -774,12 +771,13 @@ for (const [what, sharing] of [['OFF', false], ['never chosen', undefined], ['ON
       if (sharing) {
         const {shared} = await until(view => fullList(view) && view.today.dailyTasks.some(task => task.title === `${LATE} with a new name`));
         expect(shared.partnerView.today.dailyTasks.filter(task => task.title.startsWith(LATE))).toHaveLength(1);
-        expect(shared.partnerView.planning.through).toBe(YESTERDAY); expect(shared.partnerView.tomorrow).toBeUndefined();
+        expect(shared.partnerView.planning.through).toBe(YESTERDAY); expect(JSON.stringify(shared.partnerView.tomorrow)).not.toContain(LATE);
         return;
       }
       await page.waitForTimeout(2500);
       const seen = await stop(); expect(seen.days, `of ${seen.reads} reads`).toBe(0); expect(seen.reads).toBeGreaterThan(20);
       const record = await received(); expectNoDay(record, 'after the moves'); expect(JSON.stringify(record)).not.toContain('Older task');
+      expect(record.shared.partnerView).toEqual({soFar: {deepMin: 75, wasteMin: 0}});
     } finally { await her.context.close(); }
   });
 }
@@ -792,8 +790,8 @@ test('sharing turned OFF on another device while this one, still ON, has no conn
     await offline(page); await page.waitForFunction(() => !_planningSync.heard.has('live'));
     const at = NOW + HOUR, choice = `rooms/uid_${HER}/settings`; // the other device: OFF is on the server, and the record holds no day
     await env.rtdb.seed(choice, {...(await env.rtdb.read(choice)), partnerShareDailyTasks: false, _partnerShareChoice: {at, on: false}, _savedAt: at, _savedId: 'other'});
-    const {schemaVersion, publisher, today} = (await received()).shared;
-    await env.rtdb.seed(`uid_${HER}/shared`, {schemaVersion, publisher, today: {dateKey: today.dateKey}});
+    const {schemaVersion, publisher, today, tomorrow} = (await received()).shared;
+    await env.rtdb.seed(`uid_${HER}/shared`, {schemaVersion, publisher, today: {dateKey: today.dateKey}, tomorrow: {dateKey: tomorrow.dateKey, prepStatus: tomorrow.prepStatus}});
     const stop = watch(), writes = await page.evaluate(() => window.__writes);
     await moveAbout(page, `${LATE} with a new name`);
     expect(await page.evaluate(() => [settings.partnerShareDailyTasks, window.__writes])).toEqual([true, writes]); // still the old ON, and nothing waits to be sent
@@ -821,42 +819,20 @@ test('a new device that does not know the choice yet sends nothing', async ({bro
   } finally { await her.context.close(); }
 });
 
-test('ON sends the list, the numbers and the sender exactly as the version before, and nothing else', async ({browser}) => {
+test('ON sends exactly what the version before sent', async ({browser}) => {
   seq = 5000; // the task ids of the kept record
   await setup({sharing: true});
   const her = await open(browser, 'alyssa', {sharing: true});
   try {
     await her.page.evaluate(() => publishPublicStats());
-    const record = await until(view => fullList(view) && view.planning && view.today.dailyTasks.some(task => task.statusLabel === 'Logged')), old = keptOn();
-    const sent = JSON.parse(JSON.stringify(record.shared).replace(/"updatedAt":\d+/g, '"updatedAt":0'));
-    expect(sent).toEqual({schemaVersion: 1, publisher: old.publisher, today: {dateKey: TODAY}, partnerView: {planning: old.partnerView.planning,
-      today: {dateKey: TODAY, dailyTasksShared: true, dailyTasks: old.partnerView.today.dailyTasks, priorities: [{title: OLD_PAGE_NOTE_TEXT, done: false, statusLabel: 'Not started'}]}}});
-    expect(Object.keys(record.public).sort()).toEqual(Object.keys(record.public).filter(key => ['avatar', 'dateKey', 'name', 'updatedAt'].includes(key)).sort());
-  } finally { await her.context.close(); }
-});
-
-// TASK-160: what was sent before is taken out of the shared copy, and nothing else changes.
-for (const sharing of [true, false]) test(`sharing ${sharing ? 'ON' : 'OFF'}: the first start of this version removes the old data from the shared copy, and her own data stays as it is`, async ({browser}) => {
-  seq = 5000;
-  await setup({sharing});
-  const sent = keptOn(); sent.publisher.updatedAt = NOW - HOUR; sent.partnerView.planning.updatedAt = NOW - HOUR;
-  await env.rtdb.seed(`uid_${HER}/shared`, {...sent, planUpdate: PLAN_UPDATE()});
-  await env.rtdb.seed(`uid_${HER}/public`, {name: 'Alyssa (demo)', avatar: '👤', dateKey: TODAY, updatedAt: NOW - HOUR, deepHrsToday: 1.3});
-  const own = async () => { const room = await env.rtdb.read(`rooms/uid_${HER}`), {settings, entries, calendarPlans, calendarPlanAuthority, reviews, weeklyReviews, brainDump, templates} = room; return {settings, entries, calendarPlans, calendarPlanAuthority, reviews, weeklyReviews, brainDump, templates}; };
-  const others = async () => [await env.rtdb.read(`rooms/uid_${ME}`), await env.rtdb.read(`uid_${ME}`), await env.rtdb.read(`uid_${HER}/partnerUid`)];
-  const before = await own(), rest = await others();
-  expect(JSON.stringify(await received())).toContain('News site'); // the old data was there, the partner could read it
-  const her = await open(browser, 'alyssa', {sharing});
-  try {
-    await until((view, shared) => !JSON.stringify(shared).includes('News site') && (sharing ? fullList(view) : shared.publisher));
-    await expect.poll(async () => 'deepHrsToday' in (await received()).public, {timeout: 20000}).toBe(false);
-    await her.page.waitForTimeout(2500);
-    const record = await received(), text = JSON.stringify(record);
-    for (const words of NOT_SENT) expect(text).not.toContain(words);
-    expect(record.public).toMatchObject({name: 'Alyssa (demo)', avatar: '👤'});
-    if (sharing) { expect(record.shared.partnerView.today.dailyTasks.map(task => task.title)).toEqual(sent.partnerView.today.dailyTasks.map(task => task.title)); expect(record.shared.partnerView.planning.streak).toEqual(sent.partnerView.planning.streak); }
-    else expectNoDay(record, 'OFF');
-    expect(await own()).toEqual(before); expect(await others()).toEqual(rest);
+    await until(view => fullList(view) && view.planning && view.today.timeline.length >= 7);
+    await her.page.evaluate(() => { window.__sent = null; const proto = Object.getPrototypeOf(fbDb.ref('x')), real = proto.transaction;
+      proto.transaction = function (make, ...rest) { return real.call(this, /\/shared$/.test(String(this)) ? stored => { const value = make(stored); window.__sent = JSON.stringify(value); return value; } : make, ...rest); };
+      _lastSharedPayloadSignature = null; publishSharedAccountability(); });
+    const sent = (await her.page.evaluate(() => window.__sent)).replace(/"updatedAt":\d+/g, '"updatedAt":0').replace(/\b17980956\d{5}\b/g, String(NOW)); // the time of the test, also where an empty time ends now
+    const kept = new URL('../fixtures/partner-record-on-before-task124.json', import.meta.url);
+    if (process.env.KEEP_ON_RECORD) writeFileSync(kept, `${sent}\n`);
+    expect(sent).toBe(readFileSync(kept, 'utf8').trim());
   } finally { await her.context.close(); }
 });
 
@@ -867,11 +843,11 @@ test('ON to OFF removes the day from the partner’s copy at once; without a con
     await page.evaluate(() => publishPublicStats());
     await settings(page);
     await until(view => fullList(view) && view.planning);
-    await expect(her.lines).toHaveCount(4);
+    await expect(her.lines).toHaveCount(8);
     await tick.uncheck();
     await expect(note).toHaveText(SAVED);
     expectNoDay(await received(), 'OFF'); // the card says "Saved", so it is gone now
-    await expect(her.lines).toHaveCount(1);
+    await expect(her.lines).toHaveCount(3);
 
     await tick.check();
     await expect(note).toHaveText(SAVED);
@@ -880,7 +856,7 @@ test('ON to OFF removes the day from the partner’s copy at once; without a con
     await tick.uncheck();
     await page.waitForTimeout(1500);
     await expect(note).toHaveText(WAITING);
-    await expect(her.lines).toHaveCount(4);
+    await expect(her.lines).toHaveCount(8);
     expect(holdsDay((await received()).shared)).toBe(true);
     await offline(page, false);
     await expect(note).toHaveText(SAVED, {timeout: 20000});
@@ -923,7 +899,7 @@ test('an older version on her other device: the partner’s new app does not sho
     await hasNoDay('the open card');
     await now.page.waitForTimeout(3000);
     expect(await writes()).toEqual([before[0] + 1, before[1]]);
-    await expect(now.lines).toHaveCount(1);
+    await expect(now.lines).toHaveCount(3);
     await now.page.clock.runFor(1000); // the time of the next record is another one
     await oldSends();
     await expect.poll(writes).toEqual([before[0] + 2, before[1] + 1]);
@@ -941,7 +917,7 @@ test('the server refuses to replace an old record: it is tried once, and the car
   closed.rules.$userNode.shared['.write'] = false;
   try {
     await hasNoDay('start');
-    await page.waitForFunction(() => entries.length >= 4);
+    await until(view => view.soFar.deepMin === 75); // her entries are there: nothing new is sent by itself after this
     await page.waitForTimeout(1500);
     expect((await rules(JSON.stringify(closed))).status).toBe(200);
     await env.rtdb.seed(`uid_${HER}/shared`, oldForm());
@@ -950,7 +926,7 @@ test('the server refuses to replace an old record: it is tried once, and the car
     await expect(page.locator('#partner-sees-note')).toHaveText(WAITING);
     await page.waitForTimeout(4000);
     expect(await page.evaluate(() => window.__writes)).toBe(before + 1);
-    await expect(her.lines).toHaveCount(5); // also the line for what an older version sent
+    await expect(her.lines).toHaveCount(8);
   } finally { expect((await rules(real)).status).toBe(200); await her.context.close(); }
 });
 
@@ -959,19 +935,19 @@ test('the partner reads "not shared", never "nothing done": My Day card, new and
   await env.rtdb.seed(`rooms/uid_${HER}/entries/e7`, entry('e7', 'Video site', '13:20', '13:55', {energy: 'waste'}));
   const her = await open(browser, 'alyssa', {sharing: false});
   await her.page.evaluate(() => publishPublicStats());
-  await until((view, shared) => shared.publisher && !holdsDay(shared));
+  await until(view => view.soFar?.deepMin === 75 && view.soFar.wasteMin === 35);
   await her.context.close();
   const name = 'Maximiliana-Alexandrina-Konstantinopolitanskaya', clean = (await received()).shared;
   const {context, page} = await open(browser, 'me', {sharing: false}), body = page.locator('#household-partner-body');
   const zeros = /nothing|no time|no priorities|no upcoming|0 of|completed|hasn’t shared/i;
   try {
-    for (const [form, record] of [['new record', clean], ['old record', oldForm()], ['long name', {...clean, publisher: {...clean.publisher, displayName: name}}], ['the record of release 4', {...clean, tomorrow: {dateKey: TOMORROW, prepStatus: 'not-prepared'}, partnerView: {soFar: {deepMin: 75, wasteMin: 35}}}]]) {
+    for (const [form, record] of [['new record', clean], ['old record', oldForm()], ['long name', {...clean, publisher: {...clean.publisher, displayName: name}}], ['no totals', {...clean, partnerView: null}]]) {
       await env.rtdb.seed(`uid_${HER}/shared`, record);
       const who = form === 'long name' ? name : 'Alyssa (demo)';
-      await expect(body, form).toHaveText(`Not shared. ${who} isn’t sharing their tasks, so this card can’t say what they planned or did. They can share them in their own Settings › Partner.`, {timeout: 30000});
+      await expect(body, form).toHaveText(`Not shared. ${who} isn’t sharing their tasks and activities, so this card can’t say what they planned or did. They can share them in their own Settings › Partner.`, {timeout: 30000});
       await expect(page.locator('#household-numbers-partner'), form).toContainText(`${who} isn’t sharing planning numbers.`);
       expect(await body.textContent(), form).not.toMatch(zeros);
-      if (form === 'old record' || form === 'the record of release 4') continue;
+      if (form === 'old record' || form === 'no totals') continue;
       for (const width of [320, 360, 390, 1280]) for (const text of [100, 200]) {
         await page.setViewportSize({width, height: 844});
         await page.evaluate(text => { document.documentElement.style.fontSize = `${text}%`; }, text);

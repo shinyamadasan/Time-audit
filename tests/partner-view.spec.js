@@ -5,9 +5,11 @@
 // partner-view-model.test.js proves the pure allowlist builder/validator in isolation.
 // tests/wife-shared-accountability.spec.js proves the quick-glance summary card (unchanged
 // by this milestone — run as a regression, not duplicated here). This file proves the CLIENT
-// wiring: buildPartnerViewProjectionForPublish() takes the list of today with the states the owner sees,
-// publishSharedAccountability() writes it with the frame in one write, and nothing else of the day goes with it (TASK-160: no
-// timeline, totals, top 3 or tomorrow). The lifecycle (unlink/logout/stale/dedupe) guarantees hold.
+// wiring: buildPartnerViewProjectionForPublish() classifies the SAME canonical Timeline/So-Far/
+// priority truth the owner's own Today screen renders, publishSharedAccountability() writes it
+// as a sibling of the summary payload in one .set(), the read-only Partner View screen renders
+// it faithfully with zero mutation controls, and the lifecycle (unlink/logout/stale/dedupe)
+// guarantees hold.
 //
 // Same two-page real-pairing-handshake harness as tests/wife-shared-accountability.spec.js,
 // against a shared in-memory Firebase mock held in Node.
@@ -220,15 +222,7 @@ async function setAliceStateAndPublish(alice, { timezone, todayKey, items = [], 
 }
 
 /** What Bob's app holds of Alice after its own check of the record. Since TASK-159 no page shows all of it; it is still sent. */
-const bobGets = (bob) => bob.evaluate(() => ({ name: partnerShared?.publisher?.displayName, view: partnerViewShared }));
-/** What is in the shared copy itself, before any check on the reader's side: the frame and the list, and no word of `never`. */
-function holdsOnlyTheList(shared, never = []) {
-  const record = shared.get('uid_alice/shared');
-  expect([Object.keys(record).sort(), Object.keys(record.today), Object.keys(record.partnerView).filter(key => key !== 'planning')]).toEqual([['partnerView', 'publisher', 'schemaVersion', 'today'], ['dateKey'], ['today']]);
-  expect(Object.keys(record.partnerView.today).filter(key => key !== 'dailyTasks').sort()).toEqual(['dailyTasksShared', 'dateKey', 'priorities']);
-  expect(record.partnerView.today.priorities).toEqual([{ title: 'This page gets no data any more. Close ChronaSense and open it again to update it.', done: false, statusLabel: 'Not started' }]);
-  for (const words of never) expect(JSON.stringify(record)).not.toContain(words);
-}
+const bobGets = (bob) => bob.evaluate(() => ({ name: partnerShared?.publisher?.displayName, prep: partnerShared?.tomorrow?.prepStatus, view: partnerViewShared }));
 
 async function setupLinkedPair(browser, { timezoneId, fixedTime } = {}) {
   const shared = makeSharedDb();
@@ -250,7 +244,7 @@ async function setupLinkedPair(browser, { timezoneId, fixedTime } = {}) {
 }
 
 test.describe('The day the partner receives', () => {
-  test('a linked partner receives the name and the whole list with the status the owner sees, and nothing else of the day', async ({ browser }) => {
+  test('a linked partner receives the name, priorities, So Far and tomorrow, with the status the owner sees', async ({ browser }) => {
     const { shared, ctxA, ctxB, alice, bob } = await setupLinkedPair(browser);
     const todayKey = await alice.evaluate(() => getDateInTZ(Date.now(), 'Asia/Manila'));
     const tomorrowKey = await alice.evaluate(() => globalThis.PlanTomorrowModel.planTomorrowTargetDate(Date.now(), 'Asia/Manila'));
@@ -271,11 +265,53 @@ test.describe('The day the partner receives', () => {
     await alice.evaluate(() => { running = true; currentTaskPlanItemId = 'p1'; publishSharedAccountability(); });
     await settle(alice); await settle(bob);
 
+    // Canonical So Far, computed the same way the owner's own Today screen does.
+    const expectedHealth = await alice.evaluate(({ todayKey }) => computeTodayHealth(entries, todayKey), { todayKey });
+
     const { name, view } = await bobGets(bob);
     expect(name).toBe('ALICE');
-    expect({ today: view.today }).toEqual({ today: { dateKey: todayKey, dailyTasksShared: true, dailyTasks: [
-      { id: 'p1', title: 'Finish app', done: false, statusLabel: 'In progress' }, { id: 'p2', title: 'Workout', done: true, when: '18:00', statusLabel: 'Done' }] } });
-    holdsOnlyTheList(shared, ['Client build', tomorrowKey, 'deep', 'tsStart']);
+    expect(view.today.priorities.map(({ title, statusLabel, done }) => [title, statusLabel, done])).toEqual([['Finish app', 'In progress', false], ['Workout', 'Done', true]]);
+    expect(view.today.soFar).toEqual({ deepMin: expectedHealth.deepMin, wasteMin: expectedHealth.wasteMin }); // no other calculation
+    expect(view.tomorrow.priorities.map(({ title, plannedTime }) => [title, plannedTime])).toEqual([['Client build', '21:00']]);
+
+    await closeWhenAnswered(ctxA, ctxB);
+  });
+
+  test('no plan today: the record is complete, with the real Timeline', async ({ browser }) => {
+    const { shared, ctxA, ctxB, alice, bob } = await setupLinkedPair(browser);
+    const todayKey = await alice.evaluate(() => getDateInTZ(Date.now(), 'Asia/Manila'));
+    const now = await alice.evaluate(() => Date.now());
+
+    await setAliceStateAndPublish(alice, {
+      timezone: 'Asia/Manila', todayKey, items: [],
+      entries: [{ id: 'e1', ts: now, tsStart: now - 20 * 60000, activity: 'Errand', energy: 'errands', blockIntervalMin: 20 }]
+    });
+    await settle(alice); await settle(bob);
+    const { name, view } = await bobGets(bob);
+    expect(name).toBe('ALICE');
+    expect(view.today.priorities).toEqual([]);
+    expect(view.today.timeline.map(row => row.activity)).toContain('Errand');
+
+    await closeWhenAnswered(ctxA, ctxB);
+  });
+
+  test('no priorities never holds back the So Far minutes', async ({ browser }) => {
+    const { shared, ctxA, ctxB, alice, bob } = await setupLinkedPair(browser);
+    const todayKey = await alice.evaluate(() => getDateInTZ(Date.now(), 'Asia/Manila'));
+    const now = await alice.evaluate(() => Date.now());
+
+    await setAliceStateAndPublish(alice, {
+      timezone: 'Asia/Manila', todayKey, items: [],
+      entries: [{ id: 'e1', ts: now, tsStart: now - 45 * 60000, activity: 'Deep work', energy: 'deep', blockIntervalMin: 45 }]
+    });
+    await settle(alice); await settle(bob);
+
+    const expectedHealth = await alice.evaluate(({ todayKey }) => computeTodayHealth(entries, todayKey), { todayKey });
+    expect(expectedHealth.deepMin).toBeGreaterThan(0); // sanity: the fixture actually produced non-zero So Far
+
+    const { view } = await bobGets(bob);
+    expect(view.today.priorities).toEqual([]);
+    expect(view.today.soFar.deepMin).toBe(expectedHealth.deepMin);
 
     await closeWhenAnswered(ctxA, ctxB);
   });
@@ -286,20 +322,22 @@ test.describe('The day the partner receives', () => {
 
     await setAliceStateAndPublish(alice, { timezone: 'Asia/Manila', todayKey, items: [] }); // no entries, no tomorrow plan either
     await settle(alice); await settle(bob);
-    const { name, view } = await bobGets(bob);
+    const { name, prep, view } = await bobGets(bob);
     expect(name).toBe('ALICE');
-    expect({ today: view.today }).toEqual({ today: { dateKey: todayKey, dailyTasksShared: true, dailyTasks: [] } });
+    expect(prep).toBe('not-prepared');
+    expect(view.today).toMatchObject({ dateKey: todayKey, priorities: [], soFar: { deepMin: 0, wasteMin: 0 }, timeline: [] });
+    expect(view.tomorrow.priorities).toEqual([]);
 
     await closeWhenAnswered(ctxA, ctxB);
   });
 
-  test('a day without tasks is sent on the very first sync, without a later change, and the logged activity is not in it', async ({ browser }) => {
+  test('a zero-priority day is sent on the very first sync, without a later change', async ({ browser }) => {
     const { shared, ctxA, ctxB, alice, bob } = await setupLinkedPair(browser);
     const todayKey = await alice.evaluate(() => getDateInTZ(Date.now(), 'Asia/Manila'));
     const now = await alice.evaluate(() => Date.now());
 
     // A single publish call, exactly what a normal session-init/Today-evidence-sync
-    // trigger performs — never a delete-then-republish or add-a-task-then-remove-it
+    // trigger performs — never a delete-then-republish or add-a-priority-then-remove-it
     // workaround.
     await setAliceStateAndPublish(alice, {
       timezone: 'Asia/Manila', todayKey, items: [],
@@ -308,12 +346,69 @@ test.describe('The day the partner receives', () => {
     await settle(alice); await settle(bob);
 
     const writeCount = shared.sharedWrites('alice').length;
-    expect(writeCount).toBeGreaterThan(0); // the empty day itself produced a real write
+    expect(writeCount).toBeGreaterThan(0); // the zero-priority state itself produced a real write
 
     const { view } = await bobGets(bob);
     expect(view.today.dateKey).toBe(todayKey);
-    expect(view.today.dailyTasks).toEqual([]);
-    holdsOnlyTheList(shared, ['Reading', 'learning']);
+    expect(view.today.timeline.map(row => row.activity)).toContain('Reading');
+
+    await closeWhenAnswered(ctxA, ctxB);
+  });
+
+  test('the Timeline tells actual, observed, gap and template hint apart', async ({ browser }) => {
+    const { shared, ctxA, ctxB, alice, bob } = await setupLinkedPair(browser, {
+      timezoneId: 'UTC', fixedTime: '2026-10-08T16:52:00Z'
+    });
+    const todayKey = await alice.evaluate(() => getDateInTZ(Date.now(), 'Asia/Manila'));
+    const now = await alice.evaluate(() => Date.now());
+
+    // Fixed 00:52 in Manila keeps both entries in the same factual day while retaining
+    // their exact 15-minute gap and the OBSERVED versus actual evidence distinction.
+    const dow = await alice.evaluate(({ todayKey }) => tzDow(tzParseTime(todayKey, '12:00')), { todayKey });
+    await setAliceStateAndPublish(alice, {
+      timezone: 'Asia/Manila', todayKey, items: [],
+      entries: [
+        // Confirmed actual block, ends 30m ago.
+        { id: 'e1', ts: now - 30 * 60000, tsStart: now - 40 * 60000, activity: 'Scribe shift', energy: 'nine5', blockIntervalMin: 10 },
+        // 15-minute gap between e1 and e2 (>= MIN_GAP_MIN), then OBSERVED browser evidence.
+        { id: 'e2', ts: now - 10 * 60000, tsStart: now - 15 * 60000, activity: 'Facebook', energy: 'waste', browserUsage: true, source: 'browser-extension', blockIntervalMin: 5 }
+      ],
+      templates: [{ id: 'tpl1', activity: 'Hygiene', energy: 'recovery', days: [dow], startTime: '12:00', endTime: '12:20', enabled: true, autoLog: false }]
+    });
+    await settle(alice); await settle(bob);
+    const rows = (await bobGets(bob)).view.today.timeline, row = (activity) => rows.find((item) => item.activity === activity);
+    expect(row('Scribe shift')).toMatchObject({ kind: 'actual' });
+    expect(row('Scribe shift').evidenceLabel || '').toBe(''); // confirmed: no evidence tag
+    expect(row('Facebook')).toMatchObject({ kind: 'observed', evidenceLabel: 'OBSERVED' });
+    expect(rows.some((item) => item.kind === 'gap' && !item.energy)).toBe(true); // a gap is not waste
+    expect(row('Hygiene')).toMatchObject({ kind: 'template' }); // an assumption, never sent as actual
+    expect(row('Hygiene').autoLog || false).toBe(false);
+
+    await closeWhenAnswered(ctxA, ctxB);
+  });
+
+  test('a scheduled auto-log block is sent as ordinary actual evidence, as the owner sees it', async ({ browser }) => {
+    const { ctxA, ctxB, alice, bob } = await setupLinkedPair(browser, {
+      timezoneId: 'UTC', fixedTime: '2026-10-08T16:52:00Z'
+    });
+    const todayKey = await alice.evaluate(() => getDateInTZ(Date.now(), 'Asia/Manila'));
+    const { tsStart, ts } = await alice.evaluate(({ todayKey }) => {
+      settings.timezone = 'Asia/Manila';
+      return { tsStart: tzParseTime(todayKey, '00:02'), ts: tzParseTime(todayKey, '00:42') };
+    }, { todayKey });
+
+    await setAliceStateAndPublish(alice, {
+      timezone: 'Asia/Manila', todayKey, items: [],
+      entries: [{
+        id: 'tpllog_scribe_' + todayKey, ts, tsStart,
+        activity: 'Scribe shift', energy: 'nine5', blockIntervalMin: 40,
+        onPlan: true, retro: false, autoLogged: true, scheduledAutoLog: true, templateId: 'tpl1'
+      }]
+    });
+    await settle(alice); await settle(bob);
+    const row = (await bobGets(bob)).view.today.timeline.find((item) => item.activity === 'Scribe shift');
+    expect(row).toMatchObject({ kind: 'actual' });
+    expect(row.evidenceLabel || '').toBe('');
 
     await closeWhenAnswered(ctxA, ctxB);
   });
@@ -339,7 +434,7 @@ test.describe('The day the partner receives', () => {
     await settle(alice); await settle(bob);
     const { view } = await bobGets(bob);
     expect(view.today.dateKey).toBe(todayKey);
-    expect(view.today.dailyTasks.map(item => item.title)).toEqual(['Manila-anchored task']);
+    expect(view.today.priorities.map(item => item.title)).toEqual(['Manila-anchored task']);
 
     await closeWhenAnswered(ctxA, ctxB);
   });
@@ -348,13 +443,21 @@ test.describe('The day the partner receives', () => {
     const { shared, ctxA, ctxB, alice, bob } = await setupLinkedPair(browser);
 
     await alice.evaluate(() => {
-      const stale = SharedAccountabilityModel.buildSharedPayload({ displayName: 'ALICE', timezone: 'Asia/Manila', dateKey: '2020-01-01', updatedAt: Date.parse('2020-01-01T10:00:00Z') });
-      stale.partnerView = PartnerViewModel.buildPartnerViewProjection({ dateKey: '2020-01-01', dailyTasks: [{ id: 'p1', title: 'Old stale task', done: false }] });
+      const M = globalThis.SharedAccountabilityModel;
+      const PV = globalThis.PartnerViewModel;
+      const stale = M.buildSharedPayload({
+        displayName: 'ALICE', timezone: 'Asia/Manila', dateKey: '2020-01-01', updatedAt: Date.parse('2020-01-01T10:00:00Z'),
+        todayItems: [], tomorrowDateKey: '2020-01-02', tomorrowPrepStatus: 'not-prepared'
+      });
+      stale.partnerView = PV.buildPartnerViewProjection({
+        dateKey: '2020-01-01', priorities: [{ title: 'Old stale priority', done: false }],
+        soFar: { deepMin: 999, wasteMin: 0 }, timelineItems: [], tomorrowDateKey: '2020-01-02', tomorrowPriorities: [], dailyTasks: []
+      });
       fbDb.ref('uid_alice/shared').set(stale);
     });
     await settle(alice); await settle(bob);
     await bob.waitForFunction(() => partnerViewShared?.today?.dateKey === '2020-01-01');
-    expect(await bob.evaluate(() => { renderPartnerCard(); return document.getElementById('view-today').textContent; })).not.toContain('Old stale task');
+    expect(await bob.evaluate(() => { renderPartnerCard(); return document.getElementById('view-today').textContent; })).not.toContain('Old stale priority');
 
     await closeWhenAnswered(ctxA, ctxB);
   });
@@ -369,11 +472,12 @@ test.describe('The day the partner receives', () => {
     await alice.evaluate(({ todayKey }) => {
       const M = globalThis.SharedAccountabilityModel;
       const base = M.buildSharedPayload({
-        displayName: 'ALICE', timezone: 'Asia/Manila', dateKey: todayKey, updatedAt: Date.now()
+        displayName: 'ALICE', timezone: 'Asia/Manila', dateKey: todayKey, updatedAt: Date.now(),
+        todayItems: [], tomorrowDateKey: todayKey, tomorrowPrepStatus: 'not-prepared'
       });
       base.partnerView = {
         today: {
-          dateKey: todayKey, dailyTasksShared: true, dailyTasks: [{ id: 'p9', title: 'Kept task', done: true, walletBalance: 42 }],
+          dateKey: todayKey, dailyTasksShared: true,
           priorities: [{ title: 'X', done: true, walletBalance: 42, secretId: 'p1' }],
           soFar: { deepMin: 5, wasteMin: 1, streak: 99 },
           timeline: [{ kind: 'actual', activity: 'Y', energy: 'deep', tsStart: 1, tsEnd: 2, url: 'https://evil.example' }]
@@ -387,10 +491,10 @@ test.describe('The day the partner receives', () => {
     const kept = JSON.stringify((await bobGets(bob)).view);
 
     expect(bobErrors).toEqual([]);
-    for (const bad of ['walletBalance', 'secretId', 'streak', 'evil.example', 'score', 'leak', 'timeline', 'soFar', '"X"']) {
+    for (const bad of ['walletBalance', 'secretId', 'streak', 'evil.example', 'score', 'leak']) {
       expect(kept).not.toContain(bad);
     }
-    expect(JSON.parse(kept).today.dailyTasks.map(item => item.title)).toEqual(['Kept task']); // the allowed title stays
+    expect(JSON.parse(kept).today.priorities.map(item => item.title)).toEqual(['X']); // the allowed title stays
 
     await closeWhenAnswered(ctxA, ctxB);
   });
@@ -404,7 +508,7 @@ test.describe('The day the partner receives', () => {
       items: [{ id: 'p1', task: 'Visible priority', done: false, when: '', updatedAt: now }]
     });
     await settle(alice); await settle(bob);
-    expect((await bobGets(bob)).view.today.dailyTasks.map(item => item.title)).toEqual(['Visible priority']);
+    expect((await bobGets(bob)).view.today.priorities.map(item => item.title)).toEqual(['Visible priority']);
 
     await alice.evaluate(() => removePair());
     await bob.waitForFunction(() => localStorage.getItem('ta3-partner-uid') === null);
@@ -423,7 +527,7 @@ test.describe('The day the partner receives', () => {
       items: [{ id: 'p1', task: 'Session priority', done: false, when: '', updatedAt: now }]
     });
     await settle(alice); await settle(bob);
-    expect((await bobGets(bob)).view.today.dailyTasks.map(item => item.title)).toEqual(['Session priority']);
+    expect((await bobGets(bob)).view.today.priorities.map(item => item.title)).toEqual(['Session priority']);
 
     // A REAL second onAuthStateChanged(null) transition — the actual sign-out path, not a
     // hand-rolled approximation of it.
@@ -433,7 +537,7 @@ test.describe('The day the partner receives', () => {
     await closeWhenAnswered(ctxA, ctxB);
   });
 
-  test('write dedupe: unchanged republishes and high-frequency timer-tick-style calls never produce repeated writes; each logged time writes exactly once, and only time on a task changes what is sent', async ({ browser }) => {
+  test('write dedupe: unchanged republishes and high-frequency timer-tick-style calls never produce repeated writes; a real Timeline-relevant change publishes exactly once', async ({ browser }) => {
     const { shared, ctxA, ctxB, alice, bob } = await setupLinkedPair(browser);
     const todayKey = await alice.evaluate(() => getDateInTZ(Date.now(), 'Asia/Manila'));
     const now = await alice.evaluate(() => Date.now());
@@ -450,20 +554,48 @@ test.describe('The day the partner receives', () => {
     await settle(alice);
     expect(shared.sharedWrites('alice').length).toBe(afterFirst); // zero additional writes
 
-    const log = (id, activity, planItemId) => alice.evaluate(({ now, id, activity, planItemId }) => {
-      entries.push({ id, ts: now, tsStart: now - 15 * 60000, activity, energy: 'deep', blockIntervalMin: 15, ...(planItemId ? { planItemId } : {}) });
+    // A real new Timeline-relevant entry — a genuine content change.
+    await alice.evaluate(({ now }) => {
+      entries.push({ id: 'eNew', ts: now, tsStart: now - 15 * 60000, activity: 'New deep block', energy: 'deep', blockIntervalMin: 15 });
       publishSharedAccountability();
-    }, { now, id, activity, planItemId });
-    const content = () => JSON.stringify({ ...shared.get('uid_alice/shared'), publisher: null }).replace(/"updatedAt":\d+/g, ''), before = content();
-    await log('eOther', 'Something else'); await settle(alice);
-    expect(shared.sharedWrites('alice').length).toBe(afterFirst + 1); // "last shared update" is now
-    expect(content()).toBe(before);
-    await log('eNew', 'Steady task', 'p1'); await settle(alice); await settle(bob);
-    expect(shared.sharedWrites('alice').length).toBe(afterFirst + 2); // exactly one bounded update
+    }, { now });
+    await settle(alice); await settle(bob);
+    expect(shared.sharedWrites('alice').length).toBe(afterFirst + 1); // exactly one bounded update
 
-    expect((await bobGets(bob)).view.today.dailyTasks.map(task => task.statusLabel)).toEqual(['Logged']);
+    expect((await bobGets(bob)).view.today.timeline.map(row => row.activity)).toContain('New deep block');
 
     await closeWhenAnswered(ctxA, ctxB);
   });
 
+  test('caps the published Timeline at a bounded size without distorting an ordinary day', async ({ browser }) => {
+    const { shared, ctxA, ctxB, alice, bob } = await setupLinkedPair(browser);
+    const todayKey = await alice.evaluate(() => getDateInTZ(Date.now(), 'Asia/Manila'));
+    // Anchor at local noon so the 3.6-hour fixture cannot straddle midnight when
+    // the suite happens to run shortly after the Manila day begins.
+    const now = Date.parse(`${todayKey}T12:00:00+08:00`);
+    // A pathological number of back-to-back entries, each 60s long and spaced 65s apart
+    // (200 * 65s ≈ 3.6h total span, safely within today regardless of what wall-clock time
+    // the suite happens to run at). Each entry must round to a non-zero display duration —
+    // entries spaced too close together round to 0 minutes and are filtered out of the
+    // display Timeline entirely (assembleTodayTimeline's `dur > 0` clip), which would leave
+    // this test asserting a coincidentally-empty timeline instead of exercising the cap.
+    const many = Array.from({ length: 200 }, (_, i) => ({
+      id: 'p' + i, tsStart: now - (i + 1) * 65000, ts: now - (i + 1) * 65000 + 60000,
+      activity: 'Task ' + i, energy: 'shallow', blockIntervalMin: 1
+    }));
+    await setAliceStateAndPublish(alice, { timezone: 'Asia/Manila', todayKey, items: [], entries: many });
+    await settle(alice);
+    // Prove the cap is actually the limiting factor, not a coincidence of fewer surviving
+    // same-day entries — the raw window-filtered count on the publisher side exceeds it.
+    const rawTodayCount = await alice.evaluate(({ todayKey }) => getEntriesForDateWindow(todayKey).length, { todayKey });
+    expect(rawTodayCount).toBeGreaterThan(150);
+    const payload = shared.get('uid_alice/shared');
+    // A capped-but-nonzero Timeline is a real RTDB array (never pruned), but the allowlist
+    // is read defensively anyway — an empty result would otherwise be indistinguishable
+    // from "pruned away" and throw on `.length` here instead of failing the assertion below.
+    expect(payload.partnerView?.today?.timeline?.length ?? 0).toBeGreaterThan(0);
+    expect(payload.partnerView.today.timeline.length).toBeLessThanOrEqual(150);
+
+    await closeWhenAnswered(ctxA, ctxB);
+  });
 });

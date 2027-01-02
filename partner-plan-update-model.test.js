@@ -448,11 +448,11 @@ test('TASK-105: the source that decides today also decides the previous day', ()
 test('TASK-105: sharing off keeps nothing, whichever source carries a previous list', () => {
   assert.equal(build({ items: [], dailyTasksShared: false, previousDay }), null);
   for (const dailyTasks of [undefined, null]) {
-    assert.equal(buildPartnerViewProjection({ dateKey: TODAY, priorities: [], dailyTasks, previousDay }), null);
+    assert.equal(buildPartnerViewProjection({ dateKey: TODAY, priorities: [], dailyTasks, previousDay }).previousDay, undefined);
   }
   // Forged: a list without the consent marker is stripped on the viewer.
   const forged = EMPTY_DAY['app publish']().raw; delete forged.partnerView.today.dailyTasksShared;
-  assert.equal(validatePartnerViewProjection(forged.partnerView), null);
+  assert.equal(validatePartnerViewProjection(forged.partnerView).previousDay, undefined);
   // An app publish that says "not sharing" beside a plan update with a previous list: fails closed.
   const quiet = card(appNode({ dateKey: TODAY, updatedAt: LATE, dailyTasks: null, planUpdate: build({ basedOn: LATE, items: [], previousDay }) }));
   assert.deepEqual([quiet.state, quiet.items], ['ready', []]);

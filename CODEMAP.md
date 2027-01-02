@@ -25,12 +25,10 @@
   `.partner-settings`, `.partner-share-daily`, `.partner-sees*` in `partner-view.css`. **Whoever adds a field to `/shared` or
   `/public` adds its line there**; `tests/partner-sharing-text.spec.js` fails otherwise (hosted CI, no Meal Prep). Generic `sendNudge()` is short-lived in-app
   encouragement, not dependable task delivery; task-specific nudges remain separately scoped.
-- TASK-124 (DECISIONS #87) and TASK-160 (#105): `publishSharedAccountability()` (storage.js) sends the frame of `buildSharedPayload()` (who, which day, when) and, only with sharing ON, `buildPartnerViewProjection()` (list, previous day,
-  planning numbers). Sharing OFF is the frame alone. The whole record is written each time, so what an older version put there goes. `sharedRecordKeepingPlanning()` keeps the last good numbers while they are not known.
-  `validatePartnerViewProjection()` gives null without the consent mark. `OLD_PAGE_NOTE_TEXT`: a fixed line for versions that still have "View day". `_sharedDayMark` (storage.js): logged time moves the time of the last update, never sent itself.
-  `sharingChoiceHeard()`: the server's choice is known, for this account, since the last connect. `sendSharedDay()`: the only sender of the day, a transaction, because the SDK repeats a set() after a reconnect. `partnerEntriesKnown()` (TASK-141): her
-  entries are here from the server, so the state of a task may go; `partnerEntriesLoaded(link)` is called by `markAccountingConfirmedSync()` (index.html) and publishes then. index.html: `sharesDay()` (is any of the day in the record), `removeOldDay()` (the
-  Settings card replaces an old form, once per record), `holdsOldFields()` (shared-accountability-model.js) tells an old form; `watchPartnerSees()` asks every minute. Tests with the version before: `tests/partner-older-version.spec.js`.
+- TASK-124 (DECISIONS #87), sharing OFF sends no day: `sharedPayloadWithoutDay()` (shared-accountability-model.js) and
+  `partnerViewWithoutDay()` (partner-view-model.js) make the OFF record in `publishSharedAccountability()`; `validatePartnerViewProjection()`
+  gives only `{soFar}` without the consent mark. `sharingChoiceHeard()` (storage.js): the server's choice is known, for this account, since the last connect. `sendSharedDay()` (storage.js): the only sender of the day, a transaction, because the SDK repeats a set() after a reconnect. `partnerEntriesKnown()` (storage.js, TASK-141): her entries are here from the server, after the last connect and the last change of them, so totals may go; `partnerEntriesLoaded(link)` is called by `markAccountingConfirmedSync()` (index.html), `publishWhatWaited()` sends what waited. index.html: `sharesDay()` (is any of the day in the record), `removeOldDay()` (the Settings
+  card replaces an old form, once per record), no page of the partner's day since TASK-159 (DECISIONS #104), so the timeline, totals, top 3 and tomorrow are sent and not shown (`PARTNER_SEES.also*`); `watchPartnerSees()` asks every minute.
 - Tests: `tests/household-my-day.spec.js` with `tests/household-env.mjs` uses synthetic identities and
   real RTDB/Meal Prep emulators; Node model/config suites remain registered in npm test.
 - TASK-067 partner plan refresh: `partner-plan-update-model.js` (ES module, `globalThis.PartnerPlanUpdateModel`;

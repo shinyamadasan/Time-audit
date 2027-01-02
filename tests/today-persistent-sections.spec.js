@@ -115,7 +115,8 @@ async function openApp(page, { entries = [], plans = {}, settings = {}, partnerU
     }
     if (stubSharedModel) {
       window.SharedAccountabilityModel = {
-        validateSharedPayload: p => p || null
+        validateSharedPayload: p => p || null,
+        isSharedTodayFresh: () => true
       };
     }
   }, { entries, plans, settings: baseSettings(settings), partnerUid, prefs, stubSharedModel });
@@ -199,7 +200,7 @@ test.describe('Today Persistent Sections V1', () => {
     await page.evaluate(() => {
       partnerShared = {
         publisher: { displayName: 'Alyssa', timezone: 'UTC', updatedAt: Date.now() },
-        today: { dateKey: new Date().toISOString().slice(0, 10), priorities: [{ title: 'First task', status: 'planned' }] }, // as an older app sends it
+        today: { dateKey: new Date().toISOString().slice(0, 10), priorities: [{ title: 'First task', status: 'planned' }] },
         tomorrow: { prepStatus: 'not-prepared' }
       };
       renderPartnerCard();

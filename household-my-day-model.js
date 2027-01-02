@@ -39,7 +39,7 @@
     const planned = fromPlanUpdate(update, summary, nowMs);
     if (planned && planned.dateKey === planned.today) {
       // An app publish beside it that does not share the list keeps nothing (fails closed, as for TASK-104).
-      const quiet = (object(view) || object(summary)) && view?.today?.dailyTasksShared !== true; // not shared: no view at all (TASK-160)
+      const quiet = object(view) && view.today?.dailyTasksShared !== true;
       const kept = planned.items.length || quiet ? null : previousDayOf(planned, planned.previousDay, nowMs);
       if (kept) return kept;
       return {state:'ready', source:planned.source, name:planned.name, updatedAt:planned.updatedAt, items:planRows(planned.items)};

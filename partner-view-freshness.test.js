@@ -94,8 +94,10 @@ test('root cause: the open app\'s publishSharedAccountability() is the only writ
   }
   // Without the day: a set() in that function. With the day (TASK-124): a transaction in sendSharedDay(), which only that function calls;
   // everything, or (TASK-107) everything except planning numbers that are not known yet.
-  // Each time the whole record, so nothing that an older version stored is left in it (TASK-160).
-  assert.deepEqual(writers, ['storage.js:publishSharedAccountability:set', 'storage.js:sendSharedDay:transaction']);
+  // Before her entries are here (TASK-141): an update() that only removes the day.
+  assert.deepEqual(writers, ['storage.js:publishSharedAccountability:update', 'storage.js:publishSharedAccountability:set', 'storage.js:sendSharedDay:transaction']);
+  const removal = lf(path.join(HERE, 'storage.js')).match(/\/shared`\)\.update\(\{([^}]*)\}\)/)[1];
+  assert.deepEqual(removal.split(',').map(part => part.split(':').map(text => text.trim().replace(/'/g, ''))), ['planUpdate', 'today/priorities', 'partnerView/today', 'partnerView/tomorrow', 'partnerView/previousDay', 'partnerView/planning'].map(place => [place, 'null']));
   const callers = clientSources.flatMap(file => { const text = lf(file);
     return [...text.matchAll(/(?<!function )\bsendSharedDay\(/g)].map(match => [...text.slice(0, match.index).matchAll(/\nfunction (\w+)\(/g)].pop()?.[1]); });
   assert.deepEqual(callers, ['publishSharedAccountability']);
@@ -112,11 +114,12 @@ const ZONE = 'Asia/Manila';
 const NOW_MS = Date.parse('2026-12-07T01:30:00Z'); // 09:30 on 2026-12-07 in Manila
 const TODAY = '2026-12-07';
 
-function publishedNode({ dateKey, updatedAt, dailyTasks, ...older }) {
+function publishedNode({ dateKey, updatedAt, dailyTasks, tomorrowDateKey, tomorrowPriorities = [] }) {
   // Exactly what the partner's client publishes, round-tripped through JSON as RTDB stores it.
   const raw = JSON.parse(JSON.stringify({
-    ...buildSharedPayload({ displayName: 'Alyssa', timezone: ZONE, dateKey, updatedAt }),
-    partnerView: { ...buildPartnerViewProjection({ dateKey, dailyTasks }), ...older },
+    ...buildSharedPayload({ displayName: 'Alyssa', timezone: ZONE, dateKey, updatedAt, todayItems: [],
+      tomorrowDateKey, tomorrowPrepStatus: tomorrowPriorities.length ? 'prepared' : 'not-prepared' }),
+    partnerView: buildPartnerViewProjection({ dateKey, priorities: [], dailyTasks, tomorrowDateKey, tomorrowPriorities }),
   }));
   return { summary: validateSharedPayload(raw), view: validatePartnerViewProjection(raw.partnerView) };
 }
@@ -133,8 +136,8 @@ test('owner report: a projection last published four days ago reads as stale, wh
 test('a plan prepared in the app the evening before is still not shown the next morning until the app republishes', () => {
   const lastEvening = Date.parse('2026-12-06T13:00:00Z'); // 21:00 on 2026-12-06 in Manila
   const node = publishedNode({ dateKey: '2026-12-06', updatedAt: lastEvening, dailyTasks: [],
-    tomorrow: { dateKey: TODAY, priorities: [{ title: 'Groceries', plannedTime: '10:00' }] } }); // as an app from before TASK-160 sends it
-  assert.equal(node.view.tomorrow, undefined, 'last night\'s "upcoming" block names today, and is not read');
+    tomorrowDateKey: TODAY, tomorrowPriorities: [{ title: 'Groceries', plannedTime: '10:00' }] });
+  assert.equal(node.view.tomorrow.dateKey, TODAY, 'last night\'s "upcoming" block names today');
   // TASK-104: until noon the card holds yesterday's (empty) list, labelled; it still never reads the "upcoming" block.
   const card = viewerCard(node);
   assert.deepEqual([card.state, card.dateKey, card.items], ['previous', '2026-12-06', []], 'the card judges only today.dateKey');

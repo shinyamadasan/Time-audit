@@ -79,8 +79,9 @@ function partnerNode(text) {
   const task = (id, extra = {}) => ({ id, title: text, task: text, done: false, statusLabel: 'Not started', ...extra });
   const week = { planned: 20, done: 14, late: 2, added: 3, addedDone: 1, days: 6, unknownDays: 1 };
   return { public: { name: text }, partnerUid: 'owner', shared: {
-    ...buildSharedPayload({ displayName: text, timezone: 'Etc/UTC', dateKey: TODAY, updatedAt: NOW - 60000 }),
-    partnerView: buildPartnerViewProjection({ dateKey: TODAY, dailyTasks: [task('t1'), task('t3', { done: true })],
+    ...buildSharedPayload({ displayName: text, timezone: 'Etc/UTC', dateKey: TODAY, updatedAt: NOW - 60000, todayItems: [task('t1')], tomorrowDateKey: TOMORROW, tomorrowPrepStatus: 'prepared' }),
+    partnerView: buildPartnerViewProjection({ dateKey: TODAY, priorities: [task('t1')], soFar: { deepMin: 30, wasteMin: 0 },
+      timelineItems: [{ kind: 'actual', tsStart: NOW - HOUR, tsEnd: NOW - HOUR / 2, activity: text, energy: 'deep' }], tomorrowDateKey: TOMORROW, tomorrowPriorities: [task('t2')], dailyTasks: [task('t1'), task('t3', { done: true })],
       planning: { streak: { current: 3, best: 9, unknownBefore: '2026-12-20' }, days7: week, days30: week, through: YESTERDAY, updatedAt: NOW - 60000 } }) } };
 }
 

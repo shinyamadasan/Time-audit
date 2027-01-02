@@ -6772,26 +6772,6 @@ stop and ask: saved tasks, sessions, SOP links or tracked time could be lost or 
 review: Codex, independent, nine rounds; round 9 APPROVED d7767d0a (app code 7b3a06d1).
 released 2027-01-01 (d7767d0a) on the owner's own yes ("yes, to all", Orchestrator chat); hosted run 53117037085 green, 16 of 16, attempt 2, before it; 125 of 125 live files match.
 
-### TASK-160 - Send the partner only what the app shows
-status: review
-owner: claude (at the owner's request); independent review by Codex
-source: owner-direct (the owner's own message read in the Orchestrator chat, thread 8544d97b-3751-4e3d-a478-b73763621991)
-priority: P2
-depends-on: TASK-157, TASK-159
-context: 2027-01-02, message 251c0f2b-aaed-44f9-b00c-7889f02aabc9. Limits and checks filled in by the Orchestrator chat.
-files: storage.js, index.html, partner-view-model.js, shared-accountability-model.js, household-my-day-model.js, household-my-day.js, partner-view.css, www mirrors, tests
-
-goal: what no screen of the app shows any more is not sent either, in both directions.
-acceptance:
-  - [x] not sent: the timeline of the day (computer time, apps and websites were in it), top 3 of today and tomorrow, deep and waste totals, whether tomorrow is planned
-  - [x] sent and shown as before: today's list, before noon yesterday's list while today is empty, the planning numbers, name, avatar, time zone, last update; Nudge is the same
-  - [x] sharing off: only name, avatar, time zone, day and time of the last update
-  - [x] what was sent before is taken out of the shared copy at the next normal update of each person's app; nothing in anyone's entries, plans or settings changes
-  - [x] Settings says what is true, also while an old device still sends the old form
-  - [x] an older version on the other side shows something honest and no error; this version works with an older sender; the Function's plan update works
-constraints: app side only. No change to Functions or rules.
-stop and ask: it needs one of those.
-
 ### TASK-159 - No page of the partner's day
 status: review
 owner: claude (at the owner's request); independent review by Codex
