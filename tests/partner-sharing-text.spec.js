@@ -821,6 +821,21 @@ test('a new device that does not know the choice yet sends nothing', async ({bro
   } finally { await her.context.close(); }
 });
 
+for (const [which, logged] of [['first', 'same-a'], ['second', 'same-b']]) {
+  test(`two tasks with the same name, time on the ${which} only: the partner gets both, and only that one is "Logged"`, async ({browser}) => {
+    await setup({sharing: true});
+    const SAME = 'Call the supplier', room = `rooms/uid_${HER}`, today = `${room}/calendarPlans/cal1:${TODAY}`;
+    await env.rtdb.seed(today, {...(await env.rtdb.read(today)), items: [item(SAME, {id: 'same-a'}), item(SAME, {id: 'same-b'})]});
+    await env.rtdb.seed(`${room}/entries/e9`, entry('e9', SAME, '11:00', '11:30', {planItemId: logged}));
+    const her = await open(browser, 'alyssa', {sharing: true});
+    try {
+      const record = await until(view => fullList(view) && Object.values(view.today.dailyTasks).some(task => task.statusLabel === 'Logged'));
+      const rows = Object.values(record.shared.partnerView.today.dailyTasks).map(({id, title, done, statusLabel}) => [id, title, done, statusLabel]);
+      expect(rows.sort()).toEqual(['same-a', 'same-b'].map(id => [id, SAME, false, id === logged ? 'Logged' : 'Not started']));
+    } finally { await her.context.close(); }
+  });
+}
+
 test('ON sends the list, the numbers and the sender exactly as the version before, and nothing else', async ({browser}) => {
   seq = 5000; // the task ids of the kept record
   await setup({sharing: true});

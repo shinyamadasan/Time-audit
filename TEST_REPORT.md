@@ -7877,6 +7877,47 @@ planning-continuity-fixes: 187 cases, pass. Unit steps 117: 3318 passed, 1 skipp
 Changed in the tests: sharing-off-reconnect now adds a task (the timeline is no longer sent); a change may bring a second message with the same tasks in their stored order, the first holds the whole change.
 Not checked: a real phone, a screen reader, the live account, the real partner's device.
 
+### Added after ecf10be5, tests and this record only: same name, time on one
+Two cases in tests/partner-sharing-text.spec.js: two tasks with the same name, time logged on the first or on the second only. The partner gets both, only that one is "Logged". Pass on the unchanged app code. Counter-check: with the link to the task ignored in `planTrackedMinFor()` both cases fail.
+
+### The unit cases that TASK-160 removed, and where the rest is tested
+Compared: 23fc8cee -> ecf10be5, all *.test.js. 44 cases gone, 16 new. By reading; the unit suite passes (3,318, 1 skipped).
+PV = partner-view-model.test.js, SA = shared-accountability-model.test.js, PN = planning-numbers.test.js, MD = household-my-day-model.test.js.
+
+#### A. What they tested is gone (23)
+- PV top 3 rows (2): fields pass through; empty title dropped. The list's own rows: PV "full daily list keeps more than three tasks...", "a state that is not known becomes a safe one, and a row without a name is no row".
+- PV timeline rows (5): gap, template, observed, unknown kind / no end, unknown energy.
+- PV caps 3 and 150 (1); signature on a new timeline entry (1). The list's own limit: PV "full daily list ... bounds length".
+- PV "not shared: only the totals are sent" (1). Totals are never sent or read now: PV "not shared (TASK-124)...", "the record of an older app works...".
+- SA status of a top 3 task worked out from minutes (5): planned, worked-on, done, 3 hours never done, done wins. See C.
+- SA tomorrow prepared / open day / not prepared / no titles (4). Not sent: SA "the real payload builder emits the frame only...".
+- SA status values made safe (1), at most 3 (1), empty title (1), missing `today.priorities` reads as none (1). An older record with such fields: SA "validateSharedPayload: a record of an older app works...".
+
+#### B. What they tested still exists, and is tested here (20)
+| Removed case | Now |
+|---|---|
+| PV unknown status label gets a safe one | PV "a state that is not known becomes a safe one..." |
+| PV builder sends only allowed fields, hostile input | PV "the builder sends the list and the one fixed line for old pages, nothing else..." |
+| PV no day: nothing built | PV "without a day, or without a list, nothing is built..." |
+| PV same content, same signature | PV "signature: the same for the same content..." |
+| PV reader strips an older or hostile record | PV "the record of an older app works..." |
+| PV reader: null on a broken shape | PV "fails closed to null on a missing or malformed shape" |
+| PV no list unless it is given (off by default) | PV "without a day, or without a list...", "not shared (TASK-124)..." |
+| PV no list without the marker; broken rows dropped | PV "not shared (TASK-124)...", "read side: malformed rows are dropped" |
+| PV previous day | PV "previous day: sent only beside an empty today...", "previous day: bounded like today..." |
+| PN numbers not known: the last good ones stay | PN "while the numbers are not known, the last good ones stay..."; PV "while the planning numbers are not known..." |
+| SA builder, hostile input; never spreads its input; TASK-124 frame (3) | SA "the real payload builder emits the frame only, even given a maximal hostile input" (whole result compared) |
+| SA signature ignores the time; changes with the content (2) | SA "signature ignores updatedAt..."; a changed state: PV signature case |
+| SA reader strips an older record | SA "validateSharedPayload: a record of an older app works..." |
+| SA day of the sender, not of the reader's zone | MD "partner: day is judged in the publisher timezone, not the viewer timezone" |
+| SA a record of the day before is never current | MD "partner: not linked, ... yesterday ... never show tasks" ('previous' before noon, then 'stale'); partner-view-freshness.test.js, two cases |
+| SA unknown time zone: safe, no crash | MD same case ('error' for 'Not/AZone') |
+| SA control: right zone and day is shown | MD "the full opted-in daily list is shown..."; partner-view-freshness "counterfactual..." |
+
+#### C. Thinner at first, tested again now (1, and the "minutes never mean done" rule of A)
+- SA "same title, other planItemId does not mix" tested the old top 3 input only. New, on the real shared record: tests/partner-sharing-text.spec.js "two tasks with the same name, time on the first / second only..." (2 cases), read with the partner's own account through the real rules, her plan in the calendar store.
+- Minutes give "Logged", never "Done": on the real record in tests/wife-shared-accountability.spec.js (a task with 30 minutes is 'Logged', the finished one 'Done') and tests/partner-view.spec.js.
+
 ## No page of the partner's day (TASK-159) · 2027-01-02 (Claude, the builder)
 partner-view.spec.js now reads the record the partner's app holds (statuses, totals, timeline kinds, time zone, dedupe, cap, clean-up at unlink and sign-out). Removed with the page: its 4 phone-layout cases, its "no controls" case and its case above Focus.
 partner-view, personal-day-boundary, wife-shared-accountability, today-persistent-sections, partner-sharing-text: pass.
