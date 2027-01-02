@@ -2660,7 +2660,8 @@ let _shownTimer = null;       // shownTimer(), remembered while one drawing runs
 const ACCOUNTING_QUIET_MS = 10000, ACCOUNTING_LOOK_MS = 2000;
 const _waitingSince = new Map(); // what waits to be sent, by id: when this page first saw it, on the clock that no one can set
 let _openingRead = null; // the app's own reading that disagrees while the page opens: {id, since}, on the clock that no one can set
-let _quietLook = null, _phoneNoticeShown = false;
+let _quietLook = null, _phoneNoticeShown = false, _effectsNoticeShown = false;
+const _refusedSince = new Map(); // what the server refused, by id: when this page first saw it
 let _timeAckOnline = null;     // {room, online} from the joined room's .info/connected
 let _timeAckBusy = false;      // this tab is running a lifecycle step
 let _timeAckRecheck = null;    // periodic reconcile while an Undo is unconfirmed
@@ -4621,7 +4622,7 @@ function accountingOutcome(submitted, onOutcome = null, ends = false) {
     const after = ends && outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied) ? shownTimer() : null;
     if (after?.waits) { if (after.ended) showToast(accountingEndedText(after.ended)); return false; } // else the next Start is kept already
     if (outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied) && shownTimer().ended) return false; // a refresh beside that end: its words stay
-    if (outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied)) { showToast(`Accounting retained: ${outcome.reason || outcome.status}`); return false; }
+    if (outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied)) { showToast(!accountingOnline() && accountingOnlyUnsent() ? 'Saved on this device. It syncs when the connection is back.' : `Accounting retained: ${outcome.reason || outcome.status}`); return false; }
     return true;
   }).catch(error => {
     console.warn('[accounting] retained operation', error.message);
@@ -5254,7 +5255,7 @@ function renderOrdinaryProvisional() {
   if (panel && !needed) {
     // Every one is named here, also when a row says "Saved, not sent yet": the row can be folded away or already say "Done".
     const kept = unsent ? view.pendingEntries : [];
-    const line = !kept.length ? '' : `Not synced yet: ${kept.slice(0, 3).map(entry => `${entry.activity} ${fmtDur(entry.blockIntervalMin)}`).join(', ')}${kept.length > 3 ? ` and ${kept.length - 3} more` : ''}. Saved on this device.`;
+    const line = !kept.length ? '' : `Not synced yet: ${kept.slice(0, 3).map(entry => `${entry.activity} ${fmtDur(entry.blockIntervalMin)}`).join(', ')}${kept.length > 3 ? ` and ${kept.length - 3} more (${fmtDur(kept.slice(3).reduce((sum, entry) => sum + (Number(entry.blockIntervalMin) || 0), 0))})` : ''}. Saved on this device.`;
     panel.hidden = !line; panel.dataset.phase = 'unsent';
     if (panel.textContent !== line) panel.textContent = line;
   } else if (panel) {
@@ -5816,7 +5817,7 @@ function accountingOnlyUnsent() {
     if (!me || !coordinator || !accountingAutoSettle() || window._accountingLegacyLoadError || coordinator.failedCaptureCount(roomCode) || accountingTransportRefused()) return null;
     const live = [...coordinator.snapshot().queue.filter(operation => !accountingHeld(operation)), ...coordinator.captures(roomCode).map(item => item.captured)];
     return live.length && live.every(operation => operation.device === me.device && operation.uid === me.uid && !operation.resolution && !operation.input.conflict
-      && Number.isFinite(operation.at) && !operation.input.name.startsWith('legacy-') && !accountingOldEntries(operation)
+      && Number.isFinite(operation.at) && !operation.input.name.startsWith('legacy-') && !accountingOldEntries(operation) && !accountingWriteRefused(operation)
       && (['captured', 'sealed', 'pending', 'accepted', 'provisional-observation'].includes(operation.phase) || operation.phase === 'unknown' && ACCOUNTING_TRANSIENT_REASONS.has(operation.reason)
         || accountingOpeningRead(operation))) ? live : null;
   } catch { return null; }
@@ -5825,6 +5826,14 @@ function accountingOpeningRead(operation) {
   if (operation.phase !== 'conflict' || operation.input.name !== 'hydrate-accounting') return false;
   if (_openingRead?.id !== operation.id) _openingRead = { id: operation.id, since: performance.now() };
   return performance.now() - _openingRead.since < ACCOUNTING_LOOK_MS;
+}
+/** The server answered no. That is a problem and not a slow connection, also while it is tried again or the connection goes. A change that another
+ *  device was first with is refused too, read again and settled within a moment: only what is still refused after that is said. */
+function accountingWriteRefused(operation) {
+  const status = operation.responseStatus;
+  if (operation.phase === 'accepted' || !(status >= 400 && status < 500) || [408, 429].includes(status)) return false;
+  if (!_refusedSince.has(operation.id)) _refusedSince.set(operation.id, performance.now());
+  return performance.now() - _refusedSince.get(operation.id) >= ACCOUNTING_LOOK_MS;
 }
 /** Nothing to say yet: pressed moments ago, or this page just opened and sends what it found. */
 function accountingOnItsWay() {
@@ -5858,6 +5867,7 @@ function accountingEffectsWait() {
 // classify gets the backed-up fallback ('backed-up'): an explicit confirmation, then its original (and every queued
 // command depending on it) is archived to IndexedDB and read back byte-exact before the device follows the server. Never
 // for a classified, held or overtaken command (those settle or are held automatically), nor while it can still be sent.
+const ACCOUNTING_UNCONFIRMED_TEXT = 'Accounting is unconfirmed. Your original pending operation is retained; saving and editing wait for confirmation.';
 const PHONE_USAGE_TEXT = 'Phone usage has a retained query. Its original range waits for recovery; other logging remains available. Use Check now to retry.';
 const ACCOUNTING_TRANSIENT_REASONS = new Set(['write-unconfirmed', 'inspection-unconfirmed', 'account-detached', 'accounting-fence-unproven',
   'accepted-readback-unconfirmed', 'predecessor-unconfirmed']);
@@ -6409,6 +6419,7 @@ function renderTimeAckStatus(override = null) {
   if (!full) _roomDetails = false;
   const phone = pending && phoneUsageHasRequest(), phoneShown = phone && _phoneNoticeShown;
   _phoneNoticeShown = false;
+  _effectsNoticeShown = _effectsNoticeShown && !!pending && accountingEffectsWait();
   if (pending) {
     if (!_timeAckRecheck) _timeAckRecheck = setInterval(timeAckReconcile, 30000);
     el.hidden = false; el.dataset.phase = 'unconfirmed'; el.textContent = '';
@@ -6428,11 +6439,11 @@ function renderTimeAckStatus(override = null) {
       : accountingTransportRefused() ? 'This version is waiting for its accounting safeguards. Your original time is retained on this device and nothing new is being sent.'
       : full ? accountingFullText(full)
       : !accountingHasPending() && phone ? PHONE_USAGE_TEXT
-      : (onItsWay = accountingOnItsWay()) ? phoneShown ? PHONE_USAGE_TEXT : '' // what was asked for already does not go away for a new press
+      : !_effectsNoticeShown && (onItsWay = accountingOnItsWay()) ? phoneShown ? PHONE_USAGE_TEXT : '' // what was asked for already does not go away for a new press
       : accountingBackupFailed() ? ACCOUNTING_BACKUP_UNAVAILABLE_TEXT
       : !accountingOnline() && !accountingEffectsWait() && (unsent = accountingOnlyUnsent())
         ? [phone ? PHONE_USAGE_TEXT : '', accountingUnsentIsShown(unsent, inFocus) ? '' : 'Not synced yet. Your changes are saved on this device and sync when the connection is back.'].filter(Boolean).join(' ')
-      : 'Accounting is unconfirmed. Your original pending operation is retained; saving and editing wait for confirmation.';
+      : ACCOUNTING_UNCONFIRMED_TEXT;
     const check = document.createElement('button');
     check.type = 'button'; check.className = 'btn sm ghost'; check.textContent = 'Check now';
     check.onclick = () => timeAckUserAction('check');
@@ -6455,6 +6466,8 @@ function renderTimeAckStatus(override = null) {
       keep.disabled = true; timeAckUserAction('keep-server', keepHead);
     };
     _phoneNoticeShown = text.textContent.startsWith(PHONE_USAGE_TEXT);
+    _effectsNoticeShown = text.textContent === ACCOUNTING_UNCONFIRMED_TEXT && accountingEffectsWait();
+    if (onItsWay) _quietLook ||= setTimeout(() => { _quietLook = null; renderTimeAckStatus(); }, ACCOUNTING_LOOK_MS); // also beside a notice about something else
     el.append(text, check);
     if (unsent && !phone) check.remove(); // nothing to check without a connection
     // The list of what waits can fill a small phone: beside the full-device message it opens on request.
@@ -6501,10 +6514,7 @@ function renderTimeAckStatus(override = null) {
       }
       el.append(keep);
     }
-    if (!text.textContent) {
-      el.hidden = true; el.dataset.phase = 'saving'; el.textContent = '';
-      if (onItsWay) _quietLook ||= setTimeout(() => { _quietLook = null; renderTimeAckStatus(); }, ACCOUNTING_LOOK_MS);
-    }
+    if (!text.textContent) { el.hidden = true; el.dataset.phase = 'saving'; el.textContent = ''; }
     renderAccountingReview();
     return;
   }
@@ -12569,8 +12579,8 @@ function isPlanTaskActive(task, planItemId = null) {
 
 function getPlanItemStatus(item, target, trackedMin) {
   if (isPlanTaskActive(item.task, item.id)) return { key: 'in-progress', label: 'In progress' };
-  // Its Stop is kept on this device and not sent yet, so its time is not in the totals.
-  if (shownTimer().pending.some(entry => entry.planItemId === item.id)) return { key: 'logged', label: 'Saved, not sent yet' };
+  // Its Stop is kept on this device and not sent yet, so its time is not in the totals. On its way it says less (TASK-154).
+  if (shownTimer().pending.some(entry => entry.planItemId === item.id)) return { key: 'logged', label: accountingOnItsWay() ? 'Saved' : 'Saved, not sent yet' };
   if (trackedMin > 0) return { key: 'logged', label: 'Logged' };
   return { key: 'not-started', label: 'Not started' };
 }
@@ -12942,6 +12952,8 @@ async function startNextPlanItem() {
   const next = getNextPlanItem(currentPlanTarget());
   if (!next) { showToast('Plan is already clear'); return; }
   if (isPlanTaskActive(next.task)) { showToast('Already working this plan item'); return; }
+  const first = isSleepTask(next.task) && todayGuidedAction(); // as My Day shows it: a routine comes before Sleep, and is not ticked from here
+  if (first && first.action === 'startTodayRoutineAction()' && !isSleepTask(first.task)) { showToast(`${first.title}. It is in your routines.`); return; }
   await startPlanItem(next.id);
 }
 

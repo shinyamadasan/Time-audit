@@ -43,7 +43,7 @@ async function openApp(page, size = PC, { at = NOON } = {}) {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     // Everything the notice at the bottom ever showed, in any frame, also right after a reload.
     window.__shown = [];
-    const look = () => { const dock = document.getElementById('status-dock'); const text = dock?.offsetHeight ? dock.innerText.trim() : ''; if (text && window.__shown.at(-1) !== text) window.__shown.push(text); requestAnimationFrame(look); };
+    const look = () => { const dock = document.getElementById('status-dock'); const text = dock?.offsetHeight ? dock.innerText.trim() : ''; if (text && window.__shown.at(-1) !== text) window.__shown.push(text); if (/not sent yet/.test(document.getElementById('household-dashboard')?.innerText || '') && window.__shown.at(-1) !== 'row') window.__shown.push('row'); requestAnimationFrame(look); };
     requestAnimationFrame(look);
     if (localStorage.getItem('__seeded')) return;
     localStorage.setItem('__seeded', '1'); localStorage.setItem('ta3-onboarded', '1'); sessionStorage.setItem('ta3-session-started', '1'); localStorage.setItem(`ta3-tz:${room}`, 'UTC');
@@ -54,7 +54,7 @@ async function openApp(page, size = PC, { at = NOON } = {}) {
   await page.addInitScript(() => {
     const real = window.__testAccountingTransport, wait = () => new Promise(resolve => setTimeout(resolve, Number(localStorage.getItem('__slow') || 0)));
     const gone = () => { if (localStorage.getItem('__cut')) throw new Error('no connection (test)'); };
-    window.__testAccountingTransport = { ...real, async inspect(...args) { gone(); return real.inspect(...args); }, async patch(...args) { gone(); await wait(); return real.patch(...args); } };
+    window.__testAccountingTransport = { ...real, async inspect(...args) { gone(); return real.inspect(...args); }, async patch(...args) { gone(); await wait(); if (localStorage.getItem('__refuse')) return { status: 403, body: { error: 'Permission denied' } }; return real.patch(...args); } };
   });
   await page.goto(appUrl); await ready(page);
 }
@@ -198,8 +198,8 @@ test('a notice that has nothing to say does not redraw itself for ever', async (
 test('a routine for sleep is not first either; "Start next" starts a planned task and never ticks a routine', async ({ page }) => {
   await openApp(page); await addItem(page, 'Sleep');
   await page.evaluate(() => { window.__routines = { Anytime: 'Stretch' }; window.__ticked = 0; globalThis.getTodayRoutineAction = group => window.__routines[group] ? { task: window.__routines[group], title: window.__routines[group], button: 'Done', sub: '' } : null; globalThis.startTodayRoutineAction = () => { window.__ticked++; }; });
-  expect(await page.evaluate(() => todayGuidedAction().task)).toBe('Stretch'); await page.evaluate(() => startNextPlanItem()); await settled(page); expect(await page.evaluate(() => [window.__ticked, shownTimer().task])).toEqual([0, 'Sleep']);
-  await page.evaluate(() => stopAndLog()); await settled(page); await page.evaluate(() => { window.__routines = { Now: 'Sleep' }; }); await addItem(page, 'Write the report', { when: '13:30' });
+  expect(await page.evaluate(() => todayGuidedAction().task)).toBe('Stretch'); await page.evaluate(() => startNextPlanItem()); await settled(page); expect(await page.evaluate(() => [window.__ticked, shownTimer().running])).toEqual([0, false]); await expect(page.locator('#toast')).toHaveText('Stretch. It is in your routines.');
+  await page.evaluate(() => { window.__routines = { Now: 'Sleep' }; }); await addItem(page, 'Write the report', { when: '13:30' });
   expect(await page.evaluate(() => todayGuidedAction().task)).toBe('Write the report'); await page.evaluate(() => startNextPlanItem()); await settled(page); await expect(card(page)).toContainText('Write the report');
 });
 
@@ -208,6 +208,8 @@ test('unsent time of a task whose row is folded away is named, also after a relo
   await openApp(page); await addItem(page, 'Write the report'); const id = await addItem(page, 'Water the plants', { kind: 'task' }); await cut(page);
   await page.evaluate(id => DailyCommandCenter.startTask(PlanAuthority.current().id, id, accountLocalKey('command-center'), false), id); await advance(page, 900); await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden();
   await advance(page, 11); await expect(dock(page)).toHaveText('Not synced yet: Water the plants 15m. Saved on this device.');
+  await page.reload(); await page.waitForFunction(() => !!globalThis.PlanAuthority?.current() && !!roomCode); await cut(page); await advance(page, 11); await expect(dock(page)).toContainText('Water the plants 15m', { timeout: 20_000 });
+  await back(page); expect(await page.evaluate(() => entries.map(entry => entry.blockIntervalMin))).toEqual([15]);
 });
 
 test('phone use that is stored and not sent, and a routine step that failed, are not silent without a connection; a manual log is named beside a phone question', async ({ page }) => {
@@ -225,4 +227,30 @@ for (const end of ['Away', 'Break']) test(`the end of ${end} without a connectio
   await page.evaluate(end => end === 'Away' ? startAway('Lunch') : startBreak(10), end); await settled(page); await cut(page); await advance(page, 300);
   await page.evaluate(end => { void (end === 'Away' ? toggleAway() : endBreak()); }, end); await page.waitForFunction(() => accountingHasPending()); await advance(page, 11); await page.evaluate(() => renderTimeAckStatus());
   await expect(dock(page)).toContainText('Not synced yet: '); await expect(dock(page)).not.toContainText('Your changes are saved');
+});
+
+// Review round 3.
+for (const [name, size] of [['PC', PC], ['phone', PHONE]]) test(`${name}: a change that the server refuses is said within moments, also when the connection goes after that, and is sent later`, async ({ page }) => {
+  await openApp(page, size); await page.evaluate(() => localStorage.setItem('__refuse', '1')); await page.evaluate(() => { void startOrSwitchTask('Walk the dog'); });
+  await expect(button(dock(page), 'Check now')).toBeVisible({ timeout: 8000 }); await shot(page, `${name}-refused`); // no clock is moved: well before the 10 seconds
+  await cut(page); await page.evaluate(() => renderTimeAckStatus()); await expect(button(dock(page), 'Check now')).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem('__refuse')); await back(page); await expect(dock(page)).not.toContainText(/./, { useInnerText: true }); expect(await page.evaluate(() => shownTimer().task)).toBe('Walk the dog');
+});
+
+test('beside a phone question the line for a manual log comes by itself after 10 seconds', async ({ page }) => {
+  await openApp(page); await page.evaluate(() => { const real = phoneUsageHasRequest; phoneUsageHasRequest = () => window.__phone || real(); window.__phone = true; renderTimeAckStatus(); }); await cut(page);
+  await page.evaluate(() => { void stageAccountingChange('retro-log', draft => { const ts = Date.now(), entry = { id: ts, ts, tsStart: ts - 1_200_000, blockIntervalMin: 20, date: toDateKey(new Date(ts)), activity: 'Lunch', energy: 'neutral', onPlan: true, retro: true }; entry.category = getBucket(entry); draft.entries.unshift(entry); }); });
+  await page.waitForFunction(() => accountingHasPending()); await expect(page.locator('#toast')).toHaveText('Saved on this device. It syncs when the connection is back.');
+  await advance(page, 11); await expect(dock(page)).toContainText('Not synced yet. Your changes are saved on this device', { timeout: 10_000 }); await expect(button(dock(page), 'Check now')).toBeVisible();
+});
+
+test('a failed step of a routine stays on the screen when something new is pressed', async ({ page }) => {
+  await openApp(page); await page.evaluate(() => { const pending = accountingHasPending; accountingHasPending = () => true; accountingEffectsWait = () => true; renderTimeAckStatus(); accountingHasPending = pending; });
+  await expect(button(dock(page), 'Check now')).toBeVisible(); await cut(page); await page.evaluate(() => { void startOrSwitchTask('Walk the dog'); }); await expect(card(page)).toContainText('Walk the dog');
+  await page.evaluate(() => renderTimeAckStatus()); await expect(button(dock(page), 'Check now')).toBeVisible();
+});
+
+test('more than three stopped tasks: the rest is counted with its time', async ({ page }) => {
+  await openApp(page); await cut(page); for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) { await page.evaluate(title => { void startOrSwitchTask(title); }, title); await expect(card(page)).toContainText(title); await advance(page, 180); await button(card(page), 'Stop').click(); await expect(card(page)).toBeHidden(); }
+  await advance(page, 11); await expect(dock(page)).toContainText("Not synced yet: One 3m, Two 3m, Three 3m and 2 more (6m). Saved on this device.");
 });
