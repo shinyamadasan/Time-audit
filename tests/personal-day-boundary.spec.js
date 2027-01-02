@@ -537,8 +537,7 @@ async function seedPartnerLine(page, { todayDateKey, timezone }) {
     partnerShared = {
       schemaVersion: 1,
       publisher: { timezone, dateKey: todayDateKey, updatedAt: Date.now(), displayName: 'Partner' },
-      today: { dateKey: todayDateKey, priorities: [] },
-      tomorrow: { dateKey: todayDateKey, prepStatus: 'not-prepared' }
+      today: { dateKey: todayDateKey }
     };
     renderPartnerCard();
   }, { todayDateKey, timezone });

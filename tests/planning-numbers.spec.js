@@ -225,7 +225,7 @@ test('one streak on every screen, and it changes everywhere when a plan is made 
 test('no data yet, unknown days, and a partner whose app sends no numbers', async ({browser}) => {
   await setup();
   await env.rtdb.seed(SHARED, {schemaVersion: 1, publisher: {timezone: MANILA, dateKey: back(0), updatedAt: NOW - MIN, displayName: 'Alyssa'},
-    today: {dateKey: back(0)}, tomorrow: {dateKey: back(-1), prepStatus: 'not-prepared'}, partnerView: {today: {dateKey: back(0), dailyTasksShared: true}, tomorrow: {dateKey: back(-1)}}});
+    today: {dateKey: back(0)}, partnerView: {today: {dateKey: back(0), dailyTasksShared: true}}});
   let viewer = await open(browser, 'me');
   await expect(viewer.mine).toContainText('No planned tasks yet', {timeout: 30000});
   await expect(viewer.mine).not.toContainText('%');
@@ -262,7 +262,7 @@ test('partner sharing: numbers go when it is turned off, come back with it, and 
     await her.page.evaluate(() => setPartnerDailyTaskSharing(false));
     await expect(viewer.theirs).toContainText('isn’t sharing planning numbers', {timeout: 15000});
     await expect(viewer.theirs).not.toContainText(/planned tasks done|streak/);
-    expect((await shared()).partnerView.planning).toBeUndefined();
+    expect((await shared()).partnerView).toBeUndefined();
     await everySize(viewer.page, 'sharing-off');
     await her.page.evaluate(() => setPartnerDailyTaskSharing(true));
     await expect(viewer.theirs).toContainText('14 of 20 planned tasks done', {timeout: 15000});
@@ -534,7 +534,7 @@ test('a very long name without spaces wraps inside the card', async ({browser}) 
   await setup();
   const name = 'Mariaalexandraconstantinopolitanawolfeschlegelstein Berg';
   await env.rtdb.seed(SHARED, {schemaVersion: 1, publisher: {timezone: MANILA, dateKey: back(0), updatedAt: NOW - MIN, displayName: name},
-    today: {dateKey: back(0)}, tomorrow: {dateKey: back(-1), prepStatus: 'not-prepared'}, partnerView: {today: {dateKey: back(0), dailyTasksShared: true}, tomorrow: {dateKey: back(-1)}, planning: OLD}});
+    today: {dateKey: back(0)}, partnerView: {today: {dateKey: back(0), dailyTasksShared: true}, planning: OLD}});
   const viewer = await open(browser, 'me', {size: {width: 320, height: 700}});
   try {
     await expect(viewer.theirs).toContainText('8 of 9 planned tasks done', {timeout: 30000});
@@ -572,14 +572,13 @@ async function openAgainWithFullStorage(browser, {sharing, ready, elsewhere}) {
 }
 const longPlan = (date, count) => calendarDay(date, Array.from({length: count}, () => byAi(date, {task: `PRIVATE ${'long text '.repeat(20)}`})));
 
-test('storage is full and sharing was never chosen: the update is still sent, with the totals and nothing else of the day (TASK-124)', async ({browser}) => {
+test('storage is full and sharing was never chosen: the update is still sent, with nothing of the day (TASK-124)', async ({browser}) => {
   await setup({hers: {[`cal1:${back(0)}`]: calendarDay(back(0), [byAi(back(0))])}, sharing: null});
   const her = await openAgainWithFullStorage(browser, {ready: now => !!now.today, elsewhere: () => env.rtdb.seed(SHARED, null)});
   try {
     await expect.poll(async () => (await shared())?.publisher?.dateKey, {timeout: 20000}).toBe(back(0));
-    const {partnerView, today, tomorrow} = await shared();
-    expect(partnerView).toEqual({soFar: {deepMin: 0, wasteMin: 0}});
-    expect([Object.keys(today), Object.keys(tomorrow).sort()]).toEqual([['dateKey'], ['dateKey', 'prepStatus']]);
+    const record = await shared();
+    expect([Object.keys(record).sort(), Object.keys(record.today)]).toEqual([['publisher', 'schemaVersion', 'today'], ['dateKey']]);
     expect(await notSaved(her.page)).toContain('ta3-settings'); // it did fail
     expect(await her.page.evaluate(() => settings.presets.length)).toBe(80);
   } finally { await her.context.close(); }

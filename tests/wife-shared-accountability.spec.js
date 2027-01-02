@@ -264,47 +264,35 @@ test.describe('Wife/Shared Accountability V1', () => {
 
     const payload = shared.get('uid_alice/shared');
     expect(payload).toBeTruthy();
-    // Partner View V1 (corrected product requirement) publishes its deeper reciprocal
-    // Today projection as a sibling `partnerView` key on this SAME payload/write — the
-    // quick-glance summary allowlist below is otherwise unchanged.
-    expect(Object.keys(payload).sort()).toEqual(['partnerView', 'publisher', 'schemaVersion', 'today', 'tomorrow']);
+    // The frame, and beside it the day in `partnerView`. TASK-160: no top 3, no tomorrow, no timeline, no minutes of any kind.
+    expect(Object.keys(payload).sort()).toEqual(['partnerView', 'publisher', 'schemaVersion', 'today']);
     expect(Object.keys(payload.publisher).sort()).toEqual(['dateKey', 'displayName', 'timezone', 'updatedAt']);
-    expect(Object.keys(payload.today).sort()).toEqual(['dateKey', 'priorities']);
-    expect(Object.keys(payload.tomorrow).sort()).toEqual(['dateKey', 'prepStatus']);
-    payload.today.priorities.forEach((p) => expect(Object.keys(p).sort()).toEqual(['status', 'title']));
+    expect(Object.keys(payload.today)).toEqual(['dateKey']);
+    expect(Object.keys(payload.partnerView).sort()).toEqual(['planning', 'today']);
+    expect(Object.keys(payload.partnerView.today).sort()).toEqual(['dailyTasks', 'dailyTasksShared', 'dateKey', 'priorities']);
+    payload.partnerView.today.dailyTasks.forEach((task) => expect(Object.keys(task).sort()).toEqual(['done', 'id', 'statusLabel', 'title']));
 
-    // "deep"/"minute" are deliberately excluded from this full-payload check — Partner
-    // View V1 (partnerView.today.soFar) is now the one place Deep/Waste minutes are
-    // intentionally exposed. Everything else here must still never appear anywhere,
-    // including inside partnerView (no gamification, no technical/security internals).
     // With a running sync the record also holds the planning numbers that ON shares (TASK-107), and only they may name a streak: the
     // planning streak, with exactly these fields. Take that one name out; everything else, their other fields too, is still checked.
     const { planning } = payload.partnerView;
     expect(Object.keys(planning).sort()).toEqual(['days30', 'days7', 'streak', 'through', 'updatedAt']);
     expect(planning.streak).toEqual(streakSent);
-    // The right day at either time: today, tomorrow, and the last finished day (a day is over at the deadline of the next one).
-    expect([payload.publisher.dateKey, payload.publisher.updatedAt, payload.today.dateKey, payload.tomorrow.dateKey, planning.through]).toEqual(['2026-12-24', NOW, '2026-12-24', '2026-12-25', lastFinished]);
+    // The right day at either time: today, and the last finished day (a day is over at the deadline of the next one).
+    expect([payload.publisher.dateKey, payload.publisher.updatedAt, payload.today.dateKey, planning.through]).toEqual(['2026-12-24', NOW, '2026-12-24', lastFinished]);
     const { streak, ...numbers } = planning;
     const serialized = JSON.stringify({ ...payload, partnerView: { ...payload.partnerView, planning: { ...numbers, planningOnly: streak } } }).toLowerCase();
-    for (const bad of ['reddit', 'url', 'domain', 'review', 'device', 'streak', 'score', 'wallet']) {
+    for (const bad of ['reddit', 'url', 'domain', 'review', 'device', 'streak', 'score', 'wallet', 'deep', 'minute', 'timeline', 'tomorrow', '2026-12-25']) {
       expect(serialized.includes(bad)).toBe(false);
     }
-    // The narrow summary card itself (publisher/today/tomorrow, excluding partnerView)
-    // still never leaks Deep/Waste minutes or any other behavioral figure — unchanged.
-    const summaryOnly = JSON.stringify({ publisher: payload.publisher, today: payload.today, tomorrow: payload.tomorrow }).toLowerCase();
-    for (const bad of ['deep', 'minute']) {
-      expect(summaryOnly.includes(bad)).toBe(false);
-    }
-
-    // Status semantics: linked actual + not done -> worked-on; explicit done -> done; minutes never imply done.
-    const byTitle = Object.fromEntries(payload.today.priorities.map((p) => [p.title, p.status]));
-    expect(byTitle['Finish proposal']).toBe('worked-on');
-    expect(byTitle['Read a book']).toBe('done');
+    // Status semantics: linked actual + not done -> Logged; explicit done -> Done; minutes never imply done.
+    const byTitle = Object.fromEntries(payload.partnerView.today.dailyTasks.map((task) => [task.title, task.statusLabel]));
+    expect(byTitle['Finish proposal']).toBe('Logged');
+    expect(byTitle['Read a book']).toBe('Done');
 
     await closeWhenAnswered(ctxA, ctxB);
   });
 
-  test('the partner receives Not started, Logged and Done, and the tomorrow status; their line on My Day has no control but Nudge', async ({ browser }) => {
+  test('the partner receives Not started, Logged and Done, and not if tomorrow is planned; their line on My Day has no control but Nudge', async ({ browser }) => {
     const shared = makeSharedDb();
     const ctxA = await browser.newContext();
     const ctxB = await browser.newContext();
@@ -341,10 +329,11 @@ test.describe('Wife/Shared Accountability V1', () => {
     });
     await settle(alice); await settle(bob);
 
-    await bob.waitForFunction(() => partnerShared?.tomorrow?.prepStatus === 'open-day');
+    await bob.waitForFunction(() => partnerViewShared?.today?.dailyTasks?.length === 3);
+    expect(JSON.stringify(shared.get('uid_alice/shared'))).not.toMatch(/tomorrow|open-day|prepStatus/);
     const cardText = await bob.evaluate(() => document.getElementById('partner-card').textContent);
     const cardHtml = await bob.evaluate(() => document.getElementById('partner-card').innerHTML);
-    const got = await bob.evaluate(() => partnerViewShared.today.priorities.map(({ title, statusLabel }) => [title, statusLabel]));
+    const got = await bob.evaluate(() => partnerViewShared.today.dailyTasks.map(({ title, statusLabel }) => [title, statusLabel]));
 
     expect(got).toEqual([['Planned only', 'Not started'], ['In progress task', 'Logged'], ['Finished task', 'Done']]);
     expect(cardText).not.toMatch(/ALICE|Open day|Planned only|In progress task|Finished task/);
@@ -381,7 +370,7 @@ test.describe('Wife/Shared Accountability V1', () => {
       items: [{ id: 'p1', task: 'Some priority', done: false, when: '', updatedAt: Date.now() }]
     });
     await settle(alice); await settle(bob);
-    await bob.waitForFunction(() => partnerViewShared?.today?.priorities?.[0]?.title === 'Some priority');
+    await bob.waitForFunction(() => partnerViewShared?.today?.dailyTasks?.[0]?.title === 'Some priority');
 
     // Alice disconnects.
     await alice.evaluate(() => removePair());
@@ -417,9 +406,8 @@ test.describe('Wife/Shared Accountability V1', () => {
     await alice.evaluate(() => {
       const stalePayload = globalThis.SharedAccountabilityModel.buildSharedPayload({
         displayName: 'ALICE', timezone: 'Asia/Manila', dateKey: '2020-01-01', updatedAt: Date.parse('2020-01-01T10:00:00Z'),
-        todayItems: [{ title: 'Old stale priority', status: 'planned' }],
-        tomorrowDateKey: '2020-01-02', tomorrowPrepStatus: 'prepared'
       });
+      stalePayload.partnerView = PartnerViewModel.buildPartnerViewProjection({ dateKey: '2020-01-01', dailyTasks: [{ id: 'p1', title: 'Old stale priority', done: false }] });
       fbDb.ref('uid_alice/shared').set(stalePayload);
     });
     await settle(alice); await settle(bob);
@@ -457,9 +445,8 @@ test.describe('Wife/Shared Accountability V1', () => {
     await alice.evaluate(({ todayLookingKey }) => {
       const badTzPayload = globalThis.SharedAccountabilityModel.buildSharedPayload({
         displayName: 'ALICE', timezone: 'Not/AZone', dateKey: todayLookingKey, updatedAt: Date.now(),
-        todayItems: [{ title: 'Recognizable current-looking priority', status: 'planned' }],
-        tomorrowDateKey: todayLookingKey, tomorrowPrepStatus: 'prepared'
       });
+      badTzPayload.partnerView = PartnerViewModel.buildPartnerViewProjection({ dateKey: todayLookingKey, dailyTasks: [{ id: 'p1', title: 'Recognizable current-looking priority', done: false }] });
       fbDb.ref('uid_alice/shared').set(badTzPayload);
     }, { todayLookingKey });
     await settle(alice); await settle(bob);
@@ -470,7 +457,7 @@ test.describe('Wife/Shared Accountability V1', () => {
     await bob.waitForFunction(() => partnerShared?.publisher?.timezone === 'Not/AZone'); // it arrived
     const bobText = await bob.evaluate(() => { renderPartnerCard(); return document.getElementById('view-today').textContent; });
     expect(bobText).not.toContain('Recognizable current-looking priority'); // never shown as Today
-    expect(await bob.evaluate(() => SharedAccountabilityModel.isSharedTodayFresh(Date.now(), partnerShared.publisher.timezone, partnerShared.today.dateKey))).toBe(false); // fails CLOSED, not open
+    await expect(bob.locator('#household-partner-body')).toHaveText('The shared list could not be read safely. Nothing is shown rather than a partial list.'); // fails CLOSED, not open
     expect(await bob.evaluate(() => document.getElementById('partner-card').style.display)).not.toBe('none'); // partner is still linked — card stays visible, doesn't just vanish
 
     await closeWhenAnswered(ctxA, ctxB);

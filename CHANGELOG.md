@@ -9086,6 +9086,13 @@ After the first review (eleven findings, all fixed): no early tick when it canno
 OK removes only what the message named; all names are listed; "Not known yet" instead of "Not saved" while the server cannot be asked; a waiting tick belongs to one account, day and task (`planTickShown()` is now `planTickWaits()`);
 two windows do not tell the same; "Completed (n)" counts only saved ticks; an Undo shows at once in the list "Completed" too; the tick button is marked as not available while the timer stops.
 
+## TASK-160 - 2027-01-02 - the partner is sent only what the app shows
+storage.js: `publishPublicStats()` without the deep hours, and the old number is removed at a start; `publishSharedAccountability()` sends the frame, and with sharing on the list and the numbers. The whole record each time.
+partner-view-model.js, shared-accountability-model.js: everything for the timeline, totals, top 3 and tomorrow is gone; `sharedRecordKeepingPlanning()`, `holdsOldFields()`, `OLD_PAGE_NOTE_TEXT` are new. household-my-day-model.js: a record without a day counts as not shared.
+index.html: the switch says "Share my tasks and planning numbers"; `PARTNER_SEES` names only what is sent, and says so when a device with an older version sent more.
+storage.js, own find: when the partner's record arrived before the code that checks it (a slow start), the card said "hasn't shared a day yet" until the next change. `initPartnerSharedListener()` now keeps it as "loading" and reads it as soon as the code is there.
+Release token 20270102-send-less.
+
 ## TASK-159 - 2027-01-02 - the page of the partner's day is removed
 index.html: no "View day", no `#partner-view-screen`, none of its functions; the partner's line is the planning streak and Nudge. `PARTNER_SEES` has `also` and `alsoAlways`: sent, but not shown.
 household-my-day.js: the "Not shared" text no longer points to that page. storage.js, focus-mode.js, learning-finish-ui.js: calls and selectors for it are gone. partner-view.css holds only the Settings part.

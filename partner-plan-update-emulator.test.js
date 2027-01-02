@@ -57,7 +57,7 @@ const scopedTokens = { getIdToken: async (uid, actionId, plan) => token(uid, !ac
 
 /** The open app's publishSharedAccountability(): one `.set()` of summary + partnerView, as the publisher. */
 function appPayload({ dateKey, updatedAt, dailyTasks }) {
-  return { ...buildSharedPayload({ displayName: 'Alyssa', timezone: ZONE, dateKey, updatedAt, todayItems: [] }),
+  return { ...buildSharedPayload({ displayName: 'Alyssa', timezone: ZONE, dateKey, updatedAt }),
     partnerView: buildPartnerViewProjection({ dateKey, priorities: [], soFar: { deepMin: 30, wasteMin: 0 },
       timelineItems: [{ kind: 'actual', tsStart: updatedAt - 1800_000, tsEnd: updatedAt, activity: 'Work', energy: 'deep', evidenceLabel: 'TIMER' }], dailyTasks }) };
 }

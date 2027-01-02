@@ -1721,7 +1721,7 @@ function startSync() {
   const syncRoom = roomCode;
   const syncGen = ++_syncGeneration;
   const isCurrentSync = () => syncGen === _syncGeneration && syncRoom === roomCode && syncRoom === _localStateOwner;
-  _planningSync = { room: syncRoom, heard: new Set(), ready: false, version: 0, loaded: false, link: {}, statsWait: false };
+  _planningSync = { room: syncRoom, heard: new Set(), ready: false, version: 0, loaded: false, link: {} };
   let pendingBreakState = null;
   // Durability V1 — attach the coarse-life-evidence remote listener/bootstrap alongside the
   // rest of this room's sync. A no-op if that module hasn't loaded (defensive only).
@@ -1761,7 +1761,7 @@ function startSync() {
       // Every listener is asked again before this read, and the server answers in order. So once it answers, whatever changed
       // while this device was offline has arrived. Nothing is ever stored at this place: a value that this device has written itself
       // and that still waits would be answered from its own copy, before the server says anything.
-      Promise.resolve(fbDb.ref(`rooms/${syncRoom}/answered`).once('value')).then(() => { if (isCurrentSync()) { notePlanningSource('live'); publishWhatWaited(); } }, () => {});
+      Promise.resolve(fbDb.ref(`rooms/${syncRoom}/answered`).once('value')).then(() => { if (isCurrentSync()) { notePlanningSource('live'); publishSharedAccountability(); } }, () => {});
       updateSyncPill('connected', 'connected');
       startSyncReconcileTicker();
       deviceRef.set({
@@ -1772,6 +1772,8 @@ function startSync() {
       requestAccountingRefresh();
       syncSettings();
       publishSharedAccountability(); // app/auth session initializes — ensure a current payload exists
+      // TASK-160: the deep hours that versions before this one put beside the name, once at each start. Only that one number.
+      fbDb.ref(`uid_${currentUser.uid}/public/deepHrsToday`).remove().catch(err => console.warn('An old shared number is still there', err));
       // Durability V1 — retry any coarse-life-evidence push that failed while offline.
       // pushAllLocal() diffs against the last remote snapshot it saw, so this is a no-op
       // once everything is already converged.
@@ -2313,20 +2315,10 @@ function syncFocusRedemptions() {
     ? syncAccountingCompatibility('syncFocusRedemptions') : Promise.resolve(false);
 }
 
+/** Name and avatar for the partner. TASK-160: no deep work hours any more; the whole record is written, so the old number goes. */
 function publishPublicStats() {
   if (!fbDb || !currentUser) return;
-  const todayE = getTodayEntries().filter(e => !e.missed && !e.deleted);
-  const todayKey = getDateInTZ(Date.now(), settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const deepMinsToday = typeof sumEnergyMinutes === 'function'
-    ? sumEnergyMinutes(todayE, 'deep', todayKey)
-    : todayE.filter(e => e.energy === 'deep').reduce((s, e) => s + (e.blockIntervalMin || settings.intervalMin || 30), 0);
-  const deepHrsToday = +(deepMinsToday / 60).toFixed(1);
-  // Deep-work streak intentionally excluded (motivation-pressure-cleanup-v1): a
-  // consecutive-day streak is not a shared performance signal. Older payloads may
-  // still carry `streak`; renderPartnerCard() no longer reads it.
-  if (!partnerEntriesKnown()) { if (_planningSync) _planningSync.statsWait = true; } // sent when they are
-  else fbDb.ref(`uid_${currentUser.uid}/public`).set({
-    deepHrsToday,
+  fbDb.ref(`uid_${currentUser.uid}/public`).set({
     name: currentUser.displayName || currentUser.email?.split('@')[0] || 'Partner',
     avatar: settings.avatar || '👤',
     dateKey: toDateKey(new Date()),
@@ -2414,7 +2406,7 @@ function sharingChoiceHeard(sources) {
 
 /**
  * TASK-141: are the entries on this device those of the account on the server? Until then they can be none (a new device) or an older copy,
- * and the partner would get a total that is too low. Yes when a read of the server was applied on this connection and after the last change of the entries (partnerEntriesLoaded()).
+ * and the partner would read "Not started" beside a task that she logged time on. Yes when a read of the server was applied on this connection and after the last change of the entries (partnerEntriesLoaded()).
  * A device that cannot keep such a read (its storage is full) may still show exactly what the server's listener sent it: also yes.
  */
 function partnerEntriesKnown() {
@@ -2429,13 +2421,10 @@ function partnerEntriesLoaded(link) {
   const sync = _planningSync;
   if (!link || sync?.link !== link || sync.heard.has('entries')) return;
   sync.heard.add('entries');
-  publishWhatWaited();
-}
-function publishWhatWaited() {
-  if (!_planningSync?.statsWait) return publishSharedAccountability();
-  _planningSync.statsWait = false; publishPublicStats();
+  publishSharedAccountability();
 }
 
+let _sharedDayMark = '';      // what today's entries say: it stays on this device and is never sent
 let _sharedDaySending = null; // the send of the day that has no answer yet; `again`: something newer waits for it
 let _ownSharedRef = null;     // the own record, followed while the day is shared
 
@@ -2485,86 +2474,33 @@ function publishSharedAccountability() {
   // ON can be an old copy: it may have been turned off on another device while this one was closed or offline. So the list is sent
   // only after the server's choice has arrived; 'live' publishes then (TASK-123). Also before startSync(): restoring the time record publishes.
   if (sharing === true && !sharingChoiceHeard(['settings', 'live'])) return;
-  if (!partnerEntriesKnown()) { // TASK-141: no total, timeline or task state before her entries are here; partnerEntriesLoaded() publishes then
-    if (sharing === true || _lastSharedPayloadSignature?.startsWith('off|')) return;
-    // OFF never waits: this only removes the day. The total that is there stays, with its own date.
-    const before = _lastSharedPayloadSignature;
-    _lastSharedPayloadSignature = 'off|only the day removed';
-    new Promise(resolve => resolve(fbDb.ref(`uid_${currentUser.uid}/shared`).update({ planUpdate: null, 'today/priorities': null,
-      'partnerView/today': null, 'partnerView/tomorrow': null, 'partnerView/previousDay': null, 'partnerView/planning': null }))).catch(err => {
-      if (_lastSharedPayloadSignature === 'off|only the day removed') _lastSharedPayloadSignature = before; // allow a retry on the next trigger
-      console.warn('Shared accountability publish failed', err);
-    });
-    return;
-  }
-  const PT = globalThis.PlanTomorrowModel;
+  if (sharing === true && !partnerEntriesKnown()) return; // TASK-141: no task state before her entries are here; partnerEntriesLoaded() publishes then
   const tz = settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const todayKey = getDateInTZ(Date.now(), tz);
-
-  // Partner View's "today" and "tomorrow" are the CURRENT and UPCOMING
-  // authoritative personal days — never a calendar-date plan lookup. For an
-  // account that never enabled a boundary these resolve to today's and
-  // tomorrow's calendar plans, exactly as before.
-  const currentTarget = typeof currentPlanReadTarget === 'function'
-    ? currentPlanReadTarget()
-    : (typeof currentPlanTarget === 'function' ? currentPlanTarget() : null);
-  const upcomingTarget = typeof upcomingPlanReadTarget === 'function'
-    ? upcomingPlanReadTarget()
-    : (typeof upcomingPlanTarget === 'function' ? upcomingPlanTarget() : null);
-  // Planning Continuity V1: PRIORITIES only. SharedAccountabilityModel applies a
-  // blind .slice(0, MAX_SHARED_PRIORITIES) privacy belt, so a mixed list would
-  // publish an arbitrary three. Secondary planned tasks and scheduled commitments
-  // are never shared in V1.
-  const rawItems = currentTarget && typeof planPriorityItemsFor === 'function'
-    ? planPriorityItemsFor(currentTarget)
-    : (currentTarget ? planItemsFor(currentTarget) : []);
-  const todayItems = rawItems.map(item => {
-    const minutes = planTrackedMinFor(currentTarget, item.task, item.id);
-    return { title: item.task, status: M.deriveTodayItemStatus(item, minutes) };
-  });
-
-  let prepStatus = 'not-prepared';
-  if (upcomingTarget && globalThis.PlanAuthority) {
-    prepStatus = M.deriveTomorrowPrepStatus(globalThis.PlanAuthority.preparation(upcomingTarget));
-  } else if (upcomingTarget && PT) {
-    const tomorrowPlan = plans[upcomingTarget.dateKey];
-    prepStatus = M.deriveTomorrowPrepStatus(PT.normalizePreparation(tomorrowPlan && tomorrowPlan.preparation, upcomingTarget.dateKey));
-  }
-
   const payload = M.buildSharedPayload({
     displayName: currentUser.displayName || currentUser.email?.split('@')[0] || null,
     timezone: tz,
     dateKey: todayKey,
-    updatedAt: Date.now(),
-    todayItems,
-    // A partner-facing LABEL, not plan identity: the calendar date the upcoming
-    // authoritative day starts on (identical to "tomorrow" for a legacy account).
-    tomorrowDateKey: upcomingTarget
-      ? (upcomingTarget.store !== 'operational' ? upcomingTarget.dateKey : getDateInTZ(upcomingTarget.startMs, tz))
-      : todayKey,
-    tomorrowPrepStatus: prepStatus
+    updatedAt: Date.now()
   });
 
-  // Partner View V1 — the deeper reciprocal Today projection, published as a
-  // sibling key on the SAME payload object in the SAME .set() below, so a
-  // summary-only or partnerView-only change can never wipe the other half of
-  // /shared. Built from the owner's canonical Today calculations (index.html);
-  // omitted entirely if that build isn't available yet (next trigger retries).
+  // TASK-124: only a clear ON sends anything of the day. OFF, or never chosen: the frame above is the whole record.
+  // What is built for ON is in partner-view-model.js, from the owner's own lists (index.html); while it cannot be built, nothing
+  // is sent, because without it the shared list and numbers would be removed.
   const PV = globalThis.PartnerViewModel;
-  if (!PV && sharing === true) return; // same module graph, a moment later; without it the shared list and numbers would be removed
   // TASK-107: while the planning numbers are not known, everything else is sent and the last good numbers stay as they are,
   // with their own time. They are never replaced by numbers counted from half of the plans.
   const known = sharing !== true || planningMayBeSent();
   if (_planningSync && !known) _planningSync.ready = false;
-  const partnerView = (PV && typeof buildPartnerViewProjectionForPublish === 'function')
-    ? buildPartnerViewProjectionForPublish({ planning: known })
-    : null;
-  if (partnerView) payload.partnerView = partnerView;
-
-  // TASK-124: the signature is made from the whole day also with OFF. So a record without the day is written as often as before (the
-  // time of the last update keeps its meaning). A record from an older version on another device goes at the next change, start or look at
-  // the Settings card here; while both are open, chance decides which one is written last.
-  const signature = (sharing === true ? '' : 'off|') + M.sharedPayloadSignature(payload) + '|' + (PV ? PV.partnerViewSignature(partnerView) : '');
+  if (sharing === true) {
+    payload.partnerView = PV && typeof buildPartnerViewProjectionForPublish === 'function' ? buildPartnerViewProjectionForPublish({ planning: known }) : null;
+    if (!payload.partnerView) return;
+  }
+  const { partnerView } = payload;
+  // "Last shared update" says when the app was last used for something, not only when a task changed. So a change of today's entries
+  // also writes the record, as before TASK-160. This mark stays on the device; only the time in the record changes.
+  if (partnerEntriesKnown()) _sharedDayMark = JSON.stringify(getTodayEntries().map(e => [e.activity, e.energy, e.tsStart, e.ts, !!e.missed]));
+  const signature = (sharing === true ? '' : 'off|') + M.sharedPayloadSignature(payload) + '|' + (sharing === true ? PV.partnerViewSignature(partnerView) : '') + '|' + _sharedDayMark;
   // With the date, so that an unchanged set is confirmed once a day and does not look old while the app is in use.
   const planningSignature = !known ? _lastSharedPlanningSignature
     : partnerView?.planning ? `${todayKey}|${PV.partnerPlanningSignature(partnerView.planning)}` : '';
@@ -2573,20 +2509,11 @@ function publishSharedAccountability() {
   const previousSignature = _lastSharedPayloadSignature, previousPlanningSignature = _lastSharedPlanningSignature;
   _lastSharedPayloadSignature = signature;
   _lastSharedPlanningSignature = planningSignature;
-  // TASK-124: only a clear ON sends names, times, categories and priorities. OFF, or never chosen: the totals and the rest.
-  const totals = sharing === true ? null : PV?.partnerViewWithoutDay(partnerView);
-  const record = sharing === true ? payload : { ...M.sharedPayloadWithoutDay(payload), ...(totals ? { partnerView: totals } : {}) };
-  if (sharing === true) {
-    sendSharedDay(known ? () => record : stored => {
-      const next = { ...stored, partnerView: { ...stored?.partnerView } };
-      for (const [path, value] of Object.entries(PV.sharedUpdateKeepingPlanning(payload))) {
-        if (path.startsWith('partnerView/')) next.partnerView[path.slice(12)] = value; else next[path] = value;
-      }
-      return next;
-    }, signature);
+  if (sharing === true) { // the whole record each time, so nothing that an older version put there stays (TASK-160)
+    sendSharedDay(stored => known ? payload : PV.sharedRecordKeepingPlanning(payload, stored), signature);
     return;
   }
-  const sent = new Promise(resolve => resolve(fbDb.ref(`uid_${currentUser.uid}/shared`).set(record))); // a refusal at once counts as one that comes later
+  const sent = new Promise(resolve => resolve(fbDb.ref(`uid_${currentUser.uid}/shared`).set(payload))); // a refusal at once counts as one that comes later
   sent.catch(err => {
     _lastSharedPayloadSignature = previousSignature; // allow a retry on the next trigger
     _lastSharedPlanningSignature = previousPlanningSignature;
@@ -2681,24 +2608,30 @@ function initPartnerSharedListener(partnerUid) {
   // so "not yet arrived" or "access refused" is never shown as an empty list.
   const readState = partnerSharedReadState = { ref: _partnerSharedListener, uid: partnerUid, state: 'loading' };
   const refresh = () => globalThis.HouseholdMyDay?.refresh();
-  _partnerSharedListener.on('value', snap => {
-    readState.state = 'received';
+  let newest = null;
+  const take = snap => {
+    newest = snap;
     const M = globalThis.SharedAccountabilityModel;
     const PV = globalThis.PartnerViewModel;
+    if (!M || !PV) { // the record can be here before the module scripts: it is read when they are, and until then it is "loading", not "nothing shared"
+      setTimeout(() => { if (newest === snap && _partnerSharedListener === readState.ref) take(snap); }, 100);
+      return;
+    }
+    readState.state = 'received';
     const raw = snap.val();
-    partnerShared = M ? M.validateSharedPayload(raw) : null;
+    partnerShared = M.validateSharedPayload(raw);
     // Partner View V1 — validated independently of the summary card, from the
     // SAME raw node's `partnerView` sub-tree; never trusts it just because the
     // summary half validated (re-checked here, defense in depth).
-    partnerViewShared = PV ? PV.validatePartnerViewProjection(raw && raw.partnerView) : null;
-    if (partnerShared && !partnerViewShared?.today) partnerShared.today.priorities = []; // TASK-124: not shared, whatever an older app sent
+    partnerViewShared = PV.validatePartnerViewProjection(raw && raw.partnerView);
     // TASK-067 — the Action API's plan-only refresh. Read ONLY by the household My Day partner card
     // (HouseholdMyDayModel.partner), which also checks it is current and newer than the app publish.
     const PU = globalThis.PartnerPlanUpdateModel;
     partnerPlanUpdateShared = PU ? PU.validatePartnerPlanUpdate(raw && raw.planUpdate) : null;
     if (typeof renderPartnerCard === 'function') renderPartnerCard();
     refresh();
-  }, () => { readState.state = 'denied'; refresh(); });
+  };
+  _partnerSharedListener.on('value', take, () => { newest = null; readState.state = 'denied'; refresh(); });
 }
 
 // ── Shared Access Hardening V1 (F2) ─────────────────────────────────────────

@@ -37,11 +37,10 @@ test.beforeEach(async () => {
   await env.rtdb.seed(`uid_${PEOPLE.me.uid}/shared`, null);
 });
 
-/** The partner's node exactly as her app publishes it; `tasks: null` = only her top priorities are shared. */
+/** The partner's node exactly as her app publishes it; `tasks: null` = the day is not shared. */
 const published = ({dateKey = WEDNESDAY, timezone = MANILA, updatedAt = MIDNIGHT - HOUR, tasks = TASKS} = {}) => ({
-  ...Shared.buildSharedPayload({displayName: 'Alyssa', timezone, dateKey, updatedAt, todayItems: [{title: TITLES[0], status: 'worked-on'}],
-    tomorrowDateKey: dateKey, tomorrowPrepStatus: 'not-prepared'}),
-  partnerView: View.buildPartnerViewProjection({dateKey, priorities: [{title: TITLES[0], done: false, statusLabel: 'In progress'}], dailyTasks: tasks ?? undefined}),
+  ...Shared.buildSharedPayload({displayName: 'Alyssa', timezone, dateKey, updatedAt}),
+  partnerView: View.buildPartnerViewProjection({dateKey, dailyTasks: tasks ?? undefined}),
 });
 /** The same plan as an AI plan update, beside an app publish from days before. */
 const planUpdate = ({dateKey = WEDNESDAY, timezone = MANILA, updatedAt = MIDNIGHT - HOUR, tasks = TASKS} = {}) => {
@@ -124,7 +123,7 @@ for (const [source, build] of [['app publish', published], ['plan update', planU
     } finally { await context.close(); }
   });
 
-  test(`${source}: sharing off, priorities only, or unlinked on an open page removes every task text; nothing was stored`, async ({browser}) => {
+  test(`${source}: sharing off, an older app that shares priorities only, or unlinked on an open page removes every task text; nothing was stored`, async ({browser}) => {
     const kept = build();
     await env.rtdb.seed(SHARED, kept);
     const view = await open(browser, {now: MIDNIGHT + HOUR});
@@ -145,15 +144,14 @@ for (const [source, build] of [['app publish', published], ['plan update', planU
       const mine = JSON.stringify([await env.rtdb.read(`rooms/uid_${PEOPLE.me.uid}`), await env.rtdb.read(`uid_${PEOPLE.me.uid}`)]);
       for (const title of TITLES) { expect(stored).not.toContain(title); expect(mine).not.toContain(title); }
 
-      // She turns the full list off: her app publishes the new day with priorities only.
+      // She turns the full list off: her app publishes the new day without it.
       const quiet = published({dateKey: THURSDAY, updatedAt: MIDNIGHT + HOUR, tasks: null});
-      quiet.today.priorities = []; quiet.partnerView.today.priorities = [];
       await env.rtdb.seed(SHARED, quiet);
-      await expect(card).toContainText('Alyssa isn’t sharing their tasks and activities');
+      await expect(card).toContainText('Alyssa isn’t sharing their tasks');
       await expectNoTaskText(page);
-      // The previous day itself was priorities only.
+      // The previous day itself was priorities only, from an older app.
       await env.rtdb.seed(SHARED, kept); await expectPrevious(view);
-      await env.rtdb.seed(SHARED, published({tasks: null}));
+      await env.rtdb.seed(SHARED, {...published({tasks: null}), partnerView: {today: {dateKey: WEDNESDAY, priorities: [{title: TITLES[0], done: false, statusLabel: 'In progress'}]}}});
       await expect(card).toContainText('no current-day shared update');
       await expect(card.locator('li')).toHaveCount(0);
       for (const title of TITLES) await expect(card).not.toContainText(title);

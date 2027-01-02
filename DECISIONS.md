@@ -3044,6 +3044,7 @@ The owner does not use "View day". The button, its page and the line "name - Not
 - **To stop the timeline** (not done): leave `today.timeline` out of the record in `buildPartnerViewProjectionForPublish()` and its line out of `PARTNER_SEES`. Each update replaces the whole
   record, so the old timeline goes with the next one. `firebase.rules.json` and the Functions stay. The totals, tomorrow and the top 3 can go the same way; an app version that still has the page would show them as empty.
 - `formatFreshness()` had no other reader and is removed.
+
 ## 102. A schedule is a guess; a plan for that time is not (TASK-157, January 2, 2027)
 
 A recurring schedule logs a block by itself once it is over. On a day when the person had planned something else for that time, it logged work that
@@ -3056,3 +3057,17 @@ never happened. From now on a due block is logged only if no other task with a t
 - It is checked where a block is made (`autoLogDueTemplates`), on every device. Not at the write step (#51): a block that one device prepared and could
   not send yet is not looked at again, also when a plan for that time is made in the meantime. That gap is small and closing it is red-zone work.
 - If the task is deleted or moved away later on the same day, the block is logged then, like any block that is due.
+
+## 105. The partner is sent only what the app shows (TASK-160, January 2, 2027)
+
+The owner's decision, after #104 left the data going while the page that showed it was gone.
+
+- **Not sent any more:** the timeline, the top 3 of today and tomorrow, the deep and waste totals, the deep hours beside the name, and whether tomorrow is planned.
+- **How old data goes.** No clean-up job: `/shared` is always written whole, so the next normal update replaces the old record. `/public/deepHrsToday` is removed once at each start,
+  and that one number only. Nothing outside these two shared copies is touched. An own device that still runs an older version can put the old form back; the Settings card says so and its
+  existing button, or the next update, takes it out again.
+- **While the planning numbers are not known,** the last good ones are copied from the stored record into the new one. Nothing else of the old record is kept.
+- **`today.dateKey` stays** in the frame: the Function that adds plan updates binds to it. So nothing on the server changes.
+- **Note for older versions** (`OLD_PAGE_NOTE_TEXT`). Their page "View day" would say that there are no priorities, which can be untrue. So the record holds one fixed line in the old place:
+  "This page gets no data any more...". The totals and the timeline below it still look empty there; that cannot be changed from the sender. The line can go when nobody has such a version.
+- **The last update** still moves when time is logged: `_sharedDayMark` (today's entries as text) stays on the device and only makes the record be written again with a new time.

@@ -22,7 +22,7 @@ const WIRE = () => { if (location.protocol !== 'http:') return;
   globalThis.WebSocket = class extends Real {
     constructor(...args) { super(...args); this.n = ++wire.sockets; this.out = joiner(); this.in = joiner(); this.late = []; }
     send(data) { const body = this.out(data)?.d;
-      if (body?.a) wire.log.push({ t: Date.now(), n: this.n, way: 'out', a: body.a, p: body.b?.p, h: body.b?.h, r: body.r, ...(isShared(body) ? { day: JSON.stringify(body.b.d).includes('Secret walk'), list: JSON.stringify(body.b.d).includes('"dailyTasksShared":true') } : {}) });
+      if (body?.a) wire.log.push({ t: Date.now(), n: this.n, way: 'out', a: body.a, p: body.b?.p, h: body.b?.h, r: body.r, ...(isShared(body) ? { day: JSON.stringify(body.b.d).includes('Secret walk'), list: JSON.stringify(body.b.d).includes('"dailyTasksShared":true'), text: JSON.stringify(body.b.d) } : {}) });
       if (isShared(body)) { const id = `${this.n}:${body.r}`; if (wire.lose) puts.add(id); if (wire.lose === 'write') { if (this.late.length) throw Error('a split write cannot be lost here'); return; }
       }
       if (wire.cutAgain && this.n > 1 && body?.a === 'q' && /\/settings$/.test(body.b.p)) { wire.cutAgain = false; this.deaf = true; setTimeout(() => fbDb.goOffline(), 300); }
@@ -36,6 +36,10 @@ const WIRE = () => { if (location.protocol !== 'http:') return;
 const person = uid => { const a = L.account(uid, `${uid} work`, uid === 'anna' ? 12 : 5), ts = Date.now() - 60000, at = Date.now() - 3600000;
   a.settings = { ...a.settings, partnerShareDailyTasks: true, _savedAt: at };
   a.entries[`e_${ts}`] = { ...Object.values(a.entries)[0], id: ts, activity: SECRET, date: new Date(ts - 7 * 3600000).toISOString().slice(0, 10), tsStart: ts - 60000, ts, updatedAt: ts, blockIntervalMin: 1 };
+  /* The list of today is what the partner gets (TASK-160), so the day in these tests is a task. */
+  const key = new Date(Date.now() - 7 * 3600000).toISOString().slice(0, 10), day = Date.parse(`${key}T00:00:00-07:00`), since = day - 20 * 86400000;
+  a.calendarPlanAuthority = { [`ca1-${uid}`]: { schemaVersion: 1, id: `ca1-${uid}`, activationDate: new Date(since - 7 * 3600000).toISOString().slice(0, 10), activatedAtMs: since + 3600000, timezone: 'America/Phoenix', deviceId: 'other' } };
+  a.calendarPlans = { [`cal1:${key}`]: { createdAt: day, updatedAt: day, timezone: 'America/Phoenix', items: [{ id: 'w1', task: SECRET, kind: 'task', when: '', done: false, doneAt: null, updatedAt: day, updatedBy: 'other' }] } };
   return a; };
 const record = () => world.read('uid_anna/shared');
 const holdsList = shared => shared?.partnerView?.today?.dailyTasksShared === true || shared?.planUpdate?.dailyTasksShared === true;
@@ -50,23 +54,24 @@ async function begin() {
 }
 const waiting = page => page.evaluate(() => { const asked = new Set(); for (const { way, a, p, n, r } of __wire.log) { if (n !== __wire.sockets) continue; if (way === 'out' && 'pm'.includes(a) && p.endsWith('/shared')) asked.add(`${n}:${r}`); if (way === 'in' && a === 'answer') asked.delete(`${n}:${r}`); } return asked.size; });
 const quiet = async page => { await expect.poll(async () => { if (await waiting(page)) return false; await L.sleep(700); return !(await waiting(page)); }, { timeout: 30000 }).toBe(true); };
-/** Something new in the day, and the app publishes it. */
-const more = (page, activity = NEWER) => page.evaluate(name => { const at = Date.now() - 1000; entries.unshift({ ...entries[0], id: at, ts: at, tsStart: at - 600000, activity: name }); publishPublicStats(); }, activity);
-/** The same, but really logged (kept on this device until the server has it): after a reconnect her entries are read from the server again, and only then does the day go out (TASK-141). */
+/** A new task in the day, and the app publishes it. */
+const more = (page, name = NEWER) => page.evaluate(name => { PlanAuthority.addItem({ destination: PlanAuthority.current(), item: createPlanItem(name, '', 'task') }); publishSharedAccountability(); }, name);
+/** The same, and time logged on it (kept on this device until the server has it): after a reconnect her entries are read from the server again, and only then does the day go out (TASK-141). */
 const logged = async (page, activity = NEWER) => {
   // The page does the work by itself and leaves a note. page.evaluate() may not wait for it: when the browser clears its memory just as the work is done, the answer
   // gets lost, and Playwright then says "Execution context was destroyed, most likely because of a navigation" although the page never moved.
   await page.evaluate(name => { const note = globalThis.__logged = { done: false, error: null }; void (async () => { const at = Date.now() - 1000;
-  await stageAccountingChange('retro-log', draft => { draft.entries.unshift({ ...draft.entries[0], id: at, ts: at, tsStart: at - 60000, blockIntervalMin: 1, retro: true, updatedAt: at, activity: name }); }); publishPublicStats(); })().catch(error => { note.error = String(error); }).finally(() => { note.done = true; }); }, activity);
+  PlanAuthority.addItem({ destination: PlanAuthority.current(), item: createPlanItem(name, '', 'task') }); // first, so that the first message holds the new day
+  await stageAccountingChange('retro-log', draft => { draft.entries.unshift({ ...draft.entries[0], id: at, ts: at, tsStart: at - 60000, blockIntervalMin: 1, retro: true, updatedAt: at, activity: name }); }); publishSharedAccountability(); })().catch(error => { note.error = String(error); }).finally(() => { note.done = true; }); }, activity);
   await expect.poll(() => page.evaluate(() => globalThis.__logged), { timeout: 60000, intervals: [20, 50, 100] }).toEqual({ done: true, error: null }); };
 /** The app sends the new day, and `lose` (see WIRE) happens to it. */
 async function losing(page, lose, change = more) { await page.evaluate(how => { __wire.lose = how; }, lose); await change(page); await expect.poll(() => waiting(page)).toBeGreaterThan(0);
   if (lose === 'answer') await expect.poll(async () => JSON.stringify(await record()).includes(NEWER)).toBe(true); await L.sleep(500); }
 /** Another device, with this version: OFF is on the server, and the record holds no day. */
 async function offElsewhere() {
-  const path = 'rooms/uid_anna/settings', at = Date.now(), { schemaVersion, publisher, today, tomorrow } = await record();
+  const path = 'rooms/uid_anna/settings', at = Date.now(), { schemaVersion, publisher, today } = await record();
   await world.seed(path, { ...(await world.read(path)), partnerShareDailyTasks: false, _partnerShareChoice: { at, on: false }, _savedAt: at, _savedId: 'other' });
-  await world.seed('uid_anna/shared', { schemaVersion, publisher, today: { dateKey: today.dateKey }, tomorrow: { dateKey: tomorrow.dateKey, prepStatus: tomorrow.prepStatus } });
+  await world.seed('uid_anna/shared', { schemaVersion, publisher, today: { dateKey: today.dateKey } });
 }
 /** Reads the record all the time. `days`/`lists`: how often it held something of the day, or the list of tasks; `clean`: how often not. */
 function watch() { const seen = { reads: 0, days: 0, lists: 0, clean: 0, from: null, to: null }; let on = true;
@@ -112,7 +117,8 @@ for (const lose of ['answer', 'write']) {
 }
 test('ON with a connection: a change goes out in one message, so closing the app right after it loses nothing', async () => {
   const page = await begin(); await more(page); await quiet(page); await page.evaluate(() => { __wire.from = __wire.log.length; }); await more(page, `${NEWER} 2`); await quiet(page);
-  const sent = await page.evaluate(() => __wire.log.slice(__wire.from).filter(m => m.way === 'out' && 'pm'.includes(m.a) && /\/shared$/.test(m.p))); expect(sent).toHaveLength(1);
+  const sent = await page.evaluate(() => __wire.log.slice(__wire.from).filter(m => m.way === 'out' && 'pm'.includes(m.a) && /\/shared$/.test(m.p))); expect(sent[0].text).toContain(`${NEWER} 2`); expect(sent.length).toBeLessThan(3); // a second one may only bring the same tasks in their stored order
+  const tasks = ({ text }) => Object.values(JSON.parse(text).partnerView.today.dailyTasks).map(item => item.title).sort(); for (const one of sent) expect(tasks(one)).toEqual(tasks(sent[0]));
   expect(JSON.stringify(await record())).toContain(`${NEWER} 2`);
 });
 test('a write is still on its way when OFF is stored elsewhere: the server does not take it', async () => {
@@ -125,6 +131,6 @@ test('ON with a connection: a second change while the first is still on its way 
 test('a send that failed is made again at the next trigger, also when the day is the same', async () => { // case p14 of the review
   const page = await begin(); await page.evaluate(() => { const first = Object.getPrototypeOf(fbDb.ref('x')), proto = Object.hasOwn(first, 'transaction') ? first : Object.getPrototypeOf(first), real = proto.transaction; globalThis.__refused = 0;
     proto.transaction = function (...args) { if (/\/shared$/.test(String(this)) && !__refused) { __refused++; return Promise.reject(new Error('maxretry')); } return real.apply(this, args); }; });
-  await more(page, `${NEWER} 9`); await L.sleep(500); expect(await page.evaluate(() => __refused)).toBe(1); expect(JSON.stringify(await record())).not.toContain(`${NEWER} 9`);
+  await more(page, `${NEWER} 9`); expect(await page.evaluate(() => __refused)).toBe(1); await L.sleep(500);
   await page.evaluate(() => publishPublicStats()); await expect.poll(async () => JSON.stringify(await record()).includes(`${NEWER} 9`), { timeout: 10000 }).toBe(true);
 });

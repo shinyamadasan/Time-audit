@@ -40,8 +40,7 @@ for (const way of ['the connection comes back while the app is open', 'the app i
     if (way.startsWith('the connection')) { page = await fromStoredFiles(); await d.net('on'); } // the choice also survived the closing
     else { await d.net('on'); page = await visit(); }
     await becomes(false); await expect.poll(() => world.read('rooms/uid_anna/settings/partnerShareDailyTasks'), { timeout: 10000 }).toBe(false); // sent just after the record
-    // The day goes at once; the total comes when this device has her entries from the server (TASK-141).
-    await expect.poll(async () => { const { partnerView = {} } = await record(); return [Object.keys(partnerView), Object.keys(partnerView.soFar || {}).sort()]; }, { timeout: 30000 }).toEqual([['soFar'], ['deepMin', 'wasteMin']]);
+    await L.sleep(1500); expect(Object.keys(await record()).sort()).toEqual(['publisher', 'schemaVersion', 'today']); // nothing else came with her entries (TASK-160)
     await page.evaluate(() => showView('settings')); await expect(page.locator('#partner-sees')).not.toContainText('All your tasks today');
     expect(d.errors).toEqual([]);
   });
@@ -50,12 +49,12 @@ for (const chosen of ['long ago', 'without a network, in the release before'])
   test(`from the release before, OFF chosen ${chosen}: offline its own files open, then the first opening online is wholly this release and cleans the record`, async () => {
     await begin(BEFORE, chosen !== 'long ago'); await (await visit()).close(); await becomes(true); // the release before sends the day also with OFF
     await d.net('offline'); lab.state.build = null; // this release is out, the device does not know
-    const before = await fromStoredFiles(), old = await before.evaluate(() => [document.querySelector('meta[name="pdb-release"]').content, typeof SharedAccountabilityModel.sharedPayloadWithoutDay, typeof sharesDay]);
+    const before = await fromStoredFiles(), old = await before.evaluate(() => [document.querySelector('meta[name="pdb-release"]').content, typeof SharedAccountabilityModel.holdsOldFields, typeof sharesDay]);
     expect(old).toEqual(['20261227-offline-overtaken', 'undefined', 'undefined']); // all of the release before
     if (chosen !== 'long ago') await pressOff(before);
     await before.close(); await d.net('on'); const page = await visit(); await page.waitForLoadState('load'); // its module scripts run just before that
     const token = await page.evaluate(() => document.querySelector('meta[name="pdb-release"]').content);
-    expect(token).not.toBe(old[0]); expect(await page.evaluate(() => [document.documentElement.dataset.appFiles || null, typeof SharedAccountabilityModel.sharedPayloadWithoutDay, typeof sharesDay])).toEqual([null, 'function', 'function']);
+    expect(token).not.toBe(old[0]); expect(await page.evaluate(() => [document.documentElement.dataset.appFiles || null, typeof SharedAccountabilityModel.holdsOldFields, typeof sharesDay])).toEqual([null, 'function', 'function']);
     await becomes(false);
     // The stored set is wholly this release too: one set, its page and every file byte for byte those of the server.
     await expect.poll(() => L.stored(page, token, 1000), { timeout: 20000 }).toBe(true);

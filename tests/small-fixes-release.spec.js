@@ -26,7 +26,10 @@ const sessions = async () => Object.values(await world.read(`rooms/${ROOM}/entri
 const near = (entry, name, from, to) => { expect(entry.activity).toBe(name); expect(Math.abs(entry.tsStart - from), `${name} start`).toBeLessThan(2000); expect(Math.abs(entry.ts - to), `${name} end`).toBeLessThan(2000); };
 /** What Ben can read. */
 const shared = () => world.read('uid_anna/shared');
-const total = async () => { const view = (await shared())?.partnerView; return (view?.today?.soFar ?? view?.soFar)?.deepMin ?? null; }; // inside the day with sharing ON
+const total = async () => { const view = (await shared())?.partnerView; return (view?.today?.soFar ?? view?.soFar)?.deepMin ?? null; }; // inside the day with sharing ON; a version from TASK-160 on sends none
+/** The deep minutes of today on her own device. */
+const own = page => page.evaluate(() => { const day = getDateInTZ(Date.now(), settings.timezone); return computeTodayHealth(squashTinyPCTimeFragments(getEntriesForDateWindow(day), day), day).deepMin; });
+const sendsTotals = page => page.evaluate(() => typeof PartnerViewModel.sharedRecordKeepingPlanning !== 'function');
 const holdsDay = record => !!(record?.partnerView?.today || record?.today?.priorities || record?.planUpdate || /Session|Secret|Anna work/.test(JSON.stringify(record || {})));
 
 /** Anna with one minute of today on the server; the device has opened `build` once and stored it. */
@@ -36,19 +39,19 @@ async function begin(build, sharing) {
   a.entries[`e_${ts}`] = { ...Object.values(a.entries)[0], id: ts, activity: SECRET, date: new Date(ts - 7 * 3600000).toISOString().slice(0, 10), tsStart: ts - MIN, ts, updatedAt: ts, blockIntervalMin: 1 };
   world = await lab.world({ anna: a, ben: L.account('ben', 'Ben work', 5) }); await world.seed('uid_anna/partnerUid', 'ben'); await world.seed('uid_ben/partnerUid', 'anna');
   d = await L.device(lab, 'anna'); const page = await open(); expect(await L.stored(page)).toBe(true);
-  await expect.poll(total, { timeout: 30000 }).toBe(1); await expect.poll(async () => holdsDay(await shared()), { timeout: 20000 }).toBe(sharing);
+  await expect.poll(async () => !!(await shared())?.publisher, { timeout: 30000 }).toBe(true); await expect.poll(total, { timeout: 30000 }).toBe(await sendsTotals(page) ? 1 : null); await expect.poll(() => own(page)).toBe(1); await expect.poll(async () => holdsDay(await shared()), { timeout: 20000 }).toBe(sharing);
   totals = []; watching = true; void (async () => { while (watching) { try { totals.push(await total()); } catch { /* the lab stops */ } await L.sleep(60); } })();
   return page;
 }
 const pressShare = async (page, on) => { await page.evaluate(() => showView('settings')); const tick = page.locator('#partner-share-daily-tasks'); await (on ? tick.check() : tick.uncheck()); await L.sleep(1500); await page.evaluate(() => showView('today')); };
-/** Everything that waited is on the server, and Ben reads the right total, never a lower one on the way. */
+/** Everything that waited is on the server, her own day has the right total, and Ben reads a total only while her app is an older one, never a lower one on the way. */
 async function arrived(page, count, sharing) {
   await expect.poll(async () => (await sessions()).length, { timeout: 30000 }).toBe(count); await L.settle(page);
   expect(await page.evaluate(() => [accountingHasPending(), window._accountingLegacyLoadError || null])).toEqual([false, null]);
   // The app adds the exact times and rounds once: 10:20 + 10:20 + 1:00 is 22 minutes, although the two entries say 10 min each. No tolerance.
   const minutes = Math.round((MIN + (await sessions()).filter(entry => entry.energy === 'deep').reduce((sum, entry) => sum + entry.ts - entry.tsStart, 0)) / MIN);
-  await expect.poll(total, { timeout: 30000 }).toBe(minutes); await expect.poll(async () => holdsDay(await shared()), { timeout: 20000 }).toBe(sharing);
-  const seen = totals.filter(value => value !== null); expect(seen.length).toBeGreaterThan(3); expect(seen.every((value, i) => !i || value >= seen[i - 1]), `Ben's total went down: ${[...new Set(seen)]}`).toBe(true);
+  await expect.poll(() => own(page), { timeout: 30000 }).toBe(minutes); await expect.poll(total, { timeout: 30000 }).toBe(await sendsTotals(page) ? minutes : null); await expect.poll(async () => holdsDay(await shared()), { timeout: 20000 }).toBe(sharing);
+  const seen = totals.filter(value => value !== null); expect(totals.length).toBeGreaterThan(3); expect(seen.every((value, i) => !i || value >= seen[i - 1]), `Ben's total went down: ${[...new Set(seen)]}`).toBe(true);
 }
 
 // THE WAY BACK: the merge is reverted, so the site serves the files of the release before, under their old addresses.
@@ -67,19 +70,19 @@ for (const [name, before, press] of [['OFF', false, null], ['ON', true, null], [
     lab.state.build = null; page = await open('server'); expect(await token(page), 'and forward again').toBe(mine); await arrived(page, 2, choice); expect(d.errors).toEqual([]);
   });
 
-test('the partner total is the exact time, rounded once: neither the rounded entries added up, nor a minute of the running task', async () => {
+test('the total of the day is the exact time, rounded once: neither the rounded entries added up, nor a minute of the running task', async () => {
   const page = await begin(BUILD, true), lengths = [10 * MIN + 20000, 10 * MIN + 20000, 10 * MIN + 40000]; let exact = MIN, rounded = 1;
   for (const [i, length] of lengths.entries()) {
     const from = await start(page, `Session ${i}`); await L.settle(page); await later((length - 4000 - (await now(page) - from)) / MIN); await L.sleep(1500); await page.evaluate(() => publishPublicStats()); await L.sleep(1000);
-    expect(await total(), 'the running task is not in it').toBe(Math.round(exact / MIN)); await expect.poll(async () => await now(page) - from, { intervals: [20] }).toBeGreaterThanOrEqual(length);
+    expect(await own(page), 'the running task is not in it').toBe(Math.round(exact / MIN)); await expect.poll(async () => await now(page) - from, { intervals: [20] }).toBeGreaterThanOrEqual(length);
     await stop(page); await expect.poll(async () => (await sessions()).length, { timeout: 30000 }).toBe(i + 1); const entry = (await sessions())[i]; exact += entry.ts - entry.tsStart; rounded += entry.blockIntervalMin;
     if (i === 1) expect([Math.round(exact / MIN), rounded], 'the two ways of adding differ here, so this case can tell them apart').toEqual([22, 21]);
-    await arrived(page, i + 1, true); expect(await total()).toBe(Math.round(exact / MIN)); test.info().annotations.push({ type: 'measured', description: JSON.stringify({ exact, rounded, partner: await total() }) });
+    await arrived(page, i + 1, true); expect(await own(page)).toBe(Math.round(exact / MIN)); test.info().annotations.push({ type: 'measured', description: JSON.stringify({ exact, rounded, own: await own(page) }) });
   }
   expect(d.errors).toEqual([]);
 });
 
-test('opened from the stored copy in two tabs, Stop in both in the same instant: logged once, and the partner total only rises to the right one', async () => {
+test('opened from the stored copy in two tabs, Stop in both in the same instant: logged once, and the total of the day is right', async () => {
   let page = await begin(null, true); const from = await start(page, 'Session A'); await L.settle(page); await page.close();
   await d.net('offline'); await later(1); page = await open('stored'); const two = await open('stored'); await later(9); await keepOn(page); await keepOn(two); await expect.poll(() => runs(two)).toBe(true);
   const at = await page.evaluate(() => performance.timeOrigin + performance.now()) + 1200;
@@ -90,7 +93,7 @@ test('opened from the stored copy in two tabs, Stop in both in the same instant:
   near((await sessions())[0], 'Session A', from, Math.min(...ends)); expect(await page.evaluate(() => accountingReviewItems().filter(item => item.loggable).length)).toBe(0); expect(d.errors).toEqual([]);
 });
 
-test('Stop kept because the other device had gone on: the partner total has only what is logged, and rises once that task ends', async () => {
+test('Stop kept because the other device had gone on: the total of the day has only what is logged, and rises once that task ends', async () => {
   const page = await begin(null, true); const pc = await L.device(lab, 'anna'); try {
     const other = (await pc.open()).page; await L.usable(other); const from = await start(other, 'Session A'); await L.settle(other); await expect.poll(() => runs(page), { timeout: 20000 }).toBe(true); await L.settle(page);
     // The two devices share one line in this lab, so only the phone's own browser goes offline. The app is open: opened without a connection it refuses to stop another device's session.
@@ -103,7 +106,7 @@ test('Stop kept because the other device had gone on: the partner total has only
   } finally { await pc.close(); }
 });
 
-test('opened from the stored copy during Focus: the chosen lengths are there, the next round has them once the connection is back, and both rounds reach the server and the partner total', async () => {
+test('opened from the stored copy during Focus: the chosen lengths are there, the next round has them once the connection is back, and both rounds reach the server and the total of the day', async () => {
   let page = await begin(null, true); await page.evaluate(() => { if (!_pomodoroAutoStart) togglePomodoroAutoStart(); enterFocusMode(); }); await expect(page.locator('#focus-task-input')).toBeFocused();
   await page.locator('#pomo-work-min').fill('12'); await page.locator('#pomo-break-min').fill('3'); await page.locator('#focus-task-input').fill('Deep reading'); await page.locator('#focus-start-btn').click(); await L.settle(page); const from = await world.read(`rooms/${ROOM}/timer/startedAt`); await page.close();
   await d.net('offline'); await later(1); page = await open('stored'); const lengths = () => page.evaluate(() => [document.getElementById('pomo-work-min').value, document.getElementById('pomo-break-min').value]); await expect.poll(lengths, { timeout: 20000 }).toEqual(['12', '3']);

@@ -211,23 +211,23 @@ test('B3: Make task frees a slot, Make priority is refused when full, and items 
   expect(after.Third).toEqual({ id: ids.Third, kind: 'task' });
 });
 
-test('B3: demoting keeps tracked linkage, and Partner View / focus goal follow the new kind', async ({ page }) => {
+test('B3: demoting keeps tracked linkage, and the priorities and focus goal follow the new kind', async ({ page }) => {
   await openApp(page);
   for (const task of ['Keep', 'Demote me']) await addPriority(page, task);
   const demoteId = await page.evaluate(() => window.PlanAuthority.items(window.PlanAuthority.current()).find(i => i.task === 'Demote me').id);
-  expect(await page.evaluate(() => buildPartnerViewPriorityInputs(currentPlanTarget()).map(p => p.title)))
+  expect(await page.evaluate(() => planPriorityItemsFor(currentPlanTarget()).map(p => p.task)))
     .toEqual(expect.arrayContaining(['Keep', 'Demote me']));
 
   await openStripEditor(page);
   await strip(page).locator('.plan-item', { hasText: 'Demote me' }).getByRole('button', { name: 'Make task' }).click();
 
   const state = await page.evaluate(id => ({
-    partner: buildPartnerViewPriorityInputs(currentPlanTarget()).map(p => p.title),
+    priorities: planPriorityItemsFor(currentPlanTarget()).map(p => p.task),
     commitment: (syncCommitmentFromPlan(), dailyCommitment),
     stillSameId: window.PlanAuthority.items(window.PlanAuthority.current()).some(i => i.id === id && i.kind === 'task'),
     trackedLookupWorks: typeof planTrackedMinFor(currentPlanTarget(), 'Demote me', id) === 'number',
   }), demoteId);
-  expect(state).toEqual({ partner: ['Keep'], commitment: 1, stillSameId: true, trackedLookupWorks: true });
+  expect(state).toEqual({ priorities: ['Keep'], commitment: 1, stillSameId: true, trackedLookupWorks: true });
 });
 
 test('B3: Prepare Tomorrow offers Make task / Make priority on the draft and enforces the cap', async ({ page }) => {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { computePlanningNumbers, donePercent, handMadeItemTime, planCutoffMs, planningBestText, planningStreakText, planningUnknownText, planningWindowText } from './planning-numbers.js';
 import { proposeDeadlineRevision } from './plan-by-deadline-model.js';
 import { resolveCivilBoundary, operationalDayId } from './personal-day-boundary-model.js';
-import { buildPartnerViewProjection, partnerPlanningSignature, partnerViewSignature, sharedUpdateKeepingPlanning, validatePartnerViewProjection } from './partner-view-model.js';
+import { buildPartnerViewProjection, partnerPlanningSignature, partnerViewSignature, sharedRecordKeepingPlanning, validatePartnerViewProjection } from './partner-view-model.js';
 import { createPlanAuthority } from './plan-authority.js';
 import { createPlanByDeadlineRepository } from './plan-by-deadline-repository.js';
 import { mergeCalendarPlanRecords } from './calendar-plan-model.js';
@@ -467,7 +467,7 @@ test('partner field: numbers and dates only, only beside a shared list, same sig
   assert.equal(partnerViewSignature(project(stamped())), partnerViewSignature(sent), 'time alone causes no write');
   assert.equal(partnerPlanningSignature(project(stamped()).planning), partnerPlanningSignature(sent.planning));
   assert.notEqual(partnerPlanningSignature(shareable()), partnerPlanningSignature(sent.planning));
-  assert.equal(project(stamped(), null).planning, undefined);
+  assert.equal(project(stamped(), null), null);
   assert.equal(validatePartnerViewProjection({ today: { dateKey: '2026-12-16' }, planning: sent.planning }), null, 'without the consent marker nothing is read');
   assert.equal(project({ status: 'paused' }).planning, undefined);
   assert.deepEqual(project(shareable({ note: 'SECRET', days7: window({ title: 'SECRET' }) })).planning, shareable());
@@ -484,16 +484,10 @@ test('malformed or impossible partner numbers are refused whole', () => {
   for (const value of bad) assert.equal(read(value), undefined, JSON.stringify(value));
 });
 
-test('while the numbers are not known, an update leaves the last good ones and replaces everything else', () => {
-  const planUpdate = { basedOn: 1 }, before = { schemaVersion: 1, publisher: { updatedAt: 1 }, today: { dateKey: NEXT }, tomorrow: {}, planUpdate, partnerView: { ...project(shareable()), previousDay: { dateKey: D } } };
-  const partnerView = project(undefined, [{ id: 'a', title: 'x' }]);
-  const payload = { schemaVersion: 1, publisher: { updatedAt: 2 }, today: { dateKey: '2026-12-16' }, tomorrow: { dateKey: '2026-12-17' }, partnerView };
-  const after = structuredClone(before);
-  for (const [path, value] of Object.entries(sharedUpdateKeepingPlanning(payload))) {
-    const keys = path.split('/'), last = keys.pop(), node = keys.reduce((at, key) => at[key], after);
-    if (value === null) delete node[last]; else node[last] = value;
-  }
-  assert.deepEqual(after, { ...payload, partnerView: { ...partnerView, planning: shareable() } });
+test('while the numbers are not known, the last good ones stay and everything else is replaced', () => {
+  const before = { schemaVersion: 1, publisher: { updatedAt: 1 }, today: { dateKey: NEXT }, tomorrow: {}, planUpdate: { basedOn: 1 }, partnerView: { ...project(shareable()), previousDay: { dateKey: D } } };
+  const payload = { schemaVersion: 1, publisher: { updatedAt: 2 }, today: { dateKey: '2026-12-16' }, partnerView: project(undefined, [{ id: 'a', title: 'x' }]) };
+  assert.deepEqual(sharedRecordKeepingPlanning(payload, before), { ...payload, partnerView: { ...payload.partnerView, planning: shareable() } });
 });
 
 test('partner states: hidden when sharing is off, marked when old, never a guess', () => {

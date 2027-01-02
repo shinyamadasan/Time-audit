@@ -23,6 +23,10 @@ const HOLD = (file, text) => file !== 'storage.js' ? text : swap(swap(text,
 const person = (uid, sharing) => { const a = L.account(uid, `${uid} work`, uid === 'anna' ? 12 : 5), ts = Date.now() - 60000, at = Date.now() - 3600000;
   a.settings = { ...a.settings, partnerShareDailyTasks: sharing, _savedAt: at };
   a.entries[`e_${ts}`] = { ...Object.values(a.entries)[0], id: ts, activity: SECRET, date: new Date(ts - 7 * 3600000).toISOString().slice(0, 10), tsStart: ts - 60000, ts, updatedAt: ts, blockIntervalMin: 1 };
+  /* The list of today is what the partner gets (TASK-160), so the day in these tests is a task. */
+  const key = new Date(Date.now() - 7 * 3600000).toISOString().slice(0, 10), day = Date.parse(`${key}T00:00:00-07:00`), since = day - 20 * 86400000;
+  a.calendarPlanAuthority = { [`ca1-${uid}`]: { schemaVersion: 1, id: `ca1-${uid}`, activationDate: new Date(since - 7 * 3600000).toISOString().slice(0, 10), activatedAtMs: since + 3600000, timezone: 'America/Phoenix', deviceId: 'other' } };
+  a.calendarPlans = { [`cal1:${key}`]: { createdAt: day, updatedAt: day, timezone: 'America/Phoenix', items: [{ id: 'w1', task: SECRET, kind: 'task', when: '', done: false, doneAt: null, updatedAt: day, updatedBy: 'other' }] } };
   return a; };
 const record = (uid = 'anna') => world.read(`uid_${uid}/shared`);
 const holdsDay = shared => !!(shared?.partnerView?.today || shared?.today?.priorities || shared?.planUpdate || JSON.stringify(shared || {}).includes(SECRET));
@@ -35,9 +39,9 @@ async function begin(sharing = true) {
 }
 /** Another device, with this version: OFF is on the server, and the record holds no day. */
 async function offElsewhere(uid = 'anna') {
-  const path = `rooms/uid_${uid}/settings`, at = Date.now(), { schemaVersion, publisher, today, tomorrow } = await record(uid);
+  const path = `rooms/uid_${uid}/settings`, at = Date.now(), { schemaVersion, publisher, today } = await record(uid);
   await world.seed(path, { ...(await world.read(path)), partnerShareDailyTasks: false, _partnerShareChoice: { at, on: false }, _savedAt: at, _savedId: 'other' });
-  await world.seed(`uid_${uid}/shared`, { schemaVersion, publisher, today: { dateKey: today.dateKey }, tomorrow: { dateKey: tomorrow.dateKey, prepStatus: tomorrow.prepStatus } });
+  await world.seed(`uid_${uid}/shared`, { schemaVersion, publisher, today: { dateKey: today.dateKey } });
 }
 /** Reads the record all the time. `days`: how often it held something of the day. */
 function watch(uid = 'anna') { const seen = { reads: 0, days: 0, clean: 0 }; let on = true;
@@ -112,7 +116,7 @@ test('back online with a changed day template still waiting: the answer to it is
   await begin(); const { page } = await d.open({ count: 13 }); await L.settle(page); await L.sleep(1500);
   await d.net('offline'); await page.waitForFunction(() => !_planningSync.heard.has('live'), null, { timeout: 90000 });
   await page.evaluate(() => { settings.templates = [{ id: 't1', activity: 'Lunch', startTime: '12:00', endTime: '13:00', energy: 'recovery' }]; templatesChanged(); persist(); syncTemplates();
-    const at = Date.now() - 30000; entries.unshift({ ...entries[0], id: at, ts: at, tsStart: at - 600000, activity: 'Secret walk home' }); // so that there is something new to send
+    const at = Date.now() - 30000; entries.unshift({ ...entries[0], id: at, ts: at, tsStart: at - 600000, activity: 'Secret walk home' }); PlanAuthority.addItem({ destination: PlanAuthority.current(), item: createPlanItem('Secret walk home', '', 'task') }); // so that there is something new to send
     // the order: the server's settings come a little later than the own answer
     globalThis.__early = []; const real = publishSharedAccountability; publishSharedAccountability = function () { const before = _lastSharedPayloadSignature, on = settings.partnerShareDailyTasks; real(); if (on === true && before !== _lastSharedPayloadSignature) __early.push(on); }; });
   await offElsewhere(); const eye = watch(); await d.net('on');
@@ -125,6 +129,6 @@ test('with ON the day stays shared through every start: never a record without i
   await go(page); await expect.poll(async () => (await record()).publisher.updatedAt, { timeout: 30000 }).toBeGreaterThan(before);
   await L.sleep(2500); const seen = await eye.stop(); expect(seen.clean, 'reads without the day').toBe(0); expect(seen.days).toBeGreaterThan(20);
   expect(await world.read('rooms/uid_anna/settings/partnerShareDailyTasks')).toBe(true);
-  await page.evaluate(() => { const at = Date.now() - 1000; entries.unshift({ ...entries[0], id: at, ts: at, tsStart: at - 600000, activity: 'Secret walk home' }); publishPublicStats(); });
+  await page.evaluate(() => { PlanAuthority.addItem({ destination: PlanAuthority.current(), item: createPlanItem('Secret walk home', '', 'task') }); publishSharedAccountability(); });
   await expect.poll(async () => JSON.stringify(await record()).includes('Secret walk home')).toBe(true); // and goes on being shared
 });
