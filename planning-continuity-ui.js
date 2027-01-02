@@ -1331,7 +1331,7 @@ function ignoreSecondTap(event) {
   lastPress = event.detail ? { x: event.clientX, y: event.clientY } : null;
 }
 function holdSecondTap() { opener = lastPress && globalThis.event?.type === 'click' ? { ...lastPress, at: performance.now() } : null; }
-/** Brings the form in the My priorities card into view, whole, with the keyboard in its first field. */
+/** Brings the form in the My tasks card into view, whole, with the keyboard in its first field. */
 const showAddForm = () => showForm(addHost());
 function showForm(host) {
   opener = lastPress && globalThis.event?.type === 'click' ? { ...lastPress, at: performance.now() } : null;
@@ -1656,7 +1656,7 @@ if (typeof window !== 'undefined') {
       render();
       section()?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     },
-    /** TASK-116: the same form, opened in the My priorities card instead of inside the closed tools. */
+    /** TASK-116: the same form, opened in the My tasks card instead of inside the closed tools. */
     addForToday() {
       if (keepUnsaved()) return;
       state.itemForm = { type: 'task', host: 'today', anchorDayId: authority()?.current()?.id, followsToday: true, dateTouched: false };

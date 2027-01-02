@@ -528,53 +528,33 @@ test('a same-clock-time proposal in a DIFFERENT timezone is never classified as 
   await expect(panel(page).getByRole('button', { name: 'Save personal day start' })).toBeEnabled();
 });
 
-// ── Partner View terminology (provenance-neutral correction) ────────────────
-//
-// The shared wire payload (shared-accountability-model.js / partner-view-model.js)
-// carries no publisher boundary flag — adding one would be a Partner View
-// data-selection/allowlist change, explicitly out of scope. The PRIOR "final
-// correction" read this device's own personalDayBoundaryConfigured() as a
-// stand-in for the publisher's configuration, which is wrong whenever the two
-// differ (publisher custom / viewer legacy, or publisher legacy / viewer
-// custom — either way the label described this device, not the data actually
-// being shown). Partner View's publisher-upcoming-plan label is now the fixed,
-// provenance-neutral "Upcoming plan" — it never branches on
-// personalDayBoundaryConfigured(), viewer boundary status, viewer
-// target.store, or any other local/viewer signal, so it cannot mislabel the
-// publisher's plan regardless of either party's configuration.
+// ── The partner's line on My Day never describes their plan with this device's own setting ──
+// The shared record does not say how the publisher's day starts. Since TASK-159 the line holds the planning streak and Nudge only.
 
-async function seedAndOpenPartnerView(page, { todayDateKey, timezone }) {
-  await page.evaluate(() => localStorage.setItem('ta3-partner-uid', 'partner-1'));
+async function seedPartnerLine(page, { todayDateKey, timezone }) {
   await page.evaluate(({ todayDateKey, timezone }) => {
+    localStorage.setItem('ta3-partner-uid', 'partner-1');
     partnerShared = {
       schemaVersion: 1,
       publisher: { timezone, dateKey: todayDateKey, updatedAt: Date.now(), displayName: 'Partner' },
       today: { dateKey: todayDateKey, priorities: [] },
       tomorrow: { dateKey: todayDateKey, prepStatus: 'not-prepared' }
     };
-    partnerViewShared = {
-      today: { dateKey: todayDateKey, priorities: [], soFar: { deepMin: 0, wasteMin: 0 }, timeline: [] },
-      tomorrow: { dateKey: todayDateKey, priorities: [] }
-    };
     renderPartnerCard();
-    openPartnerView();
   }, { todayDateKey, timezone });
 }
+const expectNeutralLine = async (page) => {
+  await expect(page.locator('#partner-card').getByRole('button')).toHaveCount(1); // Nudge
+  for (const words of ['Not planned', 'Tomorrow:', 'Next personal day']) await expect(page.locator('#partner-card')).not.toContainText(words);
+};
 
-test('a legacy-viewer device reads the neutral "Upcoming plan" label for a representative Partner payload', async ({ page }) => {
+test('a legacy-viewer device: the partner line does not describe their plan', async ({ page }) => {
   await openApp(page);
-  await seedAndOpenPartnerView(page, { todayDateKey: '2026-09-16', timezone: TZ });
-  await expect(page.locator('#partner-card')).toContainText('Partner · Not planned');
-  await expect(page.locator('#partner-card')).not.toContainText('Tomorrow:');
-  await expect(page.locator('#partner-card')).not.toContainText('Next personal day');
-  const screenText = await page.locator('#partner-view-screen').textContent();
-  expect(screenText).toContain('Upcoming plan');
-  expect(screenText).toContain('No upcoming plan yet');
-  expect(screenText).not.toContain('No plan for tomorrow yet');
-  expect(screenText).not.toContain('Next personal day');
+  await seedPartnerLine(page, { todayDateKey: '2026-09-16', timezone: TZ });
+  await expectNeutralLine(page);
 });
 
-test('a custom-boundary-viewer device reads the EXACT SAME neutral "Upcoming plan" label for the SAME representative Partner payload — viewer configuration cannot change how publisher data is described', async ({ page }) => {
+test('a custom-boundary-viewer device: the partner line says the same, and the own surfaces follow the own boundary', async ({ page }) => {
   await openApp(page, { now: Date.parse('2026-09-15T22:00:00Z') }); // 06:00 Asia/Manila 2026-09-16
   await openSettings(page);
   await panel(page).locator('[data-pdb-input="time"]').fill('18:00');
@@ -584,15 +564,8 @@ test('a custom-boundary-viewer device reads the EXACT SAME neutral "Upcoming pla
 
   // Same seeded payload, same dateKey/timezone, as the legacy-viewer case above —
   // only this device's own boundary configuration differs.
-  await seedAndOpenPartnerView(page, { todayDateKey: '2026-09-16', timezone: TZ });
-  await expect(page.locator('#partner-card')).toContainText('Partner · Not planned');
-  await expect(page.locator('#partner-card')).not.toContainText('Tomorrow:');
-  await expect(page.locator('#partner-card')).not.toContainText('Next personal day');
-  const screenText = await page.locator('#partner-view-screen').textContent();
-  expect(screenText).toContain('Upcoming plan');
-  expect(screenText).toContain('No upcoming plan yet');
-  expect(screenText).not.toContain('No plan for tomorrow yet');
-  expect(screenText).not.toContain('Next personal day');
+  await seedPartnerLine(page, { todayDateKey: '2026-09-16', timezone: TZ });
+  await expectNeutralLine(page);
 
   // The OWNER's own single-device surfaces are unaffected by this fix and
   // still correctly reflect this device's own custom boundary.

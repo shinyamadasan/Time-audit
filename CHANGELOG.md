@@ -9085,3 +9085,9 @@ Closed too early: `noteTick()`, `tellLostTicks()` in planning-continuity-ui.js. 
 After the first review (eleven findings, all fixed): no early tick when it cannot be noted (storage full); a tick that the plan did not take because midnight passed is said; refusals stay beside a newer "saved", with the names;
 OK removes only what the message named; all names are listed; "Not known yet" instead of "Not saved" while the server cannot be asked; a waiting tick belongs to one account, day and task (`planTickShown()` is now `planTickWaits()`);
 two windows do not tell the same; "Completed (n)" counts only saved ticks; an Undo shows at once in the list "Completed" too; the tick button is marked as not available while the timer stops.
+
+## TASK-159 - 2027-01-02 - the page of the partner's day is removed
+index.html: no "View day", no `#partner-view-screen`, none of its functions; the partner's line is the planning streak and Nudge. `PARTNER_SEES` has `also` and `alsoAlways`: sent, but not shown.
+household-my-day.js: the "Not shared" text no longer points to that page. storage.js, focus-mode.js, learning-finish-ui.js: calls and selectors for it are gone. partner-view.css holds only the Settings part.
+What is sent and stored for the partner is unchanged.
+Two texts, asked for by the Orchestrator chat to finish TASK-156 and TASK-154: the heading "My priorities" is "My tasks", because all tasks stand there; "Accounting is unconfirmed..." is "Not confirmed yet. Your change is kept on this device. Saving and editing wait until it is confirmed." The same box, rule and "Check now".

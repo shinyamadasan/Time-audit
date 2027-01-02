@@ -205,7 +205,7 @@ for (const device of [PC, PHONE]) for (const zoom of [100, 200]) for (const kind
 // 200% browser zoom. Measured as the screen opens, before anyone scrolls. "Unconfirmed" is the app's own notice when the server does not answer.
 const SHORT = [[360, 560], [360, 616], [360, 640], [1280, 600], [640, 450]];
 const unanswered = page => page.evaluate(() => { window.__timeAckDropPatch = true; });
-const unconfirmed = page => expect(page.locator('#status-dock')).toContainText('Accounting is unconfirmed', { timeout: 15000 });
+const unconfirmed = page => expect(page.locator('#status-dock')).toContainText('Not confirmed yet', { timeout: 15000 });
 async function expectControls(page, state, names) {
   await settled(page);
   let seen = await controls(page);
@@ -686,7 +686,6 @@ const ABOVE = {
   'log past': [() => { document.getElementById('retro-overlay').classList.add('open'); }, '#retro-start'],
   'focus blocker': [() => showFocusBlocker(), '.fbo-return'],
   'week share (inside My Day)': [() => { showView('week'); document.getElementById('week-share-overlay').classList.add('open'); }, '#week-share-overlay button >> nth=0'],
-  'partner view (inside My Day)': [() => { showView('today'); document.querySelectorAll('.view').forEach(view => view.contains(document.getElementById('partner-view-screen')) && view.classList.add('active')); const el = document.getElementById('partner-view-screen'); el.hidden = false; el.innerHTML = '<button type="button">Close partner view</button>'; }, '#partner-view-screen button'],
   'Undo notice (inside My Day)': [() => { document.getElementById('view-today').insertAdjacentHTML('beforeend', '<div class="pc-completion-toast" role="status"><span>Done</span><button type="button">Undo</button></div>'); }, '.pc-completion-toast button'],
   'plan tomorrow': [() => openPlanTomorrow(), '#plan-tomorrow-overlay button:visible >> nth=0'],
   'a dialog inside My Day': [() => document.getElementById('routine-manager').showModal(), '#routine-manager button >> nth=0'],

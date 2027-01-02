@@ -3034,3 +3034,13 @@ timer runs after the timer was stopped (0.9 s at 700 ms). The screen waited for 
   listed, OK removes only what the message named, and of several open windows one tells it (Web Lock `ta3-lost-ticks:<room>`).
 
 Not done: fewer calls. The reading after a receipt (one call) stays, because it is the check. A faster answer of the server itself would need a change of the Function.
+
+## 104. The page of the partner's day is removed; what is sent stays as it is (TASK-159, January 2, 2027)
+
+The owner does not use "View day". The button, its page and the line "name - Not planned" are gone.
+
+- **Only shown there:** the partner's activity timeline, their deep work and waste totals, their top 3 of tomorrow and whether tomorrow is planned. The tasks of today and the planning numbers are on My Day.
+- **Still sent.** Stopping it changes what one person gives another, so it is the owner's decision. Settings now lists it apart: "Also sent, but not shown in the app".
+- **To stop the timeline** (not done): leave `today.timeline` out of the record in `buildPartnerViewProjectionForPublish()` and its line out of `PARTNER_SEES`. Each update replaces the whole
+  record, so the old timeline goes with the next one. `firebase.rules.json` and the Functions stay. The totals, tomorrow and the top 3 can go the same way; an app version that still has the page would show them as empty.
+- `formatFreshness()` had no other reader and is removed.

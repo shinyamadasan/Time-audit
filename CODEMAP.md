@@ -28,7 +28,7 @@
 - TASK-124 (DECISIONS #87), sharing OFF sends no day: `sharedPayloadWithoutDay()` (shared-accountability-model.js) and
   `partnerViewWithoutDay()` (partner-view-model.js) make the OFF record in `publishSharedAccountability()`; `validatePartnerViewProjection()`
   gives only `{soFar}` without the consent mark. `sharingChoiceHeard()` (storage.js): the server's choice is known, for this account, since the last connect. `sendSharedDay()` (storage.js): the only sender of the day, a transaction, because the SDK repeats a set() after a reconnect. `partnerEntriesKnown()` (storage.js, TASK-141): her entries are here from the server, after the last connect and the last change of them, so totals may go; `partnerEntriesLoaded(link)` is called by `markAccountingConfirmedSync()` (index.html), `publishWhatWaited()` sends what waited. index.html: `sharesDay()` (is any of the day in the record), `removeOldDay()` (the Settings
-  card replaces an old form, once per record), "Not shared" branch in `renderPartnerViewScreen()`; `watchPartnerSees()` asks every minute.
+  card replaces an old form, once per record), no page of the partner's day since TASK-159 (DECISIONS #104), so the timeline, totals, top 3 and tomorrow are sent and not shown (`PARTNER_SEES.also*`); `watchPartnerSees()` asks every minute.
 - Tests: `tests/household-my-day.spec.js` with `tests/household-env.mjs` uses synthetic identities and
   real RTDB/Meal Prep emulators; Node model/config suites remain registered in npm test.
 - TASK-067 partner plan refresh: `partner-plan-update-model.js` (ES module, `globalThis.PartnerPlanUpdateModel`;

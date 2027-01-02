@@ -1647,7 +1647,6 @@ function initAutoSync() {
       // account's partner data visible.
       partnerViewShared = null;
       partnerPlanUpdateShared = null;
-      if (typeof closePartnerView === 'function') closePartnerView();
       fbRoomRef = null; roomCode = '';
       // No account owns local state now: drop the previous account's entries/settings/plans
       // from memory (its slots stay stored) and make every older listener/callback inert.
@@ -2698,7 +2697,6 @@ function initPartnerSharedListener(partnerUid) {
     const PU = globalThis.PartnerPlanUpdateModel;
     partnerPlanUpdateShared = PU ? PU.validatePartnerPlanUpdate(raw && raw.planUpdate) : null;
     if (typeof renderPartnerCard === 'function') renderPartnerCard();
-    if (typeof renderPartnerViewScreen === 'function') renderPartnerViewScreen();
     refresh();
   }, () => { readState.state = 'denied'; refresh(); });
 }
@@ -2837,7 +2835,6 @@ function clearPartnerLink() {
   _pairAwaitingAccept = false;
   if (_partnerListener) { _partnerListener.off(); _partnerListener = null; }
   if (_partnerSharedListener) { _partnerSharedListener.off(); _partnerSharedListener = null; }
-  if (typeof closePartnerView === 'function') closePartnerView();
   renderPartnerCardSafe(); renderPartnerSettingsSafe();
 }
 
@@ -2852,7 +2849,6 @@ function teardownPartnerLink() {
   partnerPlanUpdateShared = null;
   _pendingPairClaim = null;
   _pairAwaitingAccept = false;
-  if (typeof closePartnerView === 'function') closePartnerView();
 }
 
 function syncIntention(val) {

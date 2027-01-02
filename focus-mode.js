@@ -1567,12 +1567,12 @@ function handleFocusKey(e) {
   let wasOpen = false, opener = null, itemId = null;
   const shown = el => el.getClientRects().length > 0 && (!el.checkVisibility || el.checkVisibility({ checkOpacity: !isOpen(), checkVisibilityCSS: true })); // a closed panel is only transparent
   const above = () => !!document.querySelector('[class*="overlay"].open, .focus-block-overlay.show, dialog[open]') ||
-    ['recovery-overlay', 'signin-overlay', 'partner-view-screen'].some(id => document.getElementById(id)?.getClientRects().length > 0);
+    ['recovery-overlay', 'signin-overlay'].some(id => document.getElementById(id)?.getClientRects().length > 0);
   // Nowhere, on a control that is gone, or behind the screen. Anything else (a dialog, a prompt above Focus) keeps the keyboard.
   const adrift = () => {
     const at = document.activeElement;
     return !at || at === document.body || !shown(at) || (isOpen()
-      ? !!at.closest('#desktop-layout, .nav') && !at.closest('dialog, #partner-view-screen, #week-share-overlay, .pc-completion-toast')
+      ? !!at.closest('#desktop-layout, .nav') && !at.closest('dialog, #week-share-overlay, .pc-completion-toast')
       : screen.contains(at));
   };
   const enter = () => { if (isOpen() && adrift()) screen.focus({ preventScroll: true }); };

@@ -1447,7 +1447,6 @@ button, a, [role="button"],
 .partner-avatar{width:36px;height:36px;border-radius:50%;background:var(--deep-dim);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
 .partner-info{flex:1;min-width:0}
 .partner-name{font-size:13px;font-weight:600;color:var(--text)}
-.partner-stats{font-size:11px;color:var(--muted);margin-top:2px}
 
 /* ── Desktop panels (left + right) ── */
 #side-panel,#left-panel{display:none}

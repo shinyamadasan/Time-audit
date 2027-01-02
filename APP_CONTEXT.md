@@ -733,7 +733,7 @@ of this milestone's broadened scope. No Firebase rule changed.
   (`.read`/`.write` on the `shared` node itself, no nested per-child rule) already
   covers any new descendant, `partnerView` included — reciprocal-partner-read,
   owner-write, verified via `firebase-rules.test.js` (unmodified, still 14/14).
-- **UI**: `#partner-card` gains a **"View day"** button (the quick-glance card is
+- **UI** (removed January 2, 2027, TASK-159; the record is still sent): `#partner-card` gains a **"View day"** button (the quick-glance card is
   otherwise unchanged). Opens a new full-screen, read-only `#partner-view-screen`
   (own module CSS, `partner-view.css`) — a banner reading `Viewing <name>` / `Read
   only` + `Back to my day`, then Today's priorities, So Far, Timeline, and Tomorrow,

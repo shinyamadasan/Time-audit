@@ -154,7 +154,7 @@ TASK-127 is in the time release before this one; without it this step fails.
 ## 12aa. Sharing with a partner (TASK-124), two accounts, all devices on this version
 
 - [ ] Settings › Partner, untick "Share my tasks, activities and planning numbers" → the list has three lines (totals, if tomorrow is planned, name and update) and says "Saved. This list is up to date."
-- [ ] Partner's phone: "View day" says "Not shared" and shows only deep and waste time; the My Day card also says "Not shared", never "nothing done"
+- [ ] Partner's phone: the My Day card says "Not shared", never "nothing done"; there is no "View day"
 - [ ] Airplane mode, untick → the card says the choice is not online yet; back online → "Saved", and the partner's page changes by itself
 - [ ] Tick it again → the partner sees tasks, timeline, priorities and numbers as before
 

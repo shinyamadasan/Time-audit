@@ -166,7 +166,7 @@ for (const [source, build] of [['app publish', published], ['plan update', planU
   });
 }
 
-test('no other surface treats the kept plan as current: own list, counts, planning, partner line and partner day', async ({browser}) => {
+test('no other surface treats the kept plan as current: own list, counts, planning and partner line', async ({browser}) => {
   await env.rtdb.seed(SHARED, null);
   const view = await open(browser, {now: MIDNIGHT + HOUR});
   const {context, page} = view;
@@ -189,10 +189,7 @@ test('no other surface treats the kept plan as current: own list, counts, planni
     await expect(page.locator('#household-numbers-partner')).toHaveCount(1);
     // Her numbers column (TASK-107) does change when her update arrives; it holds numbers only, never a task.
     for (const title of TITLES) await expect(page.locator('#household-numbers-partner')).not.toContainText(title);
-    await expect(page.locator('#partner-card .partner-stats')).toHaveText('Alyssa · No current update');
-    await page.evaluate(() => openPartnerView());
-    await expect(page.locator('#partner-view-screen')).toContainText('No current update');
-    for (const title of TITLES) await expect(page.locator('#partner-view-screen')).not.toContainText(title);
+    for (const title of TITLES) await expect(page.locator('#partner-card')).not.toContainText(title);
   } finally { await context.close(); }
 });
 

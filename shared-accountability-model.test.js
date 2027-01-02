@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   deriveTodayItemStatus, deriveTomorrowPrepStatus, dateKeyInTimezone, isSharedTodayFresh,
-  formatFreshness, buildSharedPayload, sharedPayloadWithoutDay, sharedPayloadSignature, validateSharedPayload
+  buildSharedPayload, sharedPayloadWithoutDay, sharedPayloadSignature, validateSharedPayload
 } from './shared-accountability-model.js';
 
 // ── STATUS TESTS (mandatory) ────────────────────────────────────────────────
@@ -93,14 +93,6 @@ test('an invalid-but-present publisher timezone fails safe to "not fresh" instea
 test('control: a well-formed publisher timezone with the current publisher day still renders fresh', () => {
   const now = Date.parse('2026-09-11T08:00:00Z'); // 2026-09-11 16:00 in Manila
   assert.equal(isSharedTodayFresh(now, 'Asia/Manila', '2026-09-11'), true);
-});
-
-test('freshness copy stays coarse and never shows raw timestamps or "last seen"', () => {
-  const now = 1_000_000_000;
-  assert.equal(formatFreshness(now, now - 2 * 60 * 1000), 'Updated recently');
-  assert.equal(formatFreshness(now, now - 40 * 60 * 1000), 'Updated 40m ago');
-  assert.equal(formatFreshness(now, now - 3 * 60 * 60 * 1000), 'Updated 3h ago');
-  assert.equal(formatFreshness(now, now - 2 * 24 * 60 * 60 * 1000), 'Updated 2d ago');
 });
 
 // ── PRIVACY ALLOWLIST TEST (mandatory) ──────────────────────────────────────

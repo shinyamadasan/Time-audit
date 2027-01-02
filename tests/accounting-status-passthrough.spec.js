@@ -95,7 +95,7 @@ for (const uid of ['alice', 'bob']) {
       const world = await emulator.fresh(rules), online = await unconfirmed(page, world, uid);
       const status = page.locator('#time-ack-status');
       await expect(status).toBeVisible({ timeout: 15_000 }); // TASK-154: after 10 real seconds
-      await expect(status).toContainText('Accounting is unconfirmed');
+      await expect(status).toContainText('Not confirmed yet');
       await expect(page.locator('#timer-status')).toHaveText('Not synced yet'); // TASK-154: in the running card, no second box
       await expect(page.locator('#ordinary-provisional')).toBeHidden();
 

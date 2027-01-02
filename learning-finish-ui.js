@@ -427,7 +427,7 @@ export function createLearningFinish({
   }
   /** Another dialog, form or prompt of the app is on screen. The closed ones are either not displayed or let clicks through. Focus is not one. */
   function covered() {
-    return [...document.querySelectorAll('dialog[open], [id$="-overlay"]:not(#focus-overlay), .partner-view-screen')].some(onScreen);
+    return [...document.querySelectorAll('dialog[open], [id$="-overlay"]:not(#focus-overlay)')].some(onScreen);
   }
   function onScreen(el) {
     const style = getComputedStyle(el);

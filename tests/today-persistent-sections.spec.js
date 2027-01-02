@@ -116,8 +116,7 @@ async function openApp(page, { entries = [], plans = {}, settings = {}, partnerU
     if (stubSharedModel) {
       window.SharedAccountabilityModel = {
         validateSharedPayload: p => p || null,
-        isSharedTodayFresh: () => true,
-        formatFreshness: () => 'Updated recently'
+        isSharedTodayFresh: () => true
       };
     }
   }, { entries, plans, settings: baseSettings(settings), partnerUid, prefs, stubSharedModel });
@@ -182,10 +181,12 @@ test.describe('Today Persistent Sections V1', () => {
     await expect(page.locator('#partner-card')).toContainText(/planning streak/i);
   });
 
-  test('H: View day still opens the existing Partner View', async ({ page }) => {
+  test('H: the partner line holds the planning streak and Nudge, and nothing opens a page of their day', async ({ page }) => {
     await openApp(page, { partnerUid: 'partner-1' });
-    await page.getByRole('button', { name: 'View day', exact: true }).click();
-    await expect(page.locator('#partner-view-screen')).toBeVisible();
+    await expect(page.locator('#partner-card').getByRole('button')).toHaveText([/Nudge/]);
+    await expect(page.getByText('View day', { exact: true })).toHaveCount(0);
+    await expect(page.locator('#partner-view-screen')).toHaveCount(0);
+    expect(await page.evaluate(() => typeof globalThis.openPartnerView)).toBe('undefined');
   });
 
   test('I: existing Nudge control still renders and is clickable', async ({ page }) => {
@@ -194,7 +195,7 @@ test.describe('Today Persistent Sections V1', () => {
     await expect(nudgeOrNudged.first()).toBeVisible();
   });
 
-  test('J: an expanded Accountability shows the latest partner state, not a stale snapshot from before it was collapsed', async ({ page }) => {
+  test('J: a live update of the partner never brings their name, status or tasks into this line', async ({ page }) => {
     await openApp(page, { partnerUid: 'partner-1', stubSharedModel: true });
     await page.evaluate(() => {
       partnerShared = {
@@ -204,7 +205,7 @@ test.describe('Today Persistent Sections V1', () => {
       };
       renderPartnerCard();
     });
-    await expect(page.locator('#partner-card')).toContainText('Alyssa · Not planned');
+    await expect(page.locator('#partner-card')).not.toContainText(/Alyssa|Not planned/);
 
     // A live update refreshes the compact status without requiring expansion.
     await page.evaluate(() => {
@@ -216,8 +217,8 @@ test.describe('Today Persistent Sections V1', () => {
       renderPartnerCard();
     });
 
-    await expect(page.locator('#partner-card')).toContainText('Alyssa · Planned');
-    await expect(page.locator('#partner-card')).not.toContainText('First task');
+    await expect(page.locator('#partner-card')).not.toContainText(/Alyssa|Planned|First task|Second task/);
+    await expect(page.locator('#partner-card').getByRole('button')).toHaveText([/Nudge/]);
   });
 
   test('K: aria-expanded reflects true state and keyboard toggles it', async ({ page }) => {
@@ -225,7 +226,7 @@ test.describe('Today Persistent Sections V1', () => {
     await expect(page.getByRole('button', { name: 'Previous My Day' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Next My Day' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Choose My Day date' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'View day', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Nudge/ })).toBeVisible();
   });
 
   test('no horizontal overflow and adequate tap targets at mobile width', async ({ page }) => {
@@ -235,7 +236,7 @@ test.describe('Today Persistent Sections V1', () => {
     expect(overflow).toBe(false);
     const calendarBox = await page.getByRole('button', { name: 'Choose My Day date' }).boundingBox();
     expect(calendarBox.height).toBeGreaterThanOrEqual(40);
-    const partnerBox = await page.getByRole('button', { name: 'View day', exact: true }).boundingBox();
+    const partnerBox = await page.getByRole('button', { name: /Nudge/ }).boundingBox();
     expect(partnerBox.height).toBeGreaterThanOrEqual(40);
   });
 });
