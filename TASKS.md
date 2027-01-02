@@ -6772,27 +6772,6 @@ stop and ask: saved tasks, sessions, SOP links or tracked time could be lost or 
 review: Codex, independent, nine rounds; round 9 APPROVED d7767d0a (app code 7b3a06d1).
 released 2027-01-01 (d7767d0a) on the owner's own yes ("yes, to all", Orchestrator chat); hosted run 53117037085 green, 16 of 16, attempt 2, before it; 125 of 125 live files match.
 
-### TASK-158 - A tick shows at once
-status: review
-owner: claude (at the owner's request); independent review by Codex
-source: owner-direct (the owner's own message read in the Orchestrator chat, thread 8544d97b-3751-4e3d-a478-b73763621991)
-priority: P1
-depends-on: TASK-156
-context: 2027-01-02, message e79d64bf-2aec-47f9-b7be-d7ab7d848184: "also when i tick task done, its still too slow to save. lets make that faster without comprimising anything".
-files: index.html, household-my-day.js, planning-continuity-ui.js, task-completion-sync.js, www mirrors, tests
-
-goal: a tick, and an Undo of it, shows at the press in every list; saving and checking go on behind it.
-acceptance:
-  - [x] the tick shows within 100 ms in today's lists (also while the timer of that task is being stopped) and in yesterday's; others can be ticked meanwhile
-  - [x] the same receipts, operation ids, checks and order; nothing counts, exports or shares a tick before it is confirmed
-  - [x] refused: the tick goes back with a plain message; no answer: "Check again"
-  - [x] the timer cannot be stopped, or the person cancels: the tick goes back with today's message
-  - [x] close and open again, offline, double press, quick ticks, account change: nothing twice, nothing lost
-  - [x] "Completion saved" and "undone" come with the server's receipt, not after the lists are read again
-  - [x] a tick that was shown is never lost silently by closing or reloading, a full storage or midnight: it is kept, or the person is told once which task to tick again
-constraints: app side only. No change to Functions, rules, data format, sync rules, timer state or recovery.
-stop and ask: it needs one of those.
-
 ### TASK-156 - Start any task from My Day
 status: review
 owner: claude (at the owner's request); independent review by Codex

@@ -9073,15 +9073,3 @@ Review round 1 (Codex, 11 findings, all fixed): two taps at one place start one 
 Review round 2 (4 findings and 2 small ones, all fixed): `startEarlierToday()` reads what Undo compares with before the start; `sopItemKey()` in sop-ui.js and `SopUI.linkedSop()`; `dropOtherAccountToast()` at the change of the account; `restoreFocus()` in household-my-day.js goes by the task's id and brings the control into view.
 Review round 3 (2 findings): `sopItemKey()` makes a valid key of every id (time zone with `/`, more than 80 characters); sop-model.js is unchanged, because the Function carries a copy of it. `moveRefusalText()` in planning-continuity-ui.js says in plain words that a task cannot be moved again.
 Nothing changes in sync, recovery, timer state, data format, rules or functions.
-
-## TASK-158 - 2027-01-02 - a tick shows at once
-task-completion-sync.js: `ticking()`, one mutation at a time, a stale reading is read again, `confirmed` callback of `complete()` and `undo()` at the receipt; `saving()` is over at the receipt.
-planning-continuity-ui.js: the row shows the tick and the Undo at the press; the messages come with the receipt.
-index.html: `tickWhileTimerStops()`, `withShownTick()`, `planTickShown()`; household-my-day.js and the plan lists draw with them.
-Nothing changes in Functions, rules, data format, sync rules, timer state or recovery.
-Own find: in yesterday's list at 200% text a ticked top priority with a long name was one line taller than before the tick, and the rows below moved. Undo now goes below the name where the buttons stood there (planning-continuity.css).
-After the pictures: the name of a ticked row no longer jumps to the left, and the box "Saving…" comes only when the server has not answered for 10 seconds (the row already shows the tick). What an earlier press said goes away at the next one.
-Closed too early: `noteTick()`, `tellLostTicks()` in planning-continuity-ui.js. A tick or Undo that was shown but not yet kept when the app closed is named once at the next start ("Not saved before the app closed: … Tick it again."). New local key per press `ta3-tick-<id>:<room>`; no existing format changes, and nothing is ticked by the app.
-After the first review (eleven findings, all fixed): no early tick when it cannot be noted (storage full); a tick that the plan did not take because midnight passed is said; refusals stay beside a newer "saved", with the names;
-OK removes only what the message named; all names are listed; "Not known yet" instead of "Not saved" while the server cannot be asked; a waiting tick belongs to one account, day and task (`planTickShown()` is now `planTickWaits()`);
-two windows do not tell the same; "Completed (n)" counts only saved ticks; an Undo shows at once in the list "Completed" too; the tick button is marked as not available while the timer stops.

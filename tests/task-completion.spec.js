@@ -241,8 +241,6 @@ async function backend(page) {
 
 const checkbox = (page, id) => row(page, id).getByRole('checkbox');
 const toast = page => page.locator('.pc-completion-toast');
-/** "Completion saved" comes with the receipt (TASK-158); this also waits until the lists were read again after it. */
-const savedAndRead = async page => { await expect(toast(page)).toContainText('Completion saved'); await expect.poll(() => page.evaluate(() => PlanAuthority.rawStaleUnfinished().items.some(entry => TaskCompletions.busy(entry)))).toBe(false); };
 const more = (page, id) => row(page, id).getByRole('button', { name: /^More actions:/ });
 async function completionReady(page, id = 'a') {
   await expect.poll(() => page.evaluate(id => {
@@ -262,8 +260,8 @@ test('real production UI: today, Undo, Done earlier and history remain distinct'
   await more(page, 'a').click(); await page.getByRole('menuitem', { name: 'Done earlier' }).click();
   await page.getByLabel('Actual completion date').fill('2026-09-25'); await page.getByRole('button', { name: 'Save completion' }).click();
   await expect(row(page, 'a')).toHaveCount(0);
-  // TASK-158: the row goes at the press; the receipt follows.
-  await expect.poll(() => page.evaluate(() => { const record = Object.values(__fbTest.get('rooms/uid_account-a/taskCompletionResolutions'))[0]; return record.state === 'completed' && record.operations[record.completionOpId].date; })).toBe('2026-09-25');
+  const records = await page.evaluate(() => __fbTest.get('rooms/uid_account-a/taskCompletionResolutions'));
+  const record = Object.values(records)[0]; expect(record.operations[record.completionOpId].date).toBe('2026-09-25');
   expect(await raw(page, 'calendar')).toEqual(before);
 });
 test('unknown after commit keeps recovery receipt; reload reconstructs confirmed completion', async ({ page }) => {
@@ -291,7 +289,7 @@ test('failed request keeps task and original receipt; recovery retries without a
 });
 test('Undo refuses a newer remote edit and keeps completion provenance', async ({ page }) => {
   await backend(page); await seed(page); await completionReady(page);
-  await checkbox(page, 'a').click(); await savedAndRead(page);
+  await checkbox(page, 'a').click(); await expect(toast(page)).toContainText('Completion saved');
   await page.evaluate(path => {
     const plan = __fbTest.get(path); plan.items[0] = { ...plan.items[0], task: 'Unseen newer edit', updatedAt: 2000, updatedBy: 'remote' };
     plan.updatedAt = 2000; __fbTest.remoteWrite(path, plan);
@@ -302,21 +300,9 @@ test('Undo refuses a newer remote edit and keeps completion provenance', async (
   expect(Object.values(records)[0].state).toBe('completed'); expect(Object.values(records)[0].revision).toBe(1);
   expect((await raw(page, 'calendar'))[0].task).toBe('Unseen newer edit');
 });
-test('the task is changed elsewhere before the lists are read again: the message says saved, and its Undo, which would be refused, goes', async ({ page }) => {
-  await backend(page); await seed(page); await completionReady(page); let free = false;
-  await page.route('https://asia-southeast1-offline-task018.cloudfunctions.net/chronasenseCompletionApi', async route => { while (!free && JSON.parse(route.request().postData()).kind === 'inspect') await new Promise(resolve => setTimeout(resolve, 20)); await route.fallback(); });
-  await checkbox(page, 'a').click(); await expect(toast(page)).toContainText('Completion saved');
-  await page.evaluate(path => {
-    const plan = __fbTest.get(path); plan.items[0] = { ...plan.items[0], task: 'Unseen newer edit', updatedAt: 2000, updatedBy: 'remote' };
-    plan.updatedAt = 2000; __fbTest.remoteWrite(path, plan);
-  }, remotePath('calendar'));
-  free = true; await expect(toast(page)).toContainText('Saved · status refreshed'); await expect(toast(page).getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
-  const records = await page.evaluate(() => __fbTest.get('rooms/uid_account-a/taskCompletionResolutions'));
-  expect(Object.values(records).map(record => [record.state, record.revision])).toEqual([['completed', 1]]); expect((await raw(page, 'calendar'))[0].task).toBe('Unseen newer edit');
-});
 test('an acknowledged Undo superseded by a concurrent completion reports current status honestly', async ({ page }) => {
   const service = await backend(page); await seed(page); await completionReady(page);
-  await checkbox(page, 'a').click(); await savedAndRead(page);
+  await checkbox(page, 'a').click(); await expect(toast(page)).toContainText('Completion saved');
   service.mode('undo-race'); await toast(page).getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(toast(page)).toContainText('Undo recorded · status refreshed');
   await expect(row(page, 'a')).toHaveCount(0);
@@ -437,7 +423,7 @@ test('O1: a completion stays undoable from the durable Completed list after relo
 test('O1: an Undo committed without acknowledgement recovers its receipt after reload', async ({ page }) => {
   const service = await backend(page); await seed(page); await completionReady(page);
   const before = await raw(page, 'calendar');
-  await checkbox(page, 'a').click(); await savedAndRead(page);
+  await checkbox(page, 'a').click(); await expect(toast(page)).toContainText('Completion saved');
   await recovery(page).getByRole('button', { name: /^Completed/ }).click();
   service.mode('after');
   await recovery(page).getByRole('button', { name: 'Undo completion: Task a' }).click();
@@ -481,7 +467,7 @@ test('O1: the durable Completed list never offers Undo for a task whose source c
 test('O1: an uncertain Undo resumes the same operation from Completed after reload', async ({ page }) => {
   const service = await backend(page); await seed(page); await completionReady(page);
   const before = await raw(page, 'calendar');
-  await checkbox(page, 'a').click(); await savedAndRead(page);
+  await checkbox(page, 'a').click(); await expect(toast(page)).toContainText('Completion saved');
   await recovery(page).getByRole('button', { name: /^Completed/ }).click();
   service.mode('before');
   await recovery(page).getByRole('button', { name: 'Undo completion: Task a' }).click();
@@ -514,15 +500,14 @@ test('normal completion and persistent Undo show saving without recovery control
   const api = await backend(page); await seed(page); await completionReady(page);
   api.mode('hold');
   await checkbox(page, 'a').click();
+  await expect(toast(page)).toHaveText('Saving…');
   await expect(toast(page).getByRole('button', { name: 'Check status' })).toHaveCount(0);
-  await expect(checkbox(page, 'a')).toHaveCount(0); await expect(recovery(page).getByRole('button', { name: 'Undo completion: Task a' })).toBeDisabled(); // TASK-158: shown as done, nothing to press yet
+  await expect(checkbox(page, 'a')).toBeDisabled();
   await expect.poll(() => api.holding()).toBe(true);
-  await expect(toast(page)).toHaveCount(0); // TASK-158: the row says it; no box while all is well
-  await expect(toast(page)).toHaveText('Saving…', { timeout: 15_000 }); // no answer for 10 seconds
   api.release(); await expect(toast(page)).toContainText('Completion saved');
   await recovery(page).getByRole('button', { name: /^Completed/ }).click();
   await recovery(page).getByRole('button', { name: 'Undo completion: Task a' }).click({ clickCount: 2, delay: 10 });
-  await expect(toast(page)).toHaveCount(0);
+  await expect(toast(page)).toHaveText('Saving…');
   await expect(recovery(page).getByRole('button', { name: 'Check status: Task a' })).toHaveCount(0);
   await expect(recovery(page).locator('[data-pc-completed="a"] .pc-completed-undo:not(:disabled)')).toHaveCount(0);
   await expect.poll(() => api.holding()).toBe(true);

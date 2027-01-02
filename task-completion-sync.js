@@ -13,13 +13,6 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
   let zone = null;
   let listeners = [], timer = null, watchFailed = false, retryMs = RETRY_MIN_MS;
   const busy = new Map();
-  // TASK-158: pressed here and on its way, without a refusal or a doubt so far. For the screen only; nothing counts it as completed.
-  const ticking = new Map();
-  const receipted = new Set(); // of those: the server's receipt is here, only the lists are still read again
-  // TASK-158: quick ticks are sent one after another. The server saves a tick against the whole room and gives up after three
-  // collisions, so ticks sent together could be lost. Each request is kept on this device before it waits here.
-  let sending = Promise.resolve();
-  const inTurn = send => { const turn = sending.then(send); sending = turn.catch(() => {}); return turn; };
   // The last confirmed completion per task (TASK-107). Unlike `views` it does not go stale while a recheck is running, so a
   // count built on it does not flicker. `version` moves only when a fact changed.
   let settledFacts = new Map(), version = 0;
@@ -27,7 +20,7 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
   const identityKey = identity => canonicalCompletion(identity);
   const entryKey = entry => identityKey(completionIdentity(entry.target, entry.item));
   function reset() {
-    generation++; epoch++; owner = null; signature = ''; candidates = []; views = new Map(); inflight = null; zone = null; busy.clear(); ticking.clear(); receipted.clear(); sending = Promise.resolve();
+    generation++; epoch++; owner = null; signature = ''; candidates = []; views = new Map(); inflight = null; zone = null; busy.clear();
     if (settledFacts.size) { settledFacts = new Map(); version++; }
     listeners.forEach(([ref, fn]) => ref.off('value', fn)); listeners = [];
     clearTimeout(timer); timer = null; watchFailed = false; retryMs = RETRY_MIN_MS;
@@ -90,7 +83,7 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
         for (let offset = 0; offset < selected.length; offset += 100) {
           const batch = selected.slice(offset, offset + 100);
           const response = await call(ctx, { kind: 'inspect', identities: batch.map(entry => completionIdentity(entry.target, entry.item)) }, token);
-          if (epoch !== observedEpoch) return 'superseded';
+          if (epoch !== observedEpoch) return;
           if (response.outcome !== 'CONFIRMED' || response.uid !== ctx.uid || !Array.isArray(response.views)) throw new Error('Completion verification unavailable.');
           zones.add(typeof response.timezone === 'string' && response.timezone ? response.timezone : null);
           if (response.views.length !== batch.length || new Set(response.views.map(view => identityKey(view.identity))).size !== batch.length) throw new Error('Completion verification incomplete.');
@@ -101,7 +94,7 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
             if (view.record && identityKey(view.record.identity) !== identityKey(view.identity)) throw new Error('Completion record identity mismatch.');
             const wire = completionWireValue(entry.item);
             const matches = view.itemHash && await completionDigest(wire) === view.itemHash;
-            if (!current(ctx.uid, token) || epoch !== observedEpoch) return 'superseded';
+            if (!current(ctx.uid, token) || epoch !== observedEpoch) return;
             const completed = view.record?.state === 'completed'
               && view.record.operations[view.record.completionOpId]?.sourceRevision === view.sourceRevision;
             const state = matches && view.sourceRevision && (view.state !== 'completed' || completed) ? view.state : 'needs-review';
@@ -153,8 +146,7 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
     if (!ctx?.uid) return null;
     return repository.list(ctx.uid).find(request => identityKey(request.identity) === entryKey(entry)) || null;
   }
-  /** `confirmed` is told as soon as the server's receipt is proven; the lists are read again after that. */
-  async function dispatch(ctx, request, uncertain, token, confirmed = null) {
+  async function dispatch(ctx, request, uncertain, token) {
     try { repository.stage(ctx.uid, request); }
     catch { return { outcome: uncertain ? 'UNKNOWN' : 'REJECTED', reason: 'RECEIPT_STORAGE_UNAVAILABLE' }; }
     changed();
@@ -162,7 +154,7 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
     try {
       // Resume looks for the existing receipt before trying a previously uncertain mutation again.
       result = uncertain ? await call(ctx, { kind: 'status', request }, token) : null;
-      if (result?.outcome !== 'CONFIRMED') result = await inTurn(() => call(ctx, { kind: 'mutate', request, uncertain }, token));
+      if (result?.outcome !== 'CONFIRMED') result = await call(ctx, { kind: 'mutate', request, uncertain }, token);
       if (!current(ctx.uid, token)) return { outcome: 'UNKNOWN', reason: 'ACCOUNT_CHANGED' };
       if (result.outcome === 'CONFIRMED') {
         validateCompletionRecord(result.record, ctx.uid);
@@ -174,27 +166,23 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
       if (!current(ctx.uid, token)) return { outcome: 'UNKNOWN', reason: 'ACCOUNT_CHANGED', request };
       if (result.outcome === 'CONFIRMED' || (result.outcome === 'REJECTED' && !uncertain)) repository.finish(ctx.uid, request);
       else result = { ...result, outcome: 'UNKNOWN' };
-      if (result.outcome === 'CONFIRMED') receipted.add(identityKey(request.identity));
-      if (result.outcome === 'CONFIRMED') try { confirmed?.({ ...result, request }); } catch { /* a message that fails changes nothing here */ }
       await refresh();
       if (!current(ctx.uid, token)) return { outcome: 'UNKNOWN', reason: 'ACCOUNT_CHANGED', request };
       return { ...result, request };
     } catch { return { outcome: 'UNKNOWN', reason: 'ACK_UNAVAILABLE', request }; }
     finally { if (current(ctx.uid, token)) changed(); }
   }
-  /** `shown` false: the press could not be noted on this device, so the screen does not show it before it is saved. */
-  async function complete(entry, date, timezone, confirmed = null, shown = true) {
+  async function complete(entry, date, timezone) {
     const ctx = bind(), token = generation, key = entryKey(entry);
     if (busy.has(key)) return busy.get(key);
     const work = Promise.resolve().then(async () => {
       try {
         const resumed = pending(entry);
         if (globalThis.navigator?.onLine === false) return { outcome: resumed ? 'UNKNOWN' : 'REJECTED', reason: 'SOURCE_UNAVAILABLE', ...(resumed ? { request: resumed } : {}) };
-        if (resumed) { ticking.delete(key); changed(); return await dispatch(ctx, resumed, true, token); }
+        if (resumed) return await dispatch(ctx, resumed, true, token);
         // Reuse a listener-valid, item-matching inspection. The mutation still validates the exact
         // source/revision/zone on the backend; stale or missing evidence must be inspected first.
-        // TASK-158: with several quick ticks, the receipt of one makes the reading of the next old; it is then read again, not refused.
-        for (let reads = 0; reads < 8 && current(ctx?.uid, token) && (!view(entry)?.fresh || !accountTimezone()); reads++) if (await refresh() !== 'superseded') break;
+        if (!view(entry)?.fresh || !accountTimezone()) await refresh();
         if (!current(ctx?.uid, token)) return { outcome: 'REJECTED', reason: 'ACCOUNT_CHANGED' };
         const observed = view(entry);
         if (!observed?.fresh || !observed.sourceRevision || !['unfinished', 'completed'].includes(observed.state)) return { outcome: 'REJECTED', reason: 'SOURCE_UNAVAILABLE' };
@@ -206,17 +194,16 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
         const day = date ?? localPlanDate(Date.now(), accountZone);
         const request = { identity: completionIdentity(entry.target, entry.item), operationId: globalThis.crypto.randomUUID(), expectedRevision: observed.record?.revision || 0,
           expectedSourceRevision: observed.sourceRevision, kind: 'complete', date: day, timezone: accountZone };
-        return await dispatch(ctx, request, false, token, confirmed);
+        return await dispatch(ctx, request, false, token);
       } catch (error) { return { outcome: 'REJECTED', reason: error.message }; }
-      finally { if (current(ctx?.uid, token)) { busy.delete(key); ticking.delete(key); changed(); } }
+      finally { if (current(ctx?.uid, token)) { busy.delete(key); changed(); } }
     });
-    receipted.delete(key); busy.set(key, work); ticking.set(key, shown && (date ?? localPlanDate(Date.now(), accountTimezone() || entry.target.timezone || 'UTC'))); changed(); return work;
+    busy.set(key, work); changed(); return work;
   }
-  async function undo(receipt, confirmed = null) {
+  async function undo(receipt) {
     const ctx = bind(), token = generation;
     if (!ctx?.uid || receipt.uid !== ctx.uid) return { outcome: 'REJECTED', reason: 'ACCOUNT_CHANGED' };
     const record = receipt.record, key = identityKey(record.identity);
-    if (ticking.has(key)) { await busy.get(key); if (!current(ctx.uid, token)) return { outcome: 'REJECTED', reason: 'ACCOUNT_CHANGED' }; } // confirmed, and only the lists are still read
     if (busy.has(key)) return busy.get(key);
     return track(key, ctx, token, async () => {
       let pending;
@@ -227,12 +214,12 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
       const complete = record.operations[record.completionOpId];
       const request = { identity: record.identity, operationId: globalThis.crypto.randomUUID(), expectedRevision: record.revision,
         expectedSourceRevision: complete.sourceRevision, kind: 'undo', undoOf: record.completionOpId };
-      return dispatch(ctx, request, false, token, confirmed);
+      return dispatch(ctx, request, false, token);
     });
   }
   function track(key, ctx, token, action) {
     const work = Promise.resolve().then(action).finally(() => { if (current(ctx.uid, token)) { busy.delete(key); changed(); } });
-    receipted.delete(key); busy.set(key, work); changed(); return work;
+    busy.set(key, work); changed(); return work;
   }
   async function resume(request) {
     const ctx = bind(), token = generation;
@@ -246,10 +233,8 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
     return zone && zone.epoch === epoch ? zone.value : null;
   }
   return { ensure, refresh, view, checked, settled, settledVersion: () => { bind(); return version; }, pending, complete, undo, resume, reset, accountTimezone,
-    saving: () => { bind(); return [...busy.keys()].some(key => !receipted.has(key)); }, active: request => busy.has(identityKey(request.identity)),
-    pendingAll: () => { const ctx = bind(); return ctx?.uid ? repository.list(ctx.uid) : []; }, busy: entry => busy.has(entryKey(entry)),
-    /** The date of a tick that was pressed here, may be shown, and is on its way; else null. */
-    ticking: entry => { bind(); return ticking.get(entryKey(entry)) || null; } };
+    saving: () => { bind(); return busy.size > 0; }, active: request => busy.has(identityKey(request.identity)),
+    pendingAll: () => { const ctx = bind(); return ctx?.uid ? repository.list(ctx.uid) : []; }, busy: entry => busy.has(entryKey(entry)) };
 }
 
 if (typeof window !== 'undefined') {

@@ -767,7 +767,6 @@ These newer facts supersede the corresponding earlier checkpoint counts/packagin
   Firebase wire comparison. `task-completion-repository.js` stores account-bound pending commands only.
 - `task-completion-sync.js`: authenticated inspection/commands, exact receipt recovery, revision-aware Undo,
   source/context listeners and account-generation guards. No optimistic durable completion or task cache.
-  TASK-158 (DECISIONS #103): `ticking(entry)` = pressed here and on its way, for rows only; mutations go one after another; index.html `tickWhileTimerStops()`, `planTickWaits()`, `withShownTick()` for today's rows; planning-continuity-ui.js `noteTick()`, `tellLostTicks()` for a press that was not kept when the app closed, `showRefusal()` for refused ticks (also `tellTickRefused` from index.html).
   `accountTimezone()` exposes the account zone (`rooms/<uid>/settings/timezone`) from the latest fresh inspection;
   `complete()` chooses date/zone after its own refresh, never the device-locked `ta3-tz`. UI: `completionZone()`/`completionToday()`
   (planning-continuity-ui.js) only size the Done-earlier picker.

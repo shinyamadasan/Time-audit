@@ -144,11 +144,10 @@ async function openApp(page, { time = '08:00', today = [], yesterday = YESTERDAY
   const seed = { rooms: { [ROOM]: room } };
   await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: firebaseStub }));
   await page.addInitScript(({ now, TZ, seed, remembered }) => {
-    const kept = localStorage.getItem('__again'); window.__completionSeed = kept ? JSON.parse(kept) : seed; // reopened by again(): this device and the server keep what they had
+    window.__completionSeed = seed;
     let frozen = now; const RealDate = Date;
     window.Date = class MockDate extends RealDate { constructor(...args) { super(...(args.length ? args : [frozen])); } static now() { return frozen; } };
     window.__setNow = value => { frozen = value; };
-    if (kept) { sessionStorage.setItem('ta3-session-started', '1'); return; }
     localStorage.clear(); sessionStorage.clear();
     if (remembered) localStorage.setItem('ta3-auth-session-hint', '1'); // index.html ChronaStartup
     localStorage.setItem('ta3-onboarded', '1'); sessionStorage.setItem('ta3-session-started', '1');
@@ -168,7 +167,7 @@ async function openApp(page, { time = '08:00', today = [], yesterday = YESTERDAY
 }
 
 async function backend(page) {
-  let mode = 'normal', delay = 0;
+  let mode = 'normal';
   const server = { over: false, answers: new Set() };
   servers.set(page, server);
   const domain = {
@@ -186,17 +185,13 @@ async function backend(page) {
     return answer;
   });
   async function respond(route) {
-    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
     if (mode === 'offline' || server.over) { await route.abort('failed'); return; }
-    const kind = JSON.parse(route.request().postData() || '{}').kind;
-    if ((mode === 'refuse' || mode === 'refuse-once') && kind === 'mutate') { if (mode === 'refuse-once') mode = 'normal'; await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ outcome: 'REJECTED', reason: 'SOURCE_CHANGED' }) }); return; }
-    if (mode === 'lost' && kind !== 'inspect') { await route.abort('failed'); return; }
     const now = await page.evaluate(() => Date.now());
     const handler = createCompletionHandler({ verifyIdToken: async uid => ({ uid }), domain, now: () => now });
     const response = await handler({ method: 'POST', authorization: route.request().headers().authorization, rawBody: Buffer.from(route.request().postData() || '') });
     await route.fulfill({ status: response.status, contentType: 'application/json', body: JSON.stringify(response.body) });
   }
-  return { mode: value => { mode = value; }, delay: value => { delay = value; } };
+  return { mode: value => { mode = value; } };
 }
 
 const card = page => page.locator('#household-yesterday');
@@ -380,9 +375,9 @@ for (const width of [320, 390]) test(`yesterday: a tick moves no other row, also
   await page.setViewportSize({ width, height: 844 });
   await openApp(page);
   const last = () => tick(page, 'Water the plants').evaluate(e => Math.round(e.getBoundingClientRect().top + scrollY));
-  const before = await last(), names = () => card(page).locator('.pc-complete-task').evaluateAll(list => list.map(e => Math.round(e.getBoundingClientRect().left))), at = await names();
+  const before = await last();
   for (const name of [YESTERDAYS[0].task, 'Buy groceries']) { await tick(page, name).click(); await expect(card(page).getByRole('button', { name: `Undo completion: ${name}` })).toBeEnabled(); }
-  expect(await last()).toBe(before); expect(await names()).toEqual(at); // the name itself stays in its place too
+  expect(await last()).toBe(before);
   await card(page).getByRole('button', { name: `Undo completion: ${YESTERDAYS[0].task}` }).click();
   await expect(tick(page, YESTERDAYS[0].task)).toBeEnabled();
   expect(await last()).toBe(before);
@@ -455,8 +450,8 @@ for (const [width, scale] of [[320, 1], [390, 1], [320, 2]]) test(`yesterday: re
   await page.locator('#household-secondary > summary').click();
   const list = page.locator('#unfinished-recovery-section'); await list.getByRole('button', { name: /^Unfinished/ }).click();
   await list.locator('[data-pc-stale="y4"]').getByRole('checkbox').click();
-  await expect(message.locator('span')).toHaveText(`Buy groceries, Call Mama: ${OFFLINE}`); // both are still said
-  expect(await covered(page, '.pc-completion-toast')).toEqual([]); expect(await records(page)).toBeNull();
+  await expect(message.locator('span')).toHaveText(OFFLINE);
+  expect(await records(page)).toBeNull();
   await context.setOffline(false);
   await tick(page, 'Buy groceries').click();
   await expect(card(page).getByRole('button', { name: 'Undo completion: Buy groceries' })).toBeEnabled();
@@ -464,7 +459,7 @@ for (const [width, scale] of [[320, 1], [390, 1], [320, 2]]) test(`yesterday: re
   // Undo without internet is refused in the same way; the row stays done.
   await context.setOffline(true);
   await card(page).getByRole('button', { name: 'Undo completion: Buy groceries' }).click();
-  await expect(message).toContainText('Not undone. You are offline. Press Undo again when you are connected.');
+  await expect(message.locator('span')).toHaveText('Not undone. You are offline. Press Undo again when you are connected.');
   await expect(card(page).getByRole('button', { name: 'Undo completion: Buy groceries' })).toBeEnabled();
   const saved = Object.values(await records(page));
   expect(saved.map(record => [record.state, Object.keys(record.operations).length])).toEqual([['completed', 1]]);
@@ -688,163 +683,4 @@ test('a message that names a task goes with the account at once, with and withou
     await page.evaluate(say => { eval(say); }, say); await expect(toast).toContainText('Call Mama'); await page.evaluate(to => __fbTest.signInAs(to), to);
     await page.waitForFunction(to => globalThis.getChronaSenseRoomCode?.() === `uid_${to}`, to); expect(await toast.textContent()).not.toContain('Call Mama'); await expect(toast.getByRole('button')).toHaveCount(0); await expect(toast).not.toHaveClass(/show/);
   }
-});
-
-// TASK-158: the tick shows at the press; saving and checking go on behind it.
-/** Milliseconds from the press of a control until `done` (a selector with the name of the task) is on the screen. */
-const pressed = (page, label, done, name) => page.evaluate(([label, done, name]) => new Promise(resolve => {
-  const control = [...document.querySelectorAll('#household-yesterday button, #household-yesterday input')].find(el => el.getAttribute('aria-label') === label), from = performance.now();
-  const look = () => { if ([...document.querySelectorAll(done)].some(el => el.textContent.includes(name))) requestAnimationFrame(() => resolve(performance.now() - from)); else if (performance.now() - from > 5000) resolve(Infinity); else setTimeout(look, 2); };
-  control.click(); look();
-}), [label, done, name]);
-const DONE = '#household-yesterday .pc-completed-row', OPEN = '#household-yesterday .pc-stale-row', NAMES = ['Buy groceries', 'Call Mama', 'Fold the laundry', 'Book the dentist', 'Water the plants'];
-const undoOf = (page, name) => card(page).getByRole('button', { name: `Undo completion: ${name}`, exact: true });
-const states = async page => Object.values(await records(page) || {}).map(record => record.state).sort();
-
-test('yesterday, faster tick: with a server that takes 2 seconds every tick shows at once, also five in a row; nothing counts it before the receipt; Undo shows at once', async ({ page }) => {
-  test.setTimeout(90_000); const service = await openApp(page); service.delay(2000); const left = () => card(page).locator('.pc-yesterday-count').textContent(), before = await left(), times = [];
-  for (const name of NAMES) times.push(await pressed(page, `Complete today: ${name}`, DONE, name));
-  expect(Math.max(...times), JSON.stringify(times)).toBeLessThan(250); // about 20 ms on a free computer; the limit allows for a busy one
-  expect(await states(page)).toEqual([]); expect(await left()).toBe(before); expect(await page.evaluate(() => PlanAuthority.rawStaleUnfinished().items.filter(entry => TaskCompletions.settled(entry.target, entry.item)).length)).toBe(0);
-  for (const name of NAMES) await expect(undoOf(page, name)).toBeDisabled();
-  await expect.poll(() => states(page), { timeout: 40_000 }).toEqual(Array(5).fill('completed')); for (const name of NAMES) await expect(undoOf(page, name)).toBeEnabled({ timeout: 20_000 });
-  expect(await pressed(page, 'Undo completion: Call Mama', OPEN, 'Call Mama')).toBeLessThan(250); expect((await states(page)).includes('open')).toBe(false);
-  await expect.poll(() => states(page), { timeout: 20_000 }).toEqual([...Array(4).fill('completed'), 'open']); await expect(tick(page, 'Call Mama')).toBeEnabled({ timeout: 20_000 });
-});
-
-test('yesterday, faster tick: a double press saves one tick; Undo in the message works while the lists are still read', async ({ page }) => {
-  test.setTimeout(60_000); const service = await openApp(page); service.delay(800);
-  await tick(page, 'Call Mama').evaluate(el => { el.click(); el.click(); });
-  const message = page.locator('.pc-completion-toast'); await expect(message).toContainText('Completion saved', { timeout: 10_000 }); expect(await states(page)).toEqual(['completed']);
-  await message.getByRole('button', { name: 'Undo' }).click(); await expect(message).toContainText('Completion undone', { timeout: 20_000 }); expect(await states(page)).toEqual(['open']);
-  expect(Object.keys(Object.values(await records(page))[0].operations)).toHaveLength(2); await expect(tick(page, 'Call Mama')).toBeEnabled();
-});
-
-test('yesterday, faster tick: a refused tick goes back with a message; without an answer it waits to be checked; both are never counted', async ({ page }) => {
-  test.setTimeout(60_000); const service = await openApp(page); service.delay(400); service.mode('refuse');
-  expect(await pressed(page, 'Complete today: Call Mama', DONE, 'Call Mama')).toBeLessThan(250);
-  await expect(tick(page, 'Call Mama')).toBeEnabled({ timeout: 10_000 }); await expect(tick(page, 'Call Mama')).not.toBeChecked(); await expect(page.locator('.pc-completion-toast')).toBeVisible(); expect(await states(page)).toEqual([]);
-  service.mode('lost'); await tick(page, 'Buy groceries').click(); await expect(card(page)).toContainText('Check again', { timeout: 10_000 }); await expect(page.locator('.pc-completion-toast')).toContainText('Still checking'); expect(await states(page)).toEqual([]);
-  // Closed and opened again in the middle: the same operation is finished, once.
-  service.mode('normal'); await card(page).getByRole('button', { name: /Check again/ }).click(); await expect.poll(() => states(page), { timeout: 10_000 }).toEqual(['completed']);
-  expect(Object.keys(Object.values(await records(page))[0].operations)).toHaveLength(1);
-});
-
-test('yesterday, faster tick: when the account changes in the middle, the tick is not shown for the other one', async ({ page }) => {
-  const service = await openApp(page); service.delay(1500); await tick(page, 'Call Mama').click(); await expect(page.locator(DONE)).toHaveCount(1);
-  await page.evaluate(() => __fbTest.signInAs('account-b')); await expect(page.locator(DONE)).toHaveCount(0); await page.waitForTimeout(3500);
-  await expect(page.locator('.pc-completion-toast')).toHaveCount(0);
-});
-
-test('yesterday, faster tick: "saved" and "undone" come with the receipt, not after the lists are read again', async ({ page }) => {
-  const service = await openApp(page), message = page.locator('.pc-completion-toast'); let reads = 0; const hold = []; // the reading after it is held back
-  await page.route('https://asia-southeast1-offline-task018.cloudfunctions.net/chronasenseCompletionApi', async route => { if (JSON.parse(route.request().postData()).kind === 'inspect') { reads++; await new Promise(resolve => hold.push(resolve)); } await route.fallback(); });
-  await tick(page, 'Call Mama').click(); await expect(message).toContainText('Completion saved'); expect(await states(page)).toEqual(['completed']); await expect.poll(() => reads).toBeGreaterThan(0);
-  await expect(page.locator(DONE)).toHaveCount(1); await message.getByRole('button', { name: 'Undo' }).click(); await expect(page.locator(OPEN).filter({ hasText: 'Call Mama' })).toBeVisible(); const free = setInterval(() => hold.splice(0).forEach(go => go()), 50);
-  await expect(message).toContainText('Completion undone', { timeout: 10_000 }); expect(await states(page)).toEqual(['open']); await expect(tick(page, 'Call Mama')).toBeEnabled({ timeout: 10_000 }); clearInterval(free); hold.splice(0).forEach(go => go()); service.mode('normal');
-});
-
-/** The app is closed and opened again: the device keeps its storage, the server its records. */
-const again = async page => { await page.evaluate(room => localStorage.setItem('__again', JSON.stringify({ rooms: { [room]: __fbTest.get('rooms/' + room) } })), ROOM); await page.reload(); await page.waitForFunction(() => globalThis.getChronaSenseRoomCode?.() === 'uid_account-a' && !!globalThis.PlanAuthority?.current() && !!globalThis.TaskCompletions); };
-const notes = page => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('ta3-tick-')).length);
-const LOST = /Not saved before the app closed: (.*?)\. Tick (?:it|them) again\./;
-
-for (const late of [false, true]) test(`yesterday, closed too early: five quick ticks on a server that takes 2 seconds, then a reload${late ? ' while the lists are still read' : ''}: each is saved, still being checked, or named once`, async ({ page }) => {
-  test.setTimeout(120_000); const service = await openApp(page), message = page.locator('.pc-completion-toast'); service.delay(2000);
-  await tick(page, NAMES[0]).click(); if (late) await expect(message).toContainText('Completion saved', { timeout: 10_000 });
-  for (const name of NAMES.slice(1)) await pressed(page, `Complete today: ${name}`, DONE, name);
-  await expect(page.locator(DONE)).toHaveCount(5); await again(page); service.delay(0);
-  const read = () => page.evaluate(() => PlanAuthority.rawStaleUnfinished().items.filter(entry => TaskCompletions.view(entry)?.state === 'completed').map(entry => entry.item.task));
-  const waiting = () => page.evaluate(() => { const ids = TaskCompletions.pendingAll().map(request => request.identity.itemId); return PlanAuthority.rawStaleUnfinished().items.filter(entry => ids.includes(entry.item.id)).map(entry => entry.item.task); });
-  let named = [];
-  if (late) { await expect(message).toContainText(LOST, { timeout: 30_000 }); named = (await message.textContent()).match(LOST)[1].split(', '); if (process.env.TICK_SHOTS) await page.screenshot({ path: `${process.env.TICK_SHOTS}/closed-early.png`, animations: 'disabled' }); }
-  await expect.poll(async () => [...new Set([...await read(), ...await waiting(), ...named])].sort(), { timeout: 20_000 }).toEqual([...NAMES].sort());
-  for (const name of named) await expect(tick(page, name)).toBeEnabled(); // not ticked by the app itself
-  await expect.poll(() => notes(page), { timeout: 15_000 }).toBe(0);
-  if (!late) await expect(message).not.toContainText('Not saved');
-  // What waits is finished once; what was named can be ticked again, once.
-  for (let left = (await waiting()).length; left; left--) { await message.getByRole('button', { name: 'Check status' }).click(); await expect.poll(async () => (await waiting()).length, { timeout: 10_000 }).toBe(left - 1); }
-  for (const name of named) { await tick(page, name).click(); await expect.poll(read, { timeout: 10_000 }).toContain(name); }
-  await expect.poll(async () => (await read()).sort(), { timeout: 15_000 }).toEqual([...NAMES].sort());
-  for (const record of Object.values(await records(page))) expect(Object.keys(record.operations)).toHaveLength(1);
-  await again(page); await page.waitForTimeout(3000); await expect(message).toHaveCount(0); // told once
-});
-
-test('yesterday, closed too early: an Undo that was not sent is named; what another device did meanwhile is not; another account hears nothing; OK closes it', async ({ page }) => {
-  test.setTimeout(90_000); const service = await openApp(page), message = page.locator('.pc-completion-toast');
-  await tick(page, 'Call Mama').click(); await expect(message).toContainText('Completion saved'); await expect(undoOf(page, 'Call Mama')).toBeEnabled(); await tick(page, 'Buy groceries').click(); await expect(undoOf(page, 'Buy groceries')).toBeEnabled();
-  // Three presses of a page that was closed before they were kept: an Undo, a tick that another device did meanwhile, and a tick of account B.
-  await page.evaluate(day => {
-    const of = name => PlanAuthority.rawStaleUnfinished().items.find(entry => entry.item.task === name);
-    const put = (room, name, extra) => localStorage.setItem(`ta3-tick-${name.length}:${room}`, JSON.stringify({ itemId: of(name).item.id, dayId: of(name).sourceDayId, title: name, at: 1, ...extra }));
-    put('uid_account-a', 'Call Mama', { undo: true }); put('uid_account-a', 'Buy groceries'); put('uid_account-b', 'Water the plants');
-  }, YESTERDAY);
-  await again(page); await expect(message).toContainText('Undo not saved before the app closed: Call Mama. Press Undo again.', { timeout: 30_000 }); await expect(message).not.toContainText(/groceries|plants/);
-  expect(await states(page)).toEqual(['completed', 'completed']); // nothing is undone by the app itself
-  await message.getByRole('button', { name: 'OK' }).click(); await expect(message).toHaveCount(0); await expect.poll(() => notes(page)).toBe(1); service.mode('normal');
-});
-
-test('yesterday, closed too early: a press that is still on its way in another open window is not called lost', async ({ page }) => {
-  await openApp(page); const key = 'ta3-tick-open:uid_account-a';
-  await page.evaluate(key => { const entry = PlanAuthority.rawStaleUnfinished().items.find(entry => entry.item.task === 'Call Mama'); localStorage.setItem(key, JSON.stringify({ itemId: entry.item.id, dayId: entry.sourceDayId, title: 'Call Mama', at: 1 })); }, key);
-  const other = await page.context().newPage(); await other.goto(new URL('/manifest.json', appUrl).href); await other.evaluate(key => { navigator.locks.request(key, () => new Promise(() => {})); }, key);
-  await again(page); await page.waitForTimeout(4000); await expect(page.locator('.pc-completion-toast')).toHaveCount(0); expect(await notes(page)).toBe(1);
-  await other.close(); await expect(page.locator('.pc-completion-toast')).toContainText('Not saved before the app closed: Call Mama. Tick it again.', { timeout: 30_000 });
-});
-
-// The findings of the first review of TASK-158.
-/** Notes of a page that was closed too early: [name, the rest of the key, more fields]. */
-const leave = (page, list) => page.evaluate(list => { for (const [name, id = name.length, extra] of list) { const entry = PlanAuthority.rawStaleUnfinished().items.find(entry => entry.item.task === name); localStorage.setItem(`ta3-tick-${id}:uid_account-a`, JSON.stringify({ itemId: entry.item.id, dayId: entry.sourceDayId, title: name, at: 1, ...extra })); } }, list);
-
-test('faster tick, storage full: a tick that cannot be noted on this device is not shown as done, and the refusal is said', async ({ page }) => {
-  const service = await openApp(page), row = page.locator(OPEN).filter({ hasText: 'Call Mama' }); service.delay(700);
-  await page.evaluate(() => { for (let size = 1 << 22, n = 0; size; ) try { localStorage.setItem(`full-${n++}`, 'x'.repeat(size)); } catch { size >>= 1; } });
-  await page.evaluate(() => __fbTest.remoteWrite('rooms/uid_account-a/taskCompletionResolutions', null)); // the server is asked again, so the press waits
-  await tick(page, 'Call Mama').click(); await expect(row).toContainText('Saving…'); await expect(page.locator(DONE)).toHaveCount(0);
-  await expect(page.locator('.pc-completion-toast')).toContainText('Not saved. This device could not use its storage.', { timeout: 15_000 }); await expect(page.locator(DONE)).toHaveCount(0); expect(await records(page)).toBeNull();
-  await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('full-')).forEach(key => localStorage.removeItem(key)));
-  await tick(page, 'Call Mama').click(); await expect(page.locator(DONE)).toHaveCount(1); await expect.poll(() => states(page), { timeout: 15_000 }).toEqual(['completed']);
-});
-
-test('faster tick: "saved" for the second task does not hide that the first was refused', async ({ page }) => {
-  const service = await openApp(page), message = page.locator('.pc-completion-toast'); service.delay(300); service.mode('refuse-once');
-  await pressed(page, 'Complete today: Call Mama', DONE, 'Call Mama'); await pressed(page, 'Complete today: Buy groceries', DONE, 'Buy groceries');
-  await expect(message).toContainText('Completion saved', { timeout: 15_000 }); await expect(message).toContainText('Call Mama: Not saved.'); await expect(tick(page, 'Call Mama')).toBeEnabled(); expect(await states(page)).toEqual(['completed']);
-  await expect(message.filter({ hasText: 'Call Mama' })).toHaveCount(0, { timeout: 15_000 }); expect(await notes(page)).toBe(0);
-});
-
-test('closed too early: OK closes what it names, and a loss that was not told yet is told after it', async ({ page }) => {
-  await openApp(page); const message = page.locator('.pc-completion-toast'); await leave(page, [['Call Mama', 'a'], ['Buy groceries', 'b']]);
-  const other = await page.context().newPage(); await other.goto(new URL('/manifest.json', appUrl).href); await other.evaluate(() => { navigator.locks.request('ta3-tick-b:uid_account-a', () => new Promise(() => {})); });
-  await again(page); await expect(message).toContainText('Not saved before the app closed: Call Mama. Tick it again.', { timeout: 30_000 });
-  await other.close(); await message.getByRole('button', { name: 'OK' }).click(); await expect(message).toContainText('Not saved before the app closed: Buy groceries. Tick it again.', { timeout: 15_000 });
-});
-
-test('closed too early: every one of eight tasks is named, also at 320px with 200% text', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 }); await openApp(page); const names = await page.evaluate(() => PlanAuthority.rawStaleUnfinished().items.filter(entry => !entry.item.done).map(entry => entry.item.task)); expect(names).toHaveLength(8);
-  await leave(page, names.map((name, n) => [name, n])); await again(page); await page.addStyleTag({ content: 'html{font-size:200%!important}' });
-  const message = page.locator('.pc-completion-toast'); await expect(message).toContainText('Not saved before the app closed', { timeout: 30_000 }); for (const name of names) await expect(message).toContainText(name);
-  await message.getByRole('button', { name: 'OK' }).click({ timeout: 3000 }); await expect(message).toHaveCount(0);
-});
-
-test('closed too early, and the server cannot be asked: the app says it does not know yet; the answer "it is saved" takes that back', async ({ page }) => {
-  test.setTimeout(90_000); const service = await openApp(page), message = page.locator('.pc-completion-toast'); await tick(page, 'Call Mama').click(); await expect.poll(() => states(page)).toEqual(['completed']); await expect(undoOf(page, 'Call Mama')).toBeEnabled();
-  await leave(page, [['Call Mama']]); service.mode('offline'); await again(page);
-  await expect(message).toContainText('Not known yet if this change was saved: Call Mama.', { timeout: 40_000 }); await expect(message).not.toContainText('Tick it again'); await page.waitForTimeout(4000); expect(await notes(page)).toBe(1);
-  service.mode('normal'); await page.evaluate(() => dispatchEvent(new Event('online'))); await expect(message).toHaveCount(0, { timeout: 30_000 }); await expect.poll(() => notes(page), { timeout: 10_000 }).toBe(0);
-});
-
-test('closed too early: of two open windows only one tells it', async ({ page }) => {
-  await openApp(page); await leave(page, [['Call Mama']]); const second = await page.context().newPage(), told = new Set();
-  await Promise.all([again(page), (async () => { await page.waitForFunction(() => !!localStorage.getItem('__again')).catch(() => {}); await openApp(second, { ready: false }); })()]);
-  for (let n = 0; n < 60; n++) { for (const window of [page, second]) if (await window.locator('.pc-completion-toast').count()) told.add(window); await page.waitForTimeout(200); }
-  expect(told.size).toBe(1); expect(await notes(page)).toBe(0); await endServer(second);
-});
-
-test('faster Undo in the list "Completed": it shows at the press there too', async ({ page }) => {
-  const service = await openApp(page); await tick(page, 'Call Mama').click(); await expect(undoOf(page, 'Call Mama')).toBeEnabled();
-  await page.locator('#household-secondary > summary').click(); const list = page.locator('#unfinished-recovery-section'); await list.getByRole('button', { name: /^Completed/ }).click();
-  const row = list.locator('.pc-completed-row').filter({ hasText: 'Call Mama' }); service.delay(1500); await row.getByRole('button', { name: /^Undo/ }).click();
-  await expect(row).toContainText('Undone', { timeout: 500 }); await expect(row.locator('.pc-completed-mark')).toHaveText(''); expect(await states(page)).toEqual(['completed']); await expect(page.locator(OPEN).filter({ hasText: 'Call Mama' })).toBeVisible();
-  await expect.poll(() => states(page), { timeout: 15_000 }).toEqual(['open']);
 });
