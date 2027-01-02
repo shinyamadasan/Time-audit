@@ -456,8 +456,9 @@ env:
   # TASK-154 and TASK-155, review round 6 (c8619d11): index.html, household-my-day.js and daily-routines-ui.js. Was web 1dc454cf..., bundle 46711278.... Rules unchanged.
   # TASK-154 and TASK-155, review round 7 (647cfc20): index.html. Was web 4d268634..., bundle e97adf17.... Rules unchanged.
   # TASK-156 (e1bf947a): index.html, daily-command-center.js, household-my-day.js and .css, learning-ui.js, planning-continuity-ui.js and .css, sop-ui.js, storage.js, root and www/. Was web d78427d1..., bundle 386ac768.... Rules unchanged.
-  RELEASE_WEB_TREE: ddc7d11c3b13fdd42d03975fcced15410da422f78279ab446d2901aba4acd6ff
-  RELEASE_BUNDLE_TREE: 927af50f138bd39077f61b7709cb15fb6683723870b00386214562a6c6d19fa3
+  # TASK-158 (936b7d84): index.html, household-my-day.js, task-completion-sync.js, planning-continuity-ui.js and .css, root and www/. Was web ddc7d11c..., bundle 927af50f.... Rules unchanged.
+  RELEASE_WEB_TREE: 4fa32d3d2bab09eb47879ede3f2b3bdf77c72eec6561e65721326455ed0fe719
+  RELEASE_BUNDLE_TREE: c7ff218d7d63427fde806aefbec98038eb914d935c35512864fcdaa869bb1187
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
